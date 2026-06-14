@@ -106,6 +106,16 @@ Dùng khi liên quan đến bảo mật:
 
 ## 4. Changelog
 
+## [2026-06-14] - Cấu hình Cloudinary và Multer middleware để chuẩn bị upload ảnh khu canh tác.
+
+### Added
+- Cài đặt `cloudinary` và `multer`.
+- Thêm cấu trúc config cho Cloudinary `backend/src/config/cloudinary.js`.
+- Thêm upload middleware giới hạn ảnh 5MB, format JPG/PNG/WEBP tại `backend/src/middlewares/uploadMiddleware.js`.
+- Thêm Cloudinary service tại `backend/src/services/cloudinaryService.js` để upload stream từ buffer và delete ảnh.
+
+---
+
 ## [2026-06-14] - Tạo Mongoose model CultivationArea cho module Khu canh tác.
 
 ### Added
