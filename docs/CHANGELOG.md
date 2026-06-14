@@ -145,6 +145,17 @@ Dùng khi liên quan đến bảo mật:
 
 ---
 
+## [2026-06-14] - Khởi tạo backend Express
+
+### Added
+- Khởi tạo thư mục `backend/` với Node.js và ES Modules.
+- Cài đặt package cơ bản: express, mongoose, dotenv, cors, morgan, nodemon.
+- Tổ chức cấu trúc thư mục backend: config, middleware, routes, utils.
+- Thêm API `GET /api/health` tuân thủ format định sẵn.
+- Thêm cơ chế cho phép backend chạy cảnh báo thay vì crash nếu thiếu `MONGODB_URI`.
+
+---
+
 ## 5. Mẫu changelog cho các bước sau
 
 ### Khi thêm module backend
