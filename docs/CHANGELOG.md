@@ -106,6 +106,16 @@ Dùng khi liên quan đến bảo mật:
 
 ## 4. Changelog
 
+## [2026-06-14] - Nối trang danh sách khu canh tác với API backend.
+
+### Changed
+- Cập nhật `frontend/src/pages/CultivationAreaListPage.jsx` sử dụng hook `useEffect` và `apiClient` để fetch dữ liệu thay vì dùng `MOCK_AREAS`.
+- Hiển thị đúng các trạng thái "Loading", báo lỗi (bao gồm lỗi 401 Session và lỗi Network), và màn hình Empty State thân thiện nếu chưa có khu canh tác.
+- Tự động fallback ảnh nếu không có ảnh tải lên qua Cloudinary.
+- Cập nhật `CultivationAreaCard.jsx` hiển thị đúng tiếng Việt cho Cây trồng, Giai đoạn hiện tại, và bổ sung dòng hiển thị thông tin nâng cao (Ngày bắt đầu, Thu hoạch dự kiến, Số lượng cây).
+
+---
+
 ## [2026-06-14] - Thêm API lấy danh sách khu canh tác theo user đăng nhập.
 
 ### Added

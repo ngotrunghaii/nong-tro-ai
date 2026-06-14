@@ -67,10 +67,19 @@ export default function CultivationAreaCard({ area, onView, onEdit, onDelete }) 
             <p className="text-sm font-extrabold text-slate-800">{area.cropType}</p>
           </div>
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400 mb-1">Ngày tạo</p>
-            <p className="text-sm font-extrabold text-slate-800">{area.createdDate}</p>
+            <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400 mb-1">Giai đoạn</p>
+            <p className="text-sm font-extrabold text-slate-800">{area.currentStage || '---'}</p>
           </div>
         </div>
+
+        {/* Additional info row */}
+        {(area.startDate || area.expectedHarvestDate || area.plantCount) && (
+          <div className="flex flex-wrap gap-x-4 gap-y-2 mt-3 pt-3 border-t border-slate-50 text-xs text-slate-500">
+            {area.startDate && <div><span className="font-medium text-slate-400">Bắt đầu:</span> {area.startDate}</div>}
+            {area.expectedHarvestDate && <div><span className="font-medium text-slate-400">Thu hoạch:</span> {area.expectedHarvestDate}</div>}
+            {area.plantCount && <div><span className="font-medium text-slate-400">Số cây:</span> {area.plantCount}</div>}
+          </div>
+        )}
 
         {/* Action buttons */}
         <div className="flex items-center gap-2 mt-4 pt-4 border-t border-slate-100">
