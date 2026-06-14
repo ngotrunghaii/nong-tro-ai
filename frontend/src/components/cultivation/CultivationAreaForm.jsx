@@ -86,10 +86,10 @@ export default function CultivationAreaForm({ formData, onChange, errors }) {
               onChange={handle('cropType')}
             >
               <option value="">Chọn loại cây trồng</option>
-              <option value="sau-rieng">Sầu riêng</option>
-              <option value="lua">Lúa</option>
-              <option value="mi-san">Mì / sắn</option>
-              <option value="bap">Bắp</option>
+              <option value="durian">Sầu riêng</option>
+              <option value="rice">Lúa</option>
+              <option value="cassava">Mì / sắn</option>
+              <option value="corn">Bắp</option>
             </FormSelect>
             <ErrorMsg msg={errors.cropType} />
           </div>
@@ -187,12 +187,12 @@ export default function CultivationAreaForm({ formData, onChange, errors }) {
               onChange={handle('currentStage')}
             >
               <option value="">Chọn giai đoạn</option>
-              <option value="chuan-bi-dat">Chuẩn bị đất</option>
-              <option value="xuong-giong">Xuống giống</option>
-              <option value="phat-trien">Phát triển</option>
-              <option value="ra-hoa">Ra hoa</option>
-              <option value="lam-dong">Làm đòng</option>
-              <option value="thu-hoach">Thu hoạch</option>
+              <option value="planning">Chuẩn bị</option>
+              <option value="seedling">Ươm giống</option>
+              <option value="growing">Sinh trưởng</option>
+              <option value="flowering">Ra hoa</option>
+              <option value="harvesting">Thu hoạch</option>
+              <option value="completed">Kết thúc vụ</option>
             </FormSelect>
             <ErrorMsg msg={errors.currentStage} />
           </div>
@@ -235,10 +235,12 @@ export default function CultivationAreaForm({ formData, onChange, errors }) {
               onChange={handle('waterSource')}
             >
               <option value="">Chọn nguồn nước</option>
-              <option value="nuoc-mua">Nước mưa</option>
-              <option value="gieng-khoan">Giếng khoan</option>
-              <option value="kenh-muong">Kênh / mương</option>
-              <option value="he-thong-tuoi">Hệ thống tưới</option>
+              <option value="rain">Nước mưa</option>
+              <option value="well">Giếng khoan</option>
+              <option value="canal">Kênh / mương</option>
+              <option value="river">Sông</option>
+              <option value="tap">Nước máy</option>
+              <option value="other">Khác</option>
             </FormSelect>
           </div>
 
@@ -250,10 +252,12 @@ export default function CultivationAreaForm({ formData, onChange, errors }) {
               onChange={handle('farmingMethod')}
             >
               <option value="">Chọn phương pháp</option>
-              <option value="truyen-thong">Truyền thống</option>
-              <option value="ban-huu-co">Bán hữu cơ</option>
-              <option value="huu-co">Hữu cơ</option>
-              <option value="tuoi-nho-giot">Tưới nhỏ giọt</option>
+              <option value="traditional">Truyền thống</option>
+              <option value="organic">Hữu cơ</option>
+              <option value="vietgap">VietGAP</option>
+              <option value="hydroponic">Thủy canh</option>
+              <option value="greenhouse">Nhà kính</option>
+              <option value="other">Khác</option>
             </FormSelect>
           </div>
         </div>

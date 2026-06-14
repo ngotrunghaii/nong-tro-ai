@@ -1,0 +1,103 @@
+import CultivationArea from '../models/CultivationArea.js';
+import { uploadImageBuffer, deleteImageByPublicId } from '../services/cloudinaryService.js';
+import { successResponse, errorResponse } from '../utils/apiResponse.js';
+
+export const createCultivationArea = async (req, res) => {
+  let uploadedImage = null;
+
+  try {
+    const {
+      name,
+      cropType,
+      areaSize,
+      areaUnit,
+      plantCount,
+      location,
+      coordinates, // Can be sent as JSON string if from FormData
+      currentStage,
+      startDate,
+      expectedHarvestDate,
+      waterSource,
+      farmingMethod,
+      note,
+    } = req.body;
+
+    // Basic required field checks handled mostly by Mongoose, but we can do quick validation
+    if (!name || !cropType || !areaSize || !location || !currentStage) {
+      return errorResponse(res, 'Vui lòng điền đầy đủ thông tin bắt buộc.', [], 400);
+    }
+
+    if (Number(areaSize) <= 0) {
+      return errorResponse(res, 'Diện tích phải lớn hơn 0.', [], 400);
+    }
+
+    if (startDate && expectedHarvestDate) {
+      if (new Date(expectedHarvestDate) < new Date(startDate)) {
+        return errorResponse(res, 'Ngày dự kiến thu hoạch phải lớn hơn hoặc bằng ngày bắt đầu.', [], 400);
+      }
+    }
+
+    // Parse coordinates if they are sent as string
+    let parsedCoordinates = coordinates;
+    if (typeof coordinates === 'string') {
+      try {
+        parsedCoordinates = JSON.parse(coordinates);
+      } catch (e) {
+        return errorResponse(res, 'Tọa độ không đúng định dạng.', [], 400);
+      }
+    }
+
+    // Upload image if exists
+    if (req.file) {
+      try {
+        uploadedImage = await uploadImageBuffer(req.file.buffer);
+      } catch (uploadError) {
+        console.error('Image upload error:', uploadError);
+        return errorResponse(res, uploadError.message === 'Thiếu cấu hình Cloudinary.' ? uploadError.message : 'Lỗi upload ảnh.', [], 400);
+      }
+    }
+
+    const cultivationAreaData = {
+      user: req.user._id,
+      name,
+      cropType,
+      areaSize: Number(areaSize),
+      areaUnit: areaUnit || 'ha',
+      plantCount: plantCount ? Number(plantCount) : null,
+      location,
+      coordinates: parsedCoordinates,
+      currentStage,
+      startDate: startDate || null,
+      expectedHarvestDate: expectedHarvestDate || null,
+      waterSource: waterSource || null,
+      farmingMethod: farmingMethod || null,
+      note: note || '',
+      status: 'active', // ignore req.body.status
+    };
+
+    if (uploadedImage) {
+      cultivationAreaData.image = uploadedImage;
+    }
+
+    const cultivationArea = new CultivationArea(cultivationAreaData);
+
+    const savedArea = await cultivationArea.save();
+
+    return successResponse(res, 'Tạo khu canh tác thành công.', savedArea, 201);
+  } catch (error) {
+    console.error('Create CultivationArea Error:', error);
+
+    // Rollback image if savedArea failed
+    if (uploadedImage && uploadedImage.publicId) {
+      await deleteImageByPublicId(uploadedImage.publicId);
+    }
+
+    // Mongoose validation errors
+    if (error.name === 'ValidationError') {
+      const messages = Object.values(error.errors).map((val) => val.message);
+      return errorResponse(res, messages.join(', '), [], 400);
+    }
+
+    return errorResponse(res, 'Lỗi hệ thống khi tạo khu canh tác.', [], 500);
+  }
+};

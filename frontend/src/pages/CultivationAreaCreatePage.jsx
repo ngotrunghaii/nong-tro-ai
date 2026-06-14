@@ -11,6 +11,7 @@ import {
 import CultivationAreaForm from '../components/cultivation/CultivationAreaForm';
 import CultivationImageUpload from '../components/cultivation/CultivationImageUpload';
 import CultivationFormSummary from '../components/cultivation/CultivationFormSummary';
+import apiClient from '../services/apiClient';
 
 /* ── Initial state ── */
 const INITIAL_FORM = {
@@ -54,7 +55,8 @@ export default function CultivationAreaCreatePage() {
 
   const [formData, setFormData] = useState(INITIAL_FORM);
   const [errors, setErrors] = useState({});
-  const [submitted, setSubmitted] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [apiError, setApiError] = useState(null);
 
   /* ── Field change handler ── */
   const handleChange = (field, value) => {
@@ -66,8 +68,9 @@ export default function CultivationAreaCreatePage() {
   };
 
   /* ── Submit ── */
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    setApiError(null);
     const errs = validate(formData);
     if (Object.keys(errs).length > 0) {
       setErrors(errs);
@@ -77,15 +80,56 @@ export default function CultivationAreaCreatePage() {
       return;
     }
 
-    // Mock submit – chưa gọi API
-    console.log('[CultivationAreaCreatePage] Form data sẵn sàng:', {
-      ...formData,
-      imageFile: formData.imageFile ? formData.imageFile.name : null,
-    });
+    setIsSubmitting(true);
 
-    setSubmitted(true);
-    setTimeout(() => setSubmitted(false), 3000);
-    alert('✅ Đã nhập hợp lệ. Sẵn sàng nối backend.');
+    try {
+      let parsedCoordinates = null;
+      if (formData.coordinates) {
+        const parts = formData.coordinates.split(',');
+        if (parts.length === 2) {
+          parsedCoordinates = JSON.stringify({ lat: Number(parts[0].trim()), lng: Number(parts[1].trim()) });
+        }
+      }
+
+      const formPayload = new FormData();
+      formPayload.append('name', formData.name);
+      formPayload.append('cropType', formData.cropType);
+      formPayload.append('areaSize', formData.areaSize);
+      if (formData.areaUnit) formPayload.append('areaUnit', formData.areaUnit);
+      if (formData.plantCount) formPayload.append('plantCount', formData.plantCount);
+      formPayload.append('location', formData.location);
+      if (parsedCoordinates) formPayload.append('coordinates', parsedCoordinates);
+      formPayload.append('currentStage', formData.currentStage);
+      if (formData.startDate) formPayload.append('startDate', formData.startDate);
+      if (formData.expectedHarvestDate) formPayload.append('expectedHarvestDate', formData.expectedHarvestDate);
+      if (formData.waterSource) formPayload.append('waterSource', formData.waterSource);
+      if (formData.farmingMethod) formPayload.append('farmingMethod', formData.farmingMethod);
+      if (formData.note) formPayload.append('note', formData.note);
+      
+      if (formData.imageFile) {
+        formPayload.append('image', formData.imageFile);
+      }
+
+      await apiClient.post('/cultivation-areas', formPayload, {
+        headers: {
+          'Content-Type': 'multipart/form-data',
+        },
+      });
+
+      alert('Tạo khu canh tác thành công.');
+      navigate('/cultivation-areas');
+    } catch (error) {
+      console.error(error);
+      if (error.response?.status === 401) {
+        setApiError('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
+      } else if (error.response?.status === 400) {
+        setApiError(error.response.data?.message || 'Dữ liệu không hợp lệ.');
+      } else {
+        setApiError(error.response?.data?.message || 'Không thể kết nối máy chủ. Vui lòng thử lại.');
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   /* ── Cancel ── */
@@ -132,6 +176,11 @@ export default function CultivationAreaCreatePage() {
 
       {/* ── Main 2-column layout ─────────────────────────────────── */}
       <form onSubmit={handleSubmit} noValidate>
+        {apiError && (
+          <div className="mb-6 bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-xl text-sm">
+            {apiError}
+          </div>
+        )}
         <div className="flex flex-col lg:flex-row gap-6 items-start">
 
           {/* ── Left: Form (65–70%) ─────────────────────────────── */}
@@ -190,10 +239,11 @@ export default function CultivationAreaCreatePage() {
           </button>
           <button
             type="submit"
-            className="inline-flex items-center gap-2 px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold rounded-xl shadow-sm transition"
+            disabled={isSubmitting}
+            className="inline-flex items-center gap-2 px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-sm font-bold rounded-xl shadow-sm transition"
           >
             <Map size={16} />
-            Tạo khu canh tác
+            {isSubmitting ? 'Đang tạo...' : 'Tạo khu canh tác'}
           </button>
         </div>
       </form>

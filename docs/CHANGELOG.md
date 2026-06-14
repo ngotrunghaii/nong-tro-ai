@@ -106,6 +106,26 @@ Dùng khi liên quan đến bảo mật:
 
 ## 4. Changelog
 
+## [2026-06-14] - Nối form tạo khu canh tác với API backend.
+
+### Changed
+- Cập nhật frontend options (`cropType`, `currentStage`, `waterSource`, `farmingMethod`) khớp chuẩn với cấu trúc backend enum trong file `CultivationAreaForm.jsx`.
+- Nối API thực trong trang `CultivationAreaCreatePage.jsx`: gửi file qua `FormData` kèm thông tin khu canh tác tới POST `/api/cultivation-areas`.
+- Hiển thị phản hồi loading state (disable nút) và xử lý hiển thị lỗi từ API chi tiết.
+
+---
+
+## [2026-06-14] - Thêm API tạo mới khu canh tác với hỗ trợ upload ảnh Cloudinary.
+
+### Added
+- Thêm controller `backend/src/controllers/cultivationArea.controller.js` với chức năng tạo khu canh tác.
+- Thêm route `POST /api/cultivation-areas` vào `backend/src/routes/cultivationArea.routes.js` và mount vào `app.js`.
+- Endpoint hỗ trợ nhận data `application/json` hoặc `multipart/form-data`.
+- Upload ảnh qua Cloudinary nếu có file đính kèm, hỗ trợ xóa ảnh tạm nếu database lưu lỗi.
+- Đảm bảo tính bảo mật (lấy User từ token JWT, ép cứng `status: active`, loại bỏ quyền thay đổi các field đặc biệt).
+
+---
+
 ## [2026-06-14] - Cấu hình Cloudinary và Multer middleware để chuẩn bị upload ảnh khu canh tác.
 
 ### Added
