@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Plus, FolderOpen } from 'lucide-react';
 
 import CultivationHero from '../components/cultivation/CultivationHero';
@@ -46,6 +47,7 @@ const MOCK_AREAS = [
 ];
 
 export default function CultivationAreaListPage() {
+  const navigate = useNavigate();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [cropFilter, setCropFilter] = useState('all');
@@ -85,7 +87,7 @@ export default function CultivationAreaListPage() {
   }, [search, statusFilter, cropFilter, sortBy]);
 
   // ── Handlers (UI only, no API yet) ───────────────────────────────
-  const handleAddNew  = () => console.log('[UI] Thêm khu canh tác mới');
+  const handleAddNew  = () => navigate('/cultivation-areas/create');
   const handleView    = (area) => console.log('[UI] Xem chi tiết:', area.name);
   const handleEdit    = (area) => console.log('[UI] Sửa:', area.name);
   const handleDelete  = (area) => console.log('[UI] Xóa:', area.name);

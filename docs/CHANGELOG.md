@@ -168,6 +168,32 @@ Dùng khi liên quan đến bảo mật:
 
 ---
 
+## [2026-06-14] - Thêm giao diện form tạo khu canh tác
+
+### Added
+- Frontend: Tạo trang `CultivationAreaCreatePage.jsx` tại route `/cultivation-areas/create`.
+- Frontend: Tạo component `CultivationAreaForm.jsx` với 2 card (Thông tin cơ bản, Thông tin bổ sung).
+- Frontend: Tạo component `CultivationImageUpload.jsx` hỗ trợ preview ảnh local bằng `URL.createObjectURL`.
+- Frontend: Tạo component `CultivationFormSummary.jsx` hiển thị tóm tắt thông tin realtime từ form state.
+- Frontend: Layout 2 cột (form trái ~65%, panel phải ~35%), responsive mobile 1 cột.
+- Frontend: Validation JS thuần (không thêm thư viện), hiển thị lỗi dưới từng field bắt buộc.
+- Frontend: Mock submit `console.log` dữ liệu, alert thông báo hợp lệ. Chưa gọi API.
+- Frontend: Form state đã thiết kế cấu trúc sẵn sàng nối backend CRUD.
+
+### Changed
+- Cập nhật `CultivationHero.jsx`: nút "Thêm khu canh tác mới" dùng `useNavigate` thay vì prop callback.
+- Cập nhật `CultivationAreaListPage.jsx`: nút "Thêm khu canh tác mới" và empty state điều hướng sang `/cultivation-areas/create`.
+- Cập nhật `Sidebar.jsx`: active state dùng `startsWith` để highlight đúng khi ở sub-route như `/cultivation-areas/create`.
+- Cập nhật `App.jsx`: thêm route `/cultivation-areas/create` trong ProtectedRoute + MainLayout.
+
+### Notes
+- Chưa gọi API backend. Tất cả dữ liệu là mock/local.
+- Form state structure: `{ name, cropType, areaSize, areaUnit, plantCount, location, coordinates, currentStage, startDate, expectedHarvestDate, waterSource, farmingMethod, note, imageFile }`.
+- Sẵn sàng để nối Axios khi backend CRUD khu canh tác hoàn thiện.
+
+---
+
+
 ## [2026-06-14] - Cải thiện giao diện Tổng quan và Khu canh tác
 
 ### Changed

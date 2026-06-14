@@ -5,6 +5,7 @@ import LoginPage from './pages/LoginPage'
 import MainLayout from './layouts/MainLayout'
 import OverviewPage from './pages/OverviewPage'
 import CultivationAreaListPage from './pages/CultivationAreaListPage'
+import CultivationAreaCreatePage from './pages/CultivationAreaCreatePage'
 import { AuthProvider } from './contexts/AuthContext'
 import ProtectedRoute from './routes/ProtectedRoute'
 
@@ -20,6 +21,7 @@ function App() {
         <Route element={<ProtectedRoute><MainLayout /></ProtectedRoute>}>
           <Route path="/overview" element={<OverviewPage />} />
           <Route path="/cultivation-areas" element={<CultivationAreaListPage />} />
+          <Route path="/cultivation-areas/create" element={<CultivationAreaCreatePage />} />
         </Route>
       </Routes>
     </AuthProvider>

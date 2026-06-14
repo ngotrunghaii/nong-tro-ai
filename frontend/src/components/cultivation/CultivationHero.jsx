@@ -1,4 +1,5 @@
 import React from "react";
+import { useNavigate } from "react-router-dom";
 import { Plus, Map, Leaf, AlertTriangle, LayoutGrid } from "lucide-react";
 import cultivationHeroBg from "../../assets/images/cultivation/cultivation-hero-bg.png";
 
@@ -38,6 +39,12 @@ const STAT_CARDS = [
 ];
 
 export default function CultivationHero({ onAddNew }) {
+  const navigate = useNavigate();
+
+  const handleAddNew = () => {
+    navigate('/cultivation-areas/create');
+    if (onAddNew) onAddNew();
+  };
   return (
     <section className="relative overflow-hidden rounded-3xl border border-white/30 shadow-[0_20px_60px_rgba(15,23,42,0.16)]">
       {/* Ảnh thật, không còn dùng backgroundImage */}
@@ -78,7 +85,7 @@ export default function CultivationHero({ onAddNew }) {
           <div className="mt-7 flex flex-wrap gap-3">
             <button
               type="button"
-              onClick={onAddNew}
+              onClick={handleAddNew}
               className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-5 py-3 text-sm font-extrabold text-white shadow-lg shadow-emerald-950/20 transition hover:bg-emerald-400"
             >
               <Plus size={18} />

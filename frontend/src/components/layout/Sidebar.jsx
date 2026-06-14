@@ -41,7 +41,10 @@ export default function Sidebar() {
       {/* Navigation */}
       <nav className="flex-1 overflow-y-auto py-4 px-3 space-y-1">
         {MENU_ITEMS.map((item) => {
-          const isActive = location.pathname === item.path;
+          const isActive =
+            item.path !== '#' &&
+            (location.pathname === item.path ||
+              location.pathname.startsWith(item.path + '/'));
           const Icon = item.icon;
           
           return (
