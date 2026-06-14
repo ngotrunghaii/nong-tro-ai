@@ -156,6 +156,18 @@ Dùng khi liên quan đến bảo mật:
 
 ---
 
+## [2026-06-14] - Thêm chức năng đăng ký tài khoản
+
+### Added
+- Cài đặt `bcryptjs` và `jsonwebtoken` ở backend.
+- Tạo model `User.js` trong database với pre-save hook dùng bcrypt để hash password.
+- Tạo helper `generateToken.js` để tạo JWT.
+- Tạo API `POST /api/auth/register` với logic validate email, fullName, mật khẩu (tối thiểu 6 ký tự).
+- Frontend: Thêm trang `RegisterPage.jsx` và `authService.js` để gửi yêu cầu đăng ký.
+- Cập nhật route trên React Router để hỗ trợ path `/register`.
+
+---
+
 ## [2026-06-14] - Khởi tạo frontend React Vite
 
 ### Added
