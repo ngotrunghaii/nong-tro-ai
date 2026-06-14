@@ -253,11 +253,12 @@ Lưu thông tin khu canh tác của nông dân, ví dụ:
 
 ```js
 {
-  ownerId: ObjectId,
+  user: { type: ObjectId, ref: 'User' },
   name: String,
   cropType: String,
   areaSize: Number,
   areaUnit: String,
+  areaSizeM2: Number,
   treeCount: Number,
   location: {
     province: String,
@@ -269,8 +270,22 @@ Lưu thông tin khu canh tác của nông dân, ví dụ:
   },
   currentStage: String,
   soilType: String,
+  image: {
+    assetId: String,
+    publicId: String,
+    secureUrl: String,
+    format: String,
+    bytes: Number,
+    width: Number,
+    height: Number,
+    version: Number,
+    originalFilename: String,
+    uploadedAt: Date
+  },
   note: String,
   status: String,
+  archivedAt: Date,
+  version: Number, // hoặc __v do Mongoose quản lý
   createdAt: Date,
   updatedAt: Date
 }
@@ -280,11 +295,12 @@ Lưu thông tin khu canh tác của nông dân, ví dụ:
 
 | Field                    | Kiểu dữ liệu | Bắt buộc | Mô tả                                         |
 | ------------------------ | ------------ | -------- | --------------------------------------------- |
-| `ownerId`                | ObjectId     | Có       | Người sở hữu khu canh tác                     |
+| `user`                   | ObjectId     | Có       | Người sở hữu khu canh tác (ref User)          |
 | `name`                   | String       | Có       | Tên khu canh tác                              |
 | `cropType`               | String       | Có       | Loại cây trồng chính                          |
 | `areaSize`               | Number       | Không    | Diện tích                                     |
 | `areaUnit`               | String       | Không    | Đơn vị diện tích                              |
+| `areaSizeM2`             | Number       | Không    | Diện tích chuẩn hóa ra m2                     |
 | `treeCount`              | Number       | Không    | Số cây, phù hợp với cây lâu năm như sầu riêng |
 | `location.province`      | String       | Không    | Tỉnh/thành                                    |
 | `location.district`      | String       | Không    | Huyện/quận                                    |
@@ -294,8 +310,11 @@ Lưu thông tin khu canh tác của nông dân, ví dụ:
 | `location.longitude`     | Number       | Không    | Kinh độ nếu có                                |
 | `currentStage`           | String       | Không    | Giai đoạn hiện tại                            |
 | `soilType`               | String       | Không    | Loại đất nếu người dùng muốn ghi              |
+| `image`                  | Object       | Không    | Metadata ảnh từ Cloudinary (không lưu binary) |
 | `note`                   | String       | Không    | Ghi chú                                       |
 | `status`                 | String       | Có       | Trạng thái theo dõi                           |
+| `archivedAt`             | Date         | Không    | Thời gian soft-delete                         |
+| `version` / `__v`        | Number       | Có       | Dùng để xử lý optimistic concurrency          |
 | `createdAt`              | Date         | Tự động  | Ngày tạo                                      |
 | `updatedAt`              | Date         | Tự động  | Ngày cập nhật                                 |
 
@@ -303,7 +322,7 @@ Lưu thông tin khu canh tác của nông dân, ví dụ:
 
 ```txt
 areaUnit = m2 | hectare | sao | cong | other
-status = active | inactive
+status = active | inactive | archived
 ```
 
 `cropType` có thể lưu dạng text trong MVP để linh hoạt, ví dụ:
@@ -320,19 +339,23 @@ Sau này có thể chuẩn hóa bằng `reference_items`.
 ### 6.5 Index đề xuất
 
 ```txt
-ownerId
-cropType
+user
 status
-ownerId + cropType
+cropType
+currentStage
+updatedAt
+user + status
 ```
 
 ### 6.6 Quy tắc nghiệp vụ
 
-* Một khu canh tác thuộc về một người dùng.
-* Người dùng chỉ được sửa/xóa khu canh tác của chính mình.
+* Mỗi khu canh tác thuộc về đúng một `user`. Field `user` dùng để kiểm tra ownership.
+* Người dùng chỉ được xem/sửa/xóa khu canh tác của chính mình.
+* Ảnh không lưu binary trong MongoDB, chỉ upload lên Cloudinary và lưu metadata.
+* `areaSizeM2` được tính tự động từ `areaSize` và `areaUnit` để chuẩn hóa diện tích phục vụ thống kê.
+* Cập nhật đồng thời (Optimistic Concurrency) được xử lý thông qua field `version` hoặc `__v`.
+* Xóa khu canh tác là soft-delete, cập nhật `status = archived` và gán `archivedAt`.
 * `areaSize` và `treeCount` không được âm.
-* Với cây như sầu riêng, `treeCount` có thể quan trọng hơn `areaSize`.
-* Với cây ngắn ngày như lúa, bắp, mì/sắn, `areaSize` thường quan trọng hơn.
 
 ---
 

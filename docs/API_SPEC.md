@@ -416,13 +416,18 @@ Tạo khu canh tác mới.
 
 #### Authentication
 
-Yêu cầu JWT.
+Yêu cầu JWT. API lấy `userId` từ token, không nhận `user` từ client.
 
 #### Role
 
 Farmer.
 
 #### Request body
+
+* Nếu không có ảnh: dùng `application/json`.
+* Nếu có ảnh: dùng `multipart/form-data`.
+
+Ví dụ `application/json`:
 
 ```json
 {
@@ -463,8 +468,10 @@ Farmer.
     "cropType": "sầu riêng",
     "areaSize": 1.5,
     "areaUnit": "hectare",
+    "areaSizeM2": 15000,
     "treeCount": 120,
-    "status": "active"
+    "status": "active",
+    "image": null
   }
 }
 ```
@@ -479,11 +486,11 @@ GET /api/cultivation-areas
 
 #### Mục đích
 
-Lấy danh sách khu canh tác của người dùng.
+Lấy danh sách khu canh tác của người dùng. Trả về những khu chưa bị soft-delete (`status != 'archived'`).
 
 #### Authentication
 
-Yêu cầu JWT.
+Yêu cầu JWT. API lấy `userId` từ token để lọc dữ liệu. User chỉ xem được dữ liệu của chính mình.
 
 #### Query params
 
@@ -508,8 +515,10 @@ search=vườn
       "cropType": "sầu riêng",
       "areaSize": 1.5,
       "areaUnit": "hectare",
+      "areaSizeM2": 15000,
       "treeCount": 120,
-      "status": "active"
+      "status": "active",
+      "image": null
     }
   ],
   "pagination": {
@@ -535,11 +544,12 @@ Xem chi tiết một khu canh tác.
 
 #### Authentication
 
-Yêu cầu JWT.
+Yêu cầu JWT. API lấy `userId` từ token.
 
 #### Business rules
 
-* Chỉ chủ sở hữu được xem dữ liệu.
+* User chỉ được xem dữ liệu của chính mình.
+* Nếu dữ liệu đã soft-delete (`archived`) có thể trả về 404 hoặc thông báo tùy logic.
 
 #### Response 200
 
@@ -555,7 +565,8 @@ Yêu cầu JWT.
       "province": "Tây Ninh",
       "district": "Dương Minh Châu"
     },
-    "status": "active"
+    "status": "active",
+    "image": null
   }
 }
 ```
@@ -574,13 +585,18 @@ Cập nhật khu canh tác.
 
 #### Authentication
 
-Yêu cầu JWT.
+Yêu cầu JWT. API lấy `userId` từ token.
 
 #### Business rules
 
-* Chỉ chủ sở hữu được cập nhật.
+* User chỉ được cập nhật dữ liệu của chính mình.
 
 #### Request body
+
+* Nếu không có ảnh: dùng `application/json`.
+* Nếu có ảnh: dùng `multipart/form-data`.
+
+Ví dụ `application/json`:
 
 ```json
 {
@@ -614,16 +630,15 @@ DELETE /api/cultivation-areas/:id
 
 #### Mục đích
 
-Xóa hoặc ngừng theo dõi khu canh tác.
+Xóa mềm (soft-delete) khu canh tác. Cập nhật `status = 'archived'` và `archivedAt`. Không xóa cứng.
 
 #### Authentication
 
-Yêu cầu JWT.
+Yêu cầu JWT. API lấy `userId` từ token.
 
 #### Business rules
 
-* Chỉ chủ sở hữu được xóa.
-* Nếu khu canh tác đã có mùa vụ, nên cân nhắc chuyển `status = inactive` thay vì xóa cứng.
+* User chỉ được xóa dữ liệu của chính mình.
 
 #### Response 200
 

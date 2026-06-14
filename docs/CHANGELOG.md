@@ -106,6 +106,14 @@ Dùng khi liên quan đến bảo mật:
 
 ## 4. Changelog
 
+## [2026-06-14] - Thiết kế dữ liệu và API contract production-ready cho module Khu canh tác.
+
+### Changed
+- Cập nhật schema `cultivation_areas` trong `docs/DATABASE.md`: thêm `user` (ref User), chuẩn hóa diện tích `areaSizeM2`, `image` object để lưu metadata từ Cloudinary, `archivedAt`, `version`, và các index cần thiết.
+- Cập nhật contract API Khu canh tác trong `docs/API_SPEC.md`: ràng buộc bắt buộc login, lấy `userId` từ token, kiểm tra quyền sở hữu (chỉ xem/sửa/xóa dữ liệu của mình), hỗ trợ `multipart/form-data` cho upload ảnh, và dùng soft-delete cho thao tác DELETE.
+
+---
+
 ## [2026-06-14] - Khởi tạo tài liệu nền cho đồ án
 
 ### Added
