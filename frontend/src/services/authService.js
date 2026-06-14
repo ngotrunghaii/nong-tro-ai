@@ -12,4 +12,16 @@ export const authService = {
       throw new Error('Không thể kết nối đến server.');
     }
   },
+  
+  login: async (credentials) => {
+    try {
+      const response = await apiClient.post('/auth/login', credentials);
+      return response.data;
+    } catch (error) {
+      if (error.response && error.response.data) {
+        throw new Error(error.response.data.message || 'Lỗi khi đăng nhập.');
+      }
+      throw new Error('Không thể kết nối đến server.');
+    }
+  },
 };

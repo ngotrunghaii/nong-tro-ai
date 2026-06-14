@@ -156,6 +156,19 @@ Dùng khi liên quan đến bảo mật:
 
 ---
 
+## [2026-06-14] - Thêm chức năng đăng nhập tài khoản
+
+### Added
+- Cập nhật `authController.js` ở backend để thêm hàm `loginUser`.
+- Thêm logic kiểm tra tài khoản, so sánh mật khẩu, cấp JWT token.
+- Tạo API `POST /api/auth/login`.
+- Frontend: Cập nhật `authService.js` thêm hàm `login`.
+- Tạo trang `LoginPage.jsx` với giao diện màu xanh emerald, liên kết sang trang đăng ký.
+- Cập nhật route trên React Router để hỗ trợ path `/login`.
+- Đăng nhập thành công sẽ lưu token và thông tin user vào `localStorage`.
+
+---
+
 ## [2026-06-14] - Thêm chức năng đăng ký tài khoản
 
 ### Added

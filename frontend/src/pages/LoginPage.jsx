@@ -1,0 +1,143 @@
+import React, { useState } from 'react';
+import { Leaf, LogIn, CheckCircle, AlertCircle, Loader2 } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { authService } from '../services/authService';
+
+export default function LoginPage() {
+  const [formData, setFormData] = useState({
+    email: '',
+    password: '',
+  });
+
+  const [status, setStatus] = useState('idle'); // 'idle', 'loading', 'success', 'error'
+  const [errorMsg, setErrorMsg] = useState('');
+  const [successMsg, setSuccessMsg] = useState('');
+
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+    setFormData((prev) => ({ ...prev, [name]: value }));
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setErrorMsg('');
+    setSuccessMsg('');
+
+    // Basic frontend validation
+    if (!formData.email || !formData.password) {
+      setStatus('error');
+      setErrorMsg('Vui lòng nhập đầy đủ email và mật khẩu.');
+      return;
+    }
+
+    setStatus('loading');
+    try {
+      const result = await authService.login(formData);
+      if (result.success) {
+        setStatus('success');
+        setSuccessMsg(result.message || 'Đăng nhập thành công!');
+        
+        // Save token and user info to localStorage
+        localStorage.setItem('nong_tro_ai_token', result.data.token);
+        localStorage.setItem('nong_tro_ai_user', JSON.stringify(result.data.user));
+
+        // Note: No redirection here as per requirement
+      } else {
+        setStatus('error');
+        setErrorMsg('Đăng nhập thất bại.');
+      }
+    } catch (error) {
+      setStatus('error');
+      setErrorMsg(error.message);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-4 text-slate-800">
+      <div className="max-w-md w-full bg-white rounded-xl shadow-sm border border-slate-100 p-8">
+        {/* Header */}
+        <div className="flex flex-col items-center mb-8 text-center">
+          <div className="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mb-4">
+            <Leaf size={32} />
+          </div>
+          <h1 className="text-2xl font-bold text-slate-900 mb-2">Đăng nhập Nông Trợ AI</h1>
+          <p className="text-slate-500 text-sm">
+            Quản lý canh tác, chi phí và mùa vụ dễ dàng hơn.
+          </p>
+        </div>
+
+        {/* Notifications */}
+        {status === 'error' && (
+          <div className="mb-6 flex p-3 rounded-md bg-red-50 text-red-600 border border-red-100 items-start">
+            <AlertCircle size={20} className="mr-3 shrink-0 mt-0.5" />
+            <p className="text-sm font-medium">{errorMsg}</p>
+          </div>
+        )}
+
+        {status === 'success' && (
+          <div className="mb-6 flex p-3 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-100 items-start">
+            <CheckCircle size={20} className="mr-3 shrink-0 mt-0.5" />
+            <div className="flex flex-col">
+              <p className="text-sm font-medium">{successMsg}</p>
+              <p className="text-xs text-emerald-600 mt-1">Token đã được lưu vào localStorage. Bạn có thể kiểm tra ở phần Application của DevTools.</p>
+            </div>
+          </div>
+        )}
+
+        {/* Form */}
+        <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+          <div>
+            <label className="block text-sm font-medium text-slate-700 mb-1">
+              Email <span className="text-red-500">*</span>
+            </label>
+            <input
+              type="email"
+              name="email"
+              value={formData.email}
+              onChange={handleChange}
+              placeholder="farmer@example.com"
+              className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-colors"
+              disabled={status === 'loading'}
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-slate-700 mb-1">
+              Mật khẩu <span className="text-red-500">*</span>
+            </label>
+            <input
+              type="password"
+              name="password"
+              value={formData.password}
+              onChange={handleChange}
+              placeholder="••••••••"
+              className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-colors"
+              disabled={status === 'loading'}
+            />
+          </div>
+
+          <button
+            type="submit"
+            disabled={status === 'loading'}
+            className="w-full mt-2 bg-emerald-600 hover:bg-emerald-700 text-white font-medium py-2.5 px-4 rounded-lg transition-colors flex items-center justify-center disabled:opacity-70 disabled:cursor-not-allowed"
+          >
+            {status === 'loading' ? (
+              <Loader2 size={18} className="animate-spin mr-2" />
+            ) : (
+              <LogIn size={18} className="mr-2" />
+            )}
+            {status === 'loading' ? 'Đang xử lý...' : 'Đăng nhập'}
+          </button>
+        </form>
+
+        {/* Footer Link */}
+        <div className="mt-6 text-center text-sm text-slate-600">
+          Chưa có tài khoản?{' '}
+          <Link to="/register" className="font-medium text-emerald-600 hover:text-emerald-500 transition-colors">
+            Đăng ký ngay
+          </Link>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -63,3 +63,50 @@ export const registerUser = async (req, res, next) => {
     next(error);
   }
 };
+
+export const loginUser = async (req, res, next) => {
+  try {
+    const { email, password } = req.body;
+
+    // Validate request
+    if (!email || !password) {
+      return errorResponse(res, 'Vui lòng nhập email và mật khẩu.', [
+        { field: 'all', message: 'Email and password are required' }
+      ], 400);
+    }
+
+    // Find user by email
+    const user = await User.findOne({ email });
+
+    if (!user) {
+      return errorResponse(res, 'Email hoặc mật khẩu không đúng.', [], 401);
+    }
+
+    // Check if account is active (placeholder for future use)
+    // if (user.isActive === false) {
+    //   return errorResponse(res, 'Tài khoản của bạn đã bị khóa.', [], 403);
+    // }
+
+    // Compare password
+    const isMatch = await user.matchPassword(password);
+
+    if (!isMatch) {
+      return errorResponse(res, 'Email hoặc mật khẩu không đúng.', [], 401);
+    }
+
+    // Generate token
+    const token = generateToken(user._id);
+
+    return successResponse(
+      res,
+      'Đăng nhập thành công.',
+      {
+        user, // password will be removed by toJSON method
+        token,
+      },
+      200
+    );
+  } catch (error) {
+    next(error);
+  }
+};
