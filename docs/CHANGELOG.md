@@ -106,6 +106,13 @@ Dùng khi liên quan đến bảo mật:
 
 ## 4. Changelog
 
+## [2026-06-14] - Tạo Mongoose model CultivationArea cho module Khu canh tác.
+
+### Added
+- Tạo model `CultivationArea` tại `backend/src/models/CultivationArea.js` với đầy đủ cấu trúc dữ liệu theo spec, schema methods và middlewares.
+
+---
+
 ## [2026-06-14] - Thiết kế dữ liệu và API contract production-ready cho module Khu canh tác.
 
 ### Changed
