@@ -101,3 +101,97 @@ export const createCultivationArea = async (req, res) => {
     return errorResponse(res, 'Lỗi hệ thống khi tạo khu canh tác.', [], 500);
   }
 };
+
+export const getCultivationAreas = async (req, res) => {
+  try {
+    const {
+      search,
+      cropType,
+      currentStage,
+      status,
+      page = 1,
+      limit = 10,
+      sort = 'newest',
+    } = req.query;
+
+    const filter = { user: req.user._id };
+
+    // Filter by status
+    if (status) {
+      if (['active', 'paused', 'archived'].includes(status)) {
+        filter.status = status;
+      }
+    } else {
+      filter.status = { $ne: 'archived' };
+    }
+
+    if (cropType) filter.cropType = cropType;
+    if (currentStage) filter.currentStage = currentStage;
+
+    // Search by name or location
+    if (search) {
+      const searchStr = search.trim().substring(0, 100);
+      const searchRegex = new RegExp(searchStr.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, '\\$&'), 'i');
+      filter.$or = [
+        { name: searchRegex },
+        { location: searchRegex },
+      ];
+    }
+
+    // Pagination
+    const pageNumber = parseInt(page, 10) || 1;
+    const limitNumber = Math.min(parseInt(limit, 10) || 10, 50);
+    const skip = (pageNumber - 1) * limitNumber;
+
+    // Sorting
+    let sortOption = { createdAt: -1 }; // default newest
+    switch (sort) {
+      case 'newest':
+        sortOption = { createdAt: -1 };
+        break;
+      case 'updated':
+        sortOption = { updatedAt: -1 };
+        break;
+      case 'area_desc':
+        sortOption = { areaSizeM2: -1 };
+        break;
+      case 'area_asc':
+        sortOption = { areaSizeM2: 1 };
+        break;
+      case 'name_asc':
+        sortOption = { name: 1 };
+        break;
+    }
+
+    const totalItems = await CultivationArea.countDocuments(filter);
+    const totalPages = Math.ceil(totalItems / limitNumber);
+
+    const areas = await CultivationArea.find(filter)
+      .sort(sortOption)
+      .skip(skip)
+      .limit(limitNumber)
+      .lean();
+
+    // Map `_id` to `id` and remove internal Mongoose fields since we used lean()
+    const mappedItems = areas.map((area) => {
+      const { _id, __v, ...rest } = area;
+      return { id: _id, ...rest, version: __v };
+    });
+
+    return successResponse(res, 'Lấy danh sách khu canh tác thành công.', {
+      items: mappedItems,
+      pagination: {
+        page: pageNumber,
+        limit: limitNumber,
+        totalItems,
+        totalPages,
+        hasNextPage: pageNumber < totalPages,
+        hasPrevPage: pageNumber > 1,
+      },
+    });
+  } catch (error) {
+    console.error('Get CultivationAreas Error:', error);
+    return errorResponse(res, 'Lỗi hệ thống khi lấy danh sách khu canh tác.', [], 500);
+  }
+};
+

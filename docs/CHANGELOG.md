@@ -106,6 +106,16 @@ Dùng khi liên quan đến bảo mật:
 
 ## 4. Changelog
 
+## [2026-06-14] - Thêm API lấy danh sách khu canh tác theo user đăng nhập.
+
+### Added
+- Thêm logic `getCultivationAreas` xử lý API `GET /api/cultivation-areas`.
+- Hỗ trợ phân trang (`page`, `limit`), sắp xếp (`sort`), tìm kiếm theo tên hoặc địa điểm (`search`), lọc theo trạng thái (`status`, `cropType`, `currentStage`).
+- Trả về format chuẩn bao gồm data `items` và `pagination`.
+- Bảo mật trả về đúng data của người dùng thông qua Token (ẩn đi các bản ghi đã archived mặc định).
+
+---
+
 ## [2026-06-14] - Sửa lỗi hiển thị tiếng Việt trên component Tóm tắt thông tin khu canh tác.
 
 ### Fixed
