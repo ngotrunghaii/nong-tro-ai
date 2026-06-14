@@ -1,73 +1,98 @@
 import React from 'react';
-import { MapPin, Sprout, Tag, Activity, FileText, Eye, Edit, Trash2 } from 'lucide-react';
-import FieldCardIllustration from '../../assets/illustrations/field-card.svg';
+import { MapPin, MoreHorizontal, Eye, Edit, Trash2 } from 'lucide-react';
 
-export default function CultivationAreaCard({ area }) {
+const CROP_ICON = {
+  'Sầu riêng': { emoji: '🍈', bg: 'bg-emerald-100' },
+  'Lúa':       { emoji: '🌾', bg: 'bg-blue-100'    },
+  'Mì / sắn':  { emoji: '🌿', bg: 'bg-amber-100'   },
+};
+
+export default function CultivationAreaCard({ area, onView, onEdit, onDelete }) {
+  const cropIcon = CROP_ICON[area.cropType] || { emoji: '🌱', bg: 'bg-slate-100' };
+
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm hover:shadow-md hover:border-emerald-200 transition-all group flex flex-col h-full">
-      
-      {/* Decorative Top with Illustration */}
-      <div className="h-20 w-full bg-emerald-50 relative overflow-hidden border-b border-emerald-100/50 flex items-center justify-center">
-        <img src={FieldCardIllustration} alt="Field" className="absolute opacity-40 w-full h-full object-cover mix-blend-multiply" />
-        <div className="absolute inset-0 bg-gradient-to-t from-emerald-50/90 to-transparent"></div>
-        <div className="z-10 bg-white/90 backdrop-blur-sm px-3 py-1.5 rounded-full shadow-sm text-xs font-bold text-emerald-700 border border-emerald-100 inline-flex items-center">
-          <Sprout size={14} className="mr-1" /> {area.cropType}
-        </div>
-      </div>
+    <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300 group flex flex-col">
 
-      {/* Header section */}
-      <div className="px-5 pt-4 pb-2 flex justify-between items-start gap-2 relative">
-        <h3 className="text-lg font-bold text-slate-800 leading-tight group-hover:text-emerald-700 transition-colors">{area.name}</h3>
-        <div className={`shrink-0 px-2.5 py-1 text-[11px] font-bold rounded-full border ${
-          area.status === 'Đang theo dõi' ? 'bg-blue-50 text-blue-700 border-blue-100' : 'bg-emerald-50 text-emerald-700 border-emerald-100'
-        }`}>
-          {area.status}
-        </div>
-      </div>
+      {/* ── Thumbnail ─────────────────────────────────────────── */}
+      <div className="relative h-48 overflow-hidden rounded-t-2xl">
+        <img
+          src={area.image}
+          alt={area.name}
+          className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+        />
 
-      {/* Details section */}
-      <div className="px-5 py-3 space-y-3 flex-1">
-        <div className="flex items-start text-sm text-slate-600">
-          <MapPin size={16} className="text-slate-400 mr-2.5 shrink-0 mt-0.5" />
-          <span className="line-clamp-1">{area.location}</span>
-        </div>
-        
-        <div className="flex items-start text-sm text-slate-600">
-          <Tag size={16} className="text-slate-400 mr-2.5 shrink-0 mt-0.5" />
-          <span>
-            Quy mô: <span className="font-semibold text-slate-800">{area.area}</span>
-            {area.trees && <span className="text-slate-500"> • {area.trees}</span>}
+        {/* Status badge */}
+        <div className="absolute top-3 left-3">
+          <span className="inline-flex items-center gap-1.5 text-[12px] font-bold px-3 py-1 rounded-full bg-white/95 backdrop-blur-sm shadow-sm text-emerald-700">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block"></span>
+            {area.status}
           </span>
         </div>
 
-        <div className="flex items-start text-sm text-slate-600">
-          <Activity size={16} className="text-slate-400 mr-2.5 shrink-0 mt-0.5" />
-          <span>
-            Giai đoạn: <span className="font-semibold text-slate-800">{area.stage}</span>
-          </span>
-        </div>
+        {/* Three-dot button */}
+        <button
+          className="absolute top-3 right-3 w-8 h-8 bg-white/80 hover:bg-white backdrop-blur-sm rounded-lg flex items-center justify-center text-slate-600 hover:text-slate-900 transition-colors shadow-sm"
+          title="Thêm tùy chọn"
+        >
+          <MoreHorizontal size={16} />
+        </button>
+      </div>
 
-        {area.latestLog && (
-          <div className="bg-slate-50 rounded-lg p-3 mt-3 border border-slate-100 flex items-start gap-2">
-            <FileText size={14} className="text-emerald-500 shrink-0 mt-0.5" />
-            <div className="flex-1 min-w-0">
-              <span className="text-slate-700 text-xs leading-relaxed italic line-clamp-2">{area.latestLog}</span>
+      {/* ── Body ──────────────────────────────────────────────── */}
+      <div className="p-5 flex-1 flex flex-col">
+        {/* Name row */}
+        <div className="flex items-start gap-3 mb-2">
+          <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 text-xl ${cropIcon.bg}`}>
+            {cropIcon.emoji}
+          </div>
+          <div className="min-w-0">
+            <h3 className="text-lg font-extrabold text-slate-900 leading-snug group-hover:text-emerald-700 transition-colors truncate">
+              {area.name}
+            </h3>
+            <div className="flex items-center gap-1.5 text-xs text-slate-500 mt-0.5">
+              <MapPin size={12} className="shrink-0 text-slate-400" />
+              <span className="truncate">{area.location}</span>
             </div>
           </div>
-        )}
-      </div>
+        </div>
 
-      {/* Actions section */}
-      <div className="p-4 border-t border-slate-100 grid grid-cols-3 gap-2 bg-white">
-        <button className="flex items-center justify-center py-2 px-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-emerald-700 hover:bg-emerald-50 transition-colors border border-transparent hover:border-emerald-100">
-          <Eye size={14} className="mr-1.5" /> Xem
-        </button>
-        <button className="flex items-center justify-center py-2 px-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-blue-700 hover:bg-blue-50 transition-colors border border-transparent hover:border-blue-100">
-          <Edit size={14} className="mr-1.5" /> Sửa
-        </button>
-        <button className="flex items-center justify-center py-2 px-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-red-700 hover:bg-red-50 transition-colors border border-transparent hover:border-red-100">
-          <Trash2 size={14} className="mr-1.5" /> Xóa
-        </button>
+        {/* 3-column data row */}
+        <div className="grid grid-cols-3 gap-2 mt-4 pt-4 border-t border-slate-100">
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400 mb-1">Diện tích</p>
+            <p className="text-sm font-extrabold text-slate-800">{area.area}</p>
+          </div>
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400 mb-1">Cây trồng</p>
+            <p className="text-sm font-extrabold text-slate-800">{area.cropType}</p>
+          </div>
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400 mb-1">Ngày tạo</p>
+            <p className="text-sm font-extrabold text-slate-800">{area.createdDate}</p>
+          </div>
+        </div>
+
+        {/* Action buttons */}
+        <div className="flex items-center gap-2 mt-4 pt-4 border-t border-slate-100">
+          <button
+            onClick={() => onView && onView(area)}
+            className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 transition-colors"
+          >
+            <Eye size={14} /> Xem chi tiết
+          </button>
+          <button
+            onClick={() => onEdit && onEdit(area)}
+            className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-bold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 transition-colors"
+          >
+            <Edit size={14} /> Sửa
+          </button>
+          <button
+            onClick={() => onDelete && onDelete(area)}
+            className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-bold text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 transition-colors"
+          >
+            <Trash2 size={14} /> Xóa
+          </button>
+        </div>
       </div>
     </div>
   );

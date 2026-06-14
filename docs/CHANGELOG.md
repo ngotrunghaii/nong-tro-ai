@@ -156,6 +156,18 @@ Dùng khi liên quan đến bảo mật:
 
 ---
 
+## [2026-06-14] - Redesign giao diện Khu canh tác
+
+### Changed
+- Thiết kế lại toàn bộ trang `/cultivation-areas` theo phong cách hiện đại, đồng bộ với trang Tổng quan.
+- Tạo `CultivationHero.jsx`: hero section dùng ảnh local `cultivation-hero-bg.png`, overlay gradient, 4 stat cards dạng kính mờ.
+- Tạo `CultivationFilterBar.jsx`: thanh lọc có search, 3 dropdown filter, toggle view grid/list, nút bản đồ.
+- Thiết kế lại `CultivationAreaCard.jsx`: thumbnail ảnh local từng loại cây, hover zoom, badge trạng thái, 3 nút action.
+- Tạo `CultivationPagination.jsx`: phân trang, chọn số dòng / trang.
+- Viết lại `CultivationAreaListPage.jsx`: tích hợp tất cả component, filter client-side, empty state.
+
+---
+
 ## [2026-06-14] - Cải thiện giao diện Tổng quan và Khu canh tác
 
 ### Changed

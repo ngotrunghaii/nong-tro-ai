@@ -1,0 +1,112 @@
+import React from 'react';
+import { Search, ChevronDown, LayoutGrid, List, Map } from 'lucide-react';
+
+export default function CultivationFilterBar({
+  search, onSearchChange,
+  statusFilter, onStatusChange,
+  cropFilter, onCropChange,
+  sortBy, onSortChange,
+  viewMode, onViewModeChange,
+}) {
+  return (
+    <div className="bg-white rounded-2xl border border-slate-200 shadow-sm px-5 py-4">
+      <div className="flex flex-col lg:flex-row items-center gap-3">
+
+        {/* Search */}
+        <div className="relative w-full lg:w-64 shrink-0">
+          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => onSearchChange(e.target.value)}
+            placeholder="Tìm kiếm khu canh tác..."
+            className="w-full pl-9 pr-4 py-2.5 border border-slate-200 rounded-xl text-sm placeholder-slate-400 text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-400/30 focus:border-emerald-400 transition-all"
+          />
+        </div>
+
+        {/* Divider */}
+        <div className="hidden lg:block h-6 w-px bg-slate-200" />
+
+        {/* Filters row */}
+        <div className="flex flex-wrap items-center gap-3 flex-1">
+
+          {/* Status */}
+          <div className="flex flex-col gap-0.5 min-w-[130px]">
+            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wide px-1">Trạng thái</span>
+            <div className="relative">
+              <select
+                value={statusFilter}
+                onChange={(e) => onStatusChange(e.target.value)}
+                className="w-full appearance-none pl-3 pr-8 py-2 border border-slate-200 rounded-xl text-sm text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-400/30 cursor-pointer"
+              >
+                <option value="all">Tất cả</option>
+                <option value="active">Hoạt động</option>
+                <option value="paused">Tạm dừng</option>
+              </select>
+              <ChevronDown size={13} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+            </div>
+          </div>
+
+          {/* Crop type */}
+          <div className="flex flex-col gap-0.5 min-w-[130px]">
+            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wide px-1">Loại cây trồng</span>
+            <div className="relative">
+              <select
+                value={cropFilter}
+                onChange={(e) => onCropChange(e.target.value)}
+                className="w-full appearance-none pl-3 pr-8 py-2 border border-slate-200 rounded-xl text-sm text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-400/30 cursor-pointer"
+              >
+                <option value="all">Tất cả</option>
+                <option value="Sầu riêng">Sầu riêng</option>
+                <option value="Lúa">Lúa</option>
+                <option value="Mì / sắn">Mì / sắn</option>
+              </select>
+              <ChevronDown size={13} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+            </div>
+          </div>
+
+          {/* Sort */}
+          <div className="flex flex-col gap-0.5 min-w-[140px]">
+            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wide px-1">Sắp xếp</span>
+            <div className="relative">
+              <select
+                value={sortBy}
+                onChange={(e) => onSortChange(e.target.value)}
+                className="w-full appearance-none pl-3 pr-8 py-2 border border-slate-200 rounded-xl text-sm text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-400/30 cursor-pointer"
+              >
+                <option value="newest">Mới nhất</option>
+                <option value="area">Diện tích lớn nhất</option>
+                <option value="name">Tên A-Z</option>
+              </select>
+              <ChevronDown size={13} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+            </div>
+          </div>
+
+          {/* Right: view toggle + map */}
+          <div className="flex items-end gap-2 ml-auto">
+            <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
+              <button
+                onClick={() => onViewModeChange('grid')}
+                className={`p-2 rounded-lg transition-all ${viewMode === 'grid' ? 'bg-white shadow-sm text-emerald-600' : 'text-slate-400 hover:text-slate-600'}`}
+                title="Dạng lưới"
+              >
+                <LayoutGrid size={16} />
+              </button>
+              <button
+                onClick={() => onViewModeChange('list')}
+                className={`p-2 rounded-lg transition-all ${viewMode === 'list' ? 'bg-white shadow-sm text-emerald-600' : 'text-slate-400 hover:text-slate-600'}`}
+                title="Dạng danh sách"
+              >
+                <List size={16} />
+              </button>
+            </div>
+            <button className="flex items-center gap-1.5 px-4 py-2 border border-slate-200 text-slate-600 hover:text-emerald-600 hover:border-emerald-300 rounded-xl text-sm font-semibold transition-all">
+              <Map size={15} />
+              Bản đồ
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
