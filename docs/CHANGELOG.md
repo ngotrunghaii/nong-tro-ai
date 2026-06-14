@@ -156,6 +156,19 @@ Dùng khi liên quan đến bảo mật:
 
 ---
 
+## [2026-06-14] - Khởi tạo frontend React Vite
+
+### Added
+- Khởi tạo thư mục `frontend/` với React và Vite.
+- Cài đặt Tailwind CSS v4 bằng Vite plugin (`@tailwindcss/vite`).
+- Cài đặt các thư viện cần thiết: `axios`, `react-router-dom`, `lucide-react`.
+- Tạo cấu trúc thư mục tối thiểu: pages, services.
+- Viết trang `HealthCheckPage.jsx` hiển thị kết nối backend.
+- Tạo `apiClient.js` và `healthService.js`.
+- Cấu hình file `.env.example` với `VITE_API_BASE_URL`.
+
+---
+
 ## 5. Mẫu changelog cho các bước sau
 
 ### Khi thêm module backend
