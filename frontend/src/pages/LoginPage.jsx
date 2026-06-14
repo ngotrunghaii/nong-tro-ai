@@ -1,9 +1,13 @@
 import React, { useState } from 'react';
 import { Leaf, LogIn, CheckCircle, AlertCircle, Loader2 } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { authService } from '../services/authService';
+import { useAuth } from '../contexts/AuthContext';
 
 export default function LoginPage() {
+  const navigate = useNavigate();
+  const { login } = useAuth();
+  
   const [formData, setFormData] = useState({
     email: '',
     password: '',
@@ -37,11 +41,13 @@ export default function LoginPage() {
         setStatus('success');
         setSuccessMsg(result.message || 'Đăng nhập thành công!');
         
-        // Save token and user info to localStorage
-        localStorage.setItem('nong_tro_ai_token', result.data.token);
-        localStorage.setItem('nong_tro_ai_user', JSON.stringify(result.data.user));
+        // Save token and user info via Context
+        login(result.data.user, result.data.token);
 
-        // Note: No redirection here as per requirement
+        // Redirect to dashboard after a short delay for user to see success message
+        setTimeout(() => {
+          navigate('/dashboard', { replace: true });
+        }, 1000);
       } else {
         setStatus('error');
         setErrorMsg('Đăng nhập thất bại.');

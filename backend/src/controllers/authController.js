@@ -110,3 +110,16 @@ export const loginUser = async (req, res, next) => {
     next(error);
   }
 };
+
+export const getUserProfile = async (req, res, next) => {
+  try {
+    const user = req.user;
+    if (user) {
+      return successResponse(res, 'Lấy thông tin thành công.', { user }, 200);
+    } else {
+      return errorResponse(res, 'Không tìm thấy người dùng.', [], 404);
+    }
+  } catch (error) {
+    next(error);
+  }
+};

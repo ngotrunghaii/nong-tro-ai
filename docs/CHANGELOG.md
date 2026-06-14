@@ -156,6 +156,19 @@ Dùng khi liên quan đến bảo mật:
 
 ---
 
+## [2026-06-14] - Thêm Auth state, ProtectedRoute và Logout
+
+### Added
+- Backend: Thêm `authMiddleware.js` hỗ trợ xác thực JWT qua Bearer token.
+- Backend: Thêm API `GET /api/auth/me` để lấy thông tin user hiện tại.
+- Frontend: Cấu hình `apiClient.js` tự động gắn `Authorization` header và xử lý lỗi 401 (đá về login).
+- Frontend: Tạo `authStorage.js` và `AuthContext.jsx` để quản lý global state người dùng.
+- Frontend: Bọc `/dashboard` bằng `ProtectedRoute.jsx` (chưa đăng nhập sẽ bị đẩy về `/login`).
+- Frontend: Cập nhật `LoginPage.jsx` điều hướng tới `/dashboard` sau khi đăng nhập thành công.
+- Frontend: Cập nhật `Topbar.jsx` hiển thị đúng user thật và thêm chức năng Đăng xuất.
+
+---
+
 ## [2026-06-14] - Thêm giao diện MainLayout và Dashboard mock
 
 ### Added

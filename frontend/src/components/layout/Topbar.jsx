@@ -1,23 +1,18 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { Menu, LogOut, Bell } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../../contexts/AuthContext';
 
 export default function Topbar() {
-  const [userName, setUserName] = useState('Nông dân');
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
 
-  useEffect(() => {
-    // Try to get user from localStorage
-    const storedUser = localStorage.getItem('nong_tro_ai_user');
-    if (storedUser) {
-      try {
-        const user = JSON.parse(storedUser);
-        if (user.fullName) {
-          setUserName(user.fullName);
-        }
-      } catch (e) {
-        console.error('Lỗi khi parse user từ localStorage:', e);
-      }
-    }
-  }, []);
+  const userName = user?.fullName || 'Nông dân';
+
+  const handleLogout = () => {
+    logout();
+    navigate('/login', { replace: true });
+  };
 
   const getInitial = (name) => {
     return name.charAt(0).toUpperCase();
@@ -56,6 +51,7 @@ export default function Topbar() {
           </div>
 
           <button 
+            onClick={handleLogout}
             className="ml-4 text-slate-400 hover:text-red-600 p-2 rounded-md hover:bg-red-50 transition-colors"
             title="Đăng xuất"
           >
