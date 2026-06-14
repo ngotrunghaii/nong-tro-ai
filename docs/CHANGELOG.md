@@ -1,0 +1,250 @@
+# CHANGELOG - Nông Trợ AI
+
+## 1. Thông tin tài liệu
+
+### Tên hệ thống
+
+**Nông Trợ AI**
+
+### Tên đề tài
+
+**Thiết kế và xây dựng hệ thống web hỗ trợ quản lý canh tác cho hộ nông dân đa cây trồng**
+
+### Mục đích
+
+Tài liệu này dùng để ghi lại lịch sử thay đổi của dự án trong quá trình phát triển.
+
+Mỗi thay đổi quan trọng về tài liệu, kiến trúc, database, API, giao diện, backend, frontend, kiểm thử hoặc triển khai đều cần được ghi nhận tại đây.
+
+---
+
+## 2. Quy ước ghi changelog
+
+Mỗi lần cập nhật nên ghi theo mẫu:
+
+```md
+## [Ngày] - Tên thay đổi
+
+### Added
+- Nội dung mới được thêm.
+
+### Changed
+- Nội dung đã được thay đổi.
+
+### Fixed
+- Lỗi đã được sửa.
+
+### Removed
+- Nội dung đã bị loại bỏ.
+
+### Notes
+- Ghi chú thêm nếu có.
+```
+
+Không bắt buộc mục nào cũng phải có. Chỉ ghi mục phù hợp với thay đổi thực tế.
+
+---
+
+## 3. Ý nghĩa các nhóm thay đổi
+
+### Added
+
+Dùng khi thêm mới:
+
+* Tài liệu mới.
+* Module mới.
+* API mới.
+* Database model mới.
+* Trang giao diện mới.
+* Component mới.
+* Tính năng mới.
+
+### Changed
+
+Dùng khi chỉnh sửa:
+
+* Cập nhật yêu cầu.
+* Đổi cấu trúc API.
+* Đổi field database.
+* Đổi layout UI.
+* Cải tiến logic.
+* Điều chỉnh nội dung tài liệu.
+
+### Fixed
+
+Dùng khi sửa lỗi:
+
+* Lỗi frontend.
+* Lỗi backend.
+* Lỗi validate.
+* Lỗi tính toán.
+* Lỗi phân quyền.
+* Lỗi giao diện.
+* Lỗi tài liệu sai thông tin.
+
+### Removed
+
+Dùng khi loại bỏ:
+
+* Chức năng không còn dùng.
+* Field không cần thiết.
+* API cũ.
+* Code dư.
+* Tài liệu hoặc nội dung không đúng phạm vi.
+
+### Security
+
+Dùng khi liên quan đến bảo mật:
+
+* Sửa lỗi phân quyền.
+* Ẩn dữ liệu nhạy cảm.
+* Không commit file `.env`.
+* Thêm middleware xác thực.
+* Thêm kiểm tra quyền sở hữu dữ liệu.
+
+---
+
+## 4. Changelog
+
+## [2026-06-14] - Khởi tạo tài liệu nền cho đồ án
+
+### Added
+
+* Thêm tài liệu yêu cầu sản phẩm `docs/PRD.md`.
+* Thêm tài liệu kiến trúc hệ thống `docs/ARCHITECTURE.md`.
+* Thêm tài liệu thiết kế cơ sở dữ liệu `docs/DATABASE.md`.
+* Thêm tài liệu đặc tả API `docs/API_SPEC.md`.
+* Thêm tài liệu định hướng giao diện `docs/UI_DESIGN.md`.
+* Thêm tài liệu ghi lịch sử thay đổi `docs/CHANGELOG.md`.
+
+### Notes
+
+* Đây là bộ tài liệu nền trước khi bắt đầu code frontend và backend.
+* Các tài liệu này giúp Antigravity và người phát triển giữ đúng phạm vi đề tài.
+* Phạm vi hệ thống tập trung vào quản lý canh tác đa cây trồng, không mở rộng sang marketplace, thanh toán, giao hàng hoặc mạng xã hội.
+
+---
+
+## [2026-06-14] - Khởi tạo rules và skills cho AI coding agent
+
+### Added
+
+* Thêm workspace rules cho dự án tại `.agents/rules/GEMINI.md`.
+* Thêm skill viết tài liệu tại `.agents/skills/write-docs/SKILL.md`.
+* Thêm skill lập kế hoạch feature tại `.agents/skills/plan-feature/SKILL.md`.
+* Thêm skill triển khai feature tại `.agents/skills/build-feature/SKILL.md`.
+* Thêm skill thiết kế API tại `.agents/skills/api-design/SKILL.md`.
+* Thêm skill định hướng frontend UI tại `.agents/skills/frontend-ui/SKILL.md`.
+* Thêm skill review code tại `.agents/skills/code-review/SKILL.md`.
+
+### Notes
+
+* Các rules và skills giúp AI coding agent làm việc có kiểm soát.
+* Mục tiêu là tránh việc AI tự thêm chức năng ngoài phạm vi đồ án.
+* Mỗi feature sau này cần được lập kế hoạch, triển khai, review và commit rõ ràng.
+
+---
+
+## 5. Mẫu changelog cho các bước sau
+
+### Khi thêm module backend
+
+```md
+## [YYYY-MM-DD] - Thêm backend cho module quản lý khu canh tác
+
+### Added
+- Thêm model `CultivationArea`.
+- Thêm controller xử lý CRUD khu canh tác.
+- Thêm routes `/api/cultivation-areas`.
+- Thêm validate dữ liệu khu canh tác.
+- Cập nhật `docs/API_SPEC.md`.
+- Cập nhật `docs/DATABASE.md`.
+
+### Security
+- Thêm kiểm tra JWT cho API khu canh tác.
+- Thêm kiểm tra quyền sở hữu dữ liệu trước khi sửa hoặc xóa.
+
+### Notes
+- Farmer chỉ được quản lý khu canh tác của chính mình.
+```
+
+---
+
+### Khi thêm màn hình frontend
+
+```md
+## [YYYY-MM-DD] - Thêm giao diện quản lý khu canh tác
+
+### Added
+- Thêm trang danh sách khu canh tác.
+- Thêm form tạo và cập nhật khu canh tác.
+- Thêm trạng thái loading, empty, error và success.
+- Thêm kết nối API khu canh tác.
+
+### Notes
+- Giao diện sử dụng tiếng Việt cho người dùng cuối.
+- Các field kỹ thuật như `ownerId` không hiển thị trực tiếp trên UI.
+```
+
+---
+
+### Khi sửa lỗi
+
+```md
+## [YYYY-MM-DD] - Sửa lỗi validate chi phí mùa vụ
+
+### Fixed
+- Sửa lỗi cho phép nhập chi phí âm.
+- Thêm thông báo lỗi khi số tiền không hợp lệ.
+
+### Notes
+- Chi phí phải là số không âm.
+- Lợi nhuận vẫn có thể âm để thể hiện mùa vụ bị lỗ.
+```
+
+---
+
+### Khi cập nhật tài liệu
+
+```md
+## [YYYY-MM-DD] - Cập nhật tài liệu API
+
+### Changed
+- Bổ sung endpoint mới trong `docs/API_SPEC.md`.
+- Cập nhật request body và response mẫu.
+- Bổ sung error cases cho API.
+
+### Notes
+- Frontend và backend cần tuân thủ API spec mới.
+```
+
+---
+
+## 6. Quy tắc cập nhật changelog
+
+Khi phát triển dự án, cần cập nhật changelog trong các trường hợp:
+
+* Thêm module mới.
+* Sửa module đã có.
+* Thêm hoặc đổi API.
+* Thêm hoặc đổi database model.
+* Thêm màn hình frontend.
+* Sửa lỗi quan trọng.
+* Thêm middleware bảo mật.
+* Thay đổi cấu trúc thư mục.
+* Thêm tích hợp bên ngoài như Cloudinary, AI API, Weather API.
+* Deploy frontend hoặc backend.
+
+Không cần cập nhật changelog cho các thay đổi quá nhỏ như:
+
+* Sửa lỗi chính tả nhỏ trong comment.
+* Format code không ảnh hưởng logic.
+* Đổi khoảng trắng không đáng kể.
+
+---
+
+## 7. Ghi chú
+
+`CHANGELOG.md` nên được cập nhật thường xuyên để phản ánh đúng tiến độ phát triển dự án.
+
+Tài liệu này giúp dự án dễ theo dõi, dễ review và dễ trình bày trong quá trình bảo vệ đồ án tốt nghiệp.
