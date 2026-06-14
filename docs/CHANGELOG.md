@@ -156,6 +156,17 @@ Dùng khi liên quan đến bảo mật:
 
 ---
 
+## [2026-06-14] - Thêm giao diện MainLayout và Dashboard mock
+
+### Added
+- Frontend: Tạo layout chính `MainLayout.jsx` dùng sau khi đăng nhập.
+- Thêm component `Sidebar.jsx` với các menu quản lý canh tác.
+- Thêm component `Topbar.jsx` hiển thị tên người dùng và avatar giả lập.
+- Thêm trang `DashboardPage.jsx` với dữ liệu tĩnh (mock data) hiển thị tổng quan canh tác, thống kê chi phí, và cảnh báo.
+- Cập nhật React Router để hỗ trợ path `/dashboard` bên trong `MainLayout`.
+
+---
+
 ## [2026-06-14] - Thêm chức năng đăng nhập tài khoản
 
 ### Added
