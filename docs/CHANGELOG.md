@@ -106,6 +106,13 @@ Dùng khi liên quan đến bảo mật:
 
 ## 4. Changelog
 
+## [2026-06-14] - Sửa lỗi hiển thị tiếng Việt trên component Tóm tắt thông tin khu canh tác.
+
+### Fixed
+- Cập nhật `frontend/src/components/cultivation/CultivationFormSummary.jsx` sử dụng logic lookup `getOptionLabel` để hiển thị nhãn tiếng Việt đúng chuẩn từ mã value (ví dụ `durian` -> Sầu riêng) thay vì báo `Chưa chọn`.
+
+---
+
 ## [2026-06-14] - Nối form tạo khu canh tác với API backend.
 
 ### Changed

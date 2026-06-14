@@ -1,21 +1,45 @@
 import React from 'react';
 import { MapPin, Sprout, Ruler, TreeDeciduous, Info } from 'lucide-react';
 
-const CROP_LABELS = {
-  'sau-rieng': 'Sầu riêng',
-  'lua': 'Lúa',
-  'mi-san': 'Mì / sắn',
-  'bap': 'Bắp',
-};
+const cropTypeOptions = [
+  { label: "Sầu riêng", value: "durian" },
+  { label: "Lúa", value: "rice" },
+  { label: "Mì / sắn", value: "cassava" },
+  { label: "Bắp", value: "corn" }
+];
 
-const STAGE_LABELS = {
-  'chuan-bi-dat': 'Chuẩn bị đất',
-  'xuong-giong': 'Xuống giống',
-  'phat-trien': 'Phát triển',
-  'ra-hoa': 'Ra hoa',
-  'lam-dong': 'Làm đòng',
-  'thu-hoach': 'Thu hoạch',
-};
+const stageOptions = [
+  { label: "Chuẩn bị", value: "planning" },
+  { label: "Ươm giống", value: "seedling" },
+  { label: "Sinh trưởng", value: "growing" },
+  { label: "Ra hoa", value: "flowering" },
+  { label: "Thu hoạch", value: "harvesting" },
+  { label: "Kết thúc vụ", value: "completed" }
+];
+
+const waterSourceOptions = [
+  { label: "Nước mưa", value: "rain" },
+  { label: "Giếng khoan", value: "well" },
+  { label: "Kênh / mương", value: "canal" },
+  { label: "Sông", value: "river" },
+  { label: "Nước máy", value: "tap" },
+  { label: "Khác", value: "other" }
+];
+
+const farmingMethodOptions = [
+  { label: "Truyền thống", value: "traditional" },
+  { label: "Hữu cơ", value: "organic" },
+  { label: "VietGAP", value: "vietgap" },
+  { label: "Thủy canh", value: "hydroponic" },
+  { label: "Nhà kính", value: "greenhouse" },
+  { label: "Khác", value: "other" }
+];
+
+function getOptionLabel(options, value, fallback = "Chưa chọn") {
+  if (!value) return fallback;
+  const option = options.find(opt => opt.value === value);
+  return option ? option.label : fallback;
+}
 
 /**
  * CultivationFormSummary
@@ -25,9 +49,9 @@ export default function CultivationFormSummary({ formData }) {
   const { name, cropType, areaSize, areaUnit, currentStage, location } = formData;
 
   const displayName = name?.trim() || null;
-  const displayCrop = CROP_LABELS[cropType] || null;
+  const displayCrop = getOptionLabel(cropTypeOptions, cropType, null);
   const displayArea = areaSize ? `${areaSize} ${areaUnit || 'ha'}` : null;
-  const displayStage = STAGE_LABELS[currentStage] || null;
+  const displayStage = getOptionLabel(stageOptions, currentStage, null);
   const displayLocation = location?.trim() || null;
 
   const rows = [
