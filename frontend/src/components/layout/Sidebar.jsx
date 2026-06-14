@@ -14,8 +14,8 @@ import {
 } from 'lucide-react';
 
 const MENU_ITEMS = [
-  { name: 'Tổng quan', path: '/dashboard', icon: LayoutDashboard },
-  { name: 'Khu canh tác', path: '#', icon: Map },
+  { name: 'Tổng quan', path: '/overview', icon: LayoutDashboard },
+  { name: 'Khu canh tác', path: '/cultivation-areas', icon: Map },
   { name: 'Mùa vụ', path: '#', icon: Calendar },
   { name: 'Nhật ký', path: '#', icon: BookOpen },
   { name: 'Chi phí', path: '#', icon: Wallet },
@@ -48,15 +48,15 @@ export default function Sidebar() {
             <Link
               key={item.name}
               to={item.path}
-              className={`flex items-center px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
+              className={`flex items-center px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-200 ${
                 isActive 
-                  ? 'bg-emerald-50 text-emerald-700' 
-                  : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                  ? 'bg-emerald-50 text-emerald-700 shadow-sm border border-emerald-100/50' 
+                  : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent'
               }`}
             >
               <Icon 
                 size={18} 
-                className={`mr-3 ${isActive ? 'text-emerald-600' : 'text-slate-400'}`} 
+                className={`mr-3 transition-colors ${isActive ? 'text-emerald-600' : 'text-slate-400 group-hover:text-slate-500'}`} 
               />
               {item.name}
             </Link>

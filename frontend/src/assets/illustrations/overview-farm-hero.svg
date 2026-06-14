@@ -1,0 +1,126 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 320" fill="none">
+  <!-- Sky gradient base -->
+  <defs>
+    <linearGradient id="skyGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#d1fae5"/>
+      <stop offset="100%" stop-color="#a7f3d0" stop-opacity="0.3"/>
+    </linearGradient>
+    <linearGradient id="hillGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#059669"/>
+      <stop offset="100%" stop-color="#047857"/>
+    </linearGradient>
+    <linearGradient id="fieldGrad1" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#10b981"/>
+      <stop offset="100%" stop-color="#065f46"/>
+    </linearGradient>
+    <linearGradient id="fieldGrad2" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#34d399"/>
+      <stop offset="100%" stop-color="#059669"/>
+    </linearGradient>
+    <linearGradient id="pathGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#d1fae5"/>
+      <stop offset="100%" stop-color="#a7f3d0"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Sky -->
+  <rect width="520" height="320" fill="url(#skyGrad)" rx="4"/>
+
+  <!-- Background distant hills -->
+  <ellipse cx="420" cy="180" rx="180" ry="80" fill="#6ee7b7" opacity="0.25"/>
+  <ellipse cx="100" cy="200" rx="140" ry="60" fill="#a7f3d0" opacity="0.2"/>
+
+  <!-- Contour terrain lines (evocative of topo maps) -->
+  <path d="M0 240 Q 130 210, 260 225 Q 390 240, 520 215" stroke="#34d399" stroke-width="1.5" fill="none" opacity="0.5"/>
+  <path d="M0 260 Q 130 235, 260 248 Q 390 258, 520 238" stroke="#34d399" stroke-width="1" fill="none" opacity="0.4"/>
+  <path d="M0 280 Q 130 258, 260 268 Q 390 275, 520 258" stroke="#34d399" stroke-width="1" fill="none" opacity="0.3"/>
+
+  <!-- Primary field block left -->
+  <path d="M20 260 L 20 310 L 180 305 L 180 250 Z" fill="url(#fieldGrad1)" opacity="0.85"/>
+  <!-- Row lines on left field -->
+  <line x1="20" y1="268" x2="180" y2="263" stroke="#065f46" stroke-width="1" opacity="0.4"/>
+  <line x1="20" y1="278" x2="180" y2="273" stroke="#065f46" stroke-width="1" opacity="0.4"/>
+  <line x1="20" y1="288" x2="180" y2="283" stroke="#065f46" stroke-width="1" opacity="0.4"/>
+  <line x1="20" y1="298" x2="180" y2="293" stroke="#065f46" stroke-width="1" opacity="0.4"/>
+
+  <!-- Primary field block center-right -->
+  <path d="M195 258 L 200 310 L 380 308 L 375 245 Z" fill="url(#fieldGrad2)" opacity="0.8"/>
+  <!-- Row lines on center field -->
+  <line x1="200" y1="267" x2="376" y2="254" stroke="#047857" stroke-width="1" opacity="0.4"/>
+  <line x1="200" y1="278" x2="376" y2="265" stroke="#047857" stroke-width="1" opacity="0.4"/>
+  <line x1="200" y1="289" x2="376" y2="276" stroke="#047857" stroke-width="1" opacity="0.4"/>
+  <line x1="200" y1="300" x2="376" y2="287" stroke="#047857" stroke-width="1" opacity="0.4"/>
+
+  <!-- Right narrow field -->
+  <path d="M390 248 L 395 310 L 515 308 L 510 240 Z" fill="#065f46" opacity="0.6"/>
+  <line x1="395" y1="260" x2="510" y2="253" stroke="#047857" stroke-width="1" opacity="0.3"/>
+  <line x1="395" y1="272" x2="510" y2="265" stroke="#047857" stroke-width="1" opacity="0.3"/>
+  <line x1="395" y1="284" x2="510" y2="277" stroke="#047857" stroke-width="1" opacity="0.3"/>
+
+  <!-- Dividing paths / irrigation channels -->
+  <rect x="182" y="248" width="12" height="62" fill="url(#pathGrad)" opacity="0.7" rx="2"/>
+  <rect x="380" y="242" width="10" height="68" fill="url(#pathGrad)" opacity="0.6" rx="2"/>
+
+  <!-- Trees / plant symbols - professional minimalist -->
+  <!-- Durian tree cluster -->
+  <circle cx="80" cy="220" r="22" fill="#059669" opacity="0.75"/>
+  <circle cx="60" cy="226" r="15" fill="#047857" opacity="0.7"/>
+  <circle cx="100" cy="228" r="16" fill="#047857" opacity="0.65"/>
+  <rect x="77" y="238" width="6" height="20" fill="#065f46" rx="2"/>
+
+  <!-- Rice stalks (stylized vertical lines) -->
+  <g opacity="0.7">
+    <line x1="250" y1="240" x2="250" y2="258" stroke="#10b981" stroke-width="2.5"/>
+    <ellipse cx="250" cy="237" rx="4" ry="6" fill="#34d399"/>
+    <line x1="265" y1="242" x2="265" y2="258" stroke="#10b981" stroke-width="2.5"/>
+    <ellipse cx="265" cy="239" rx="4" ry="6" fill="#34d399"/>
+    <line x1="280" y1="241" x2="280" y2="258" stroke="#10b981" stroke-width="2.5"/>
+    <ellipse cx="280" cy="238" rx="4" ry="6" fill="#34d399"/>
+    <line x1="295" y1="243" x2="295" y2="258" stroke="#10b981" stroke-width="2.5"/>
+    <ellipse cx="295" cy="240" rx="4" ry="6" fill="#34d399"/>
+  </g>
+
+  <!-- Cassava plant (stylized) -->
+  <g opacity="0.65" transform="translate(440, 200)">
+    <line x1="0" y1="0" x2="0" y2="44" stroke="#065f46" stroke-width="3" stroke-linecap="round"/>
+    <line x1="0" y1="12" x2="-14" y2="0" stroke="#059669" stroke-width="2" stroke-linecap="round"/>
+    <line x1="0" y1="12" x2="14" y2="2" stroke="#059669" stroke-width="2" stroke-linecap="round"/>
+    <line x1="0" y1="22" x2="-16" y2="12" stroke="#059669" stroke-width="2" stroke-linecap="round"/>
+    <line x1="0" y1="22" x2="16" y2="14" stroke="#059669" stroke-width="2" stroke-linecap="round"/>
+    <line x1="0" y1="32" x2="-12" y2="24" stroke="#059669" stroke-width="2" stroke-linecap="round"/>
+    <line x1="0" y1="32" x2="12" y2="25" stroke="#059669" stroke-width="2" stroke-linecap="round"/>
+  </g>
+
+  <!-- Weather / sun element (minimal geometric) -->
+  <circle cx="450" cy="55" r="28" fill="#fcd34d" opacity="0.35"/>
+  <circle cx="450" cy="55" r="20" fill="#fbbf24" opacity="0.5"/>
+  <!-- Sun rays -->
+  <line x1="450" y1="25" x2="450" y2="18" stroke="#fbbf24" stroke-width="2" opacity="0.5"/>
+  <line x1="471" y1="34" x2="476" y2="29" stroke="#fbbf24" stroke-width="2" opacity="0.5"/>
+  <line x1="480" y1="55" x2="488" y2="55" stroke="#fbbf24" stroke-width="2" opacity="0.5"/>
+  <line x1="471" y1="76" x2="476" y2="81" stroke="#fbbf24" stroke-width="2" opacity="0.5"/>
+  <line x1="429" y1="34" x2="424" y2="29" stroke="#fbbf24" stroke-width="2" opacity="0.5"/>
+
+  <!-- Cloud element (minimal) -->
+  <ellipse cx="370" cy="60" rx="30" ry="14" fill="white" opacity="0.65"/>
+  <ellipse cx="352" cy="66" rx="18" ry="11" fill="white" opacity="0.65"/>
+  <ellipse cx="390" cy="66" rx="16" ry="10" fill="white" opacity="0.55"/>
+  <!-- Rain dots under cloud -->
+  <circle cx="358" cy="85" r="2" fill="#7dd3fc" opacity="0.6"/>
+  <circle cx="368" cy="92" r="2" fill="#7dd3fc" opacity="0.6"/>
+  <circle cx="378" cy="85" r="2" fill="#7dd3fc" opacity="0.6"/>
+  <circle cx="388" cy="90" r="2" fill="#7dd3fc" opacity="0.6"/>
+
+  <!-- Grid/coordinate overlay for field (technical feel) -->
+  <g opacity="0.08" stroke="#064e3b" stroke-width="0.8">
+    <line x1="0" y1="100" x2="520" y2="100"/>
+    <line x1="0" y1="150" x2="520" y2="150"/>
+    <line x1="0" y1="200" x2="520" y2="200"/>
+    <line x1="130" y1="0" x2="130" y2="320"/>
+    <line x1="260" y1="0" x2="260" y2="320"/>
+    <line x1="390" y1="0" x2="390" y2="320"/>
+  </g>
+
+  <!-- Subtle vignette / foreground -->
+  <rect x="0" y="290" width="520" height="30" fill="#065f46" opacity="0.15" rx="0"/>
+</svg>

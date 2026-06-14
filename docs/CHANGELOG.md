@@ -156,6 +156,28 @@ Dùng khi liên quan đến bảo mật:
 
 ---
 
+## [2026-06-14] - Cải thiện giao diện Tổng quan và Khu canh tác
+
+### Changed
+- Đổi tên khái niệm và trang Dashboard thành Tổng quan (`OverviewPage.jsx`). Cập nhật URL `/overview`.
+- Thiết kế lại layout trang Tổng quan: thêm thẻ Hero có ảnh minh họa nông nghiệp (`farm-overview.svg`), thay đổi cách hiển thị widget thống kê và cảnh báo.
+- Thiết kế lại trang Khu canh tác (`CultivationAreaListPage.jsx`): thêm banner phía trên, thêm dải số liệu tóm tắt nhanh.
+- Nâng cấp `CultivationAreaCard.jsx`: card có header dùng minh họa đồ họa, các nút thao tác rõ ràng bằng text thay vì chỉ icon.
+- Tối ưu hóa UI Sidebar (màu nền nhạt, active state mềm mại hơn) và Topbar (thêm thanh search giả lập, hiển thị rõ vai trò user, nút đăng xuất nổi bật).
+
+---
+
+## [2026-06-14] - Thêm giao diện danh sách khu canh tác
+
+### Added
+- Frontend: Tạo trang `CultivationAreaListPage.jsx` hiển thị danh sách khu canh tác (dạng mock data).
+- Frontend: Tạo component `CultivationAreaCard.jsx` hiển thị thông tin từng khu vực canh tác (diện tích, giai đoạn, trạng thái, nhật ký).
+- Thêm chức năng lọc danh sách theo Loại cây trồng và Tìm kiếm theo tên (frontend-only).
+- Cập nhật React Router để hỗ trợ path `/cultivation-areas`.
+- Cập nhật `Sidebar.jsx` trỏ menu "Khu canh tác" tới đúng trang tương ứng.
+
+---
+
 ## [2026-06-14] - Thêm Auth state, ProtectedRoute và Logout
 
 ### Added

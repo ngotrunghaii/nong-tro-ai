@@ -3,7 +3,8 @@ import HealthCheckPage from './pages/HealthCheckPage'
 import RegisterPage from './pages/RegisterPage'
 import LoginPage from './pages/LoginPage'
 import MainLayout from './layouts/MainLayout'
-import DashboardPage from './pages/DashboardPage'
+import OverviewPage from './pages/OverviewPage'
+import CultivationAreaListPage from './pages/CultivationAreaListPage'
 import { AuthProvider } from './contexts/AuthContext'
 import ProtectedRoute from './routes/ProtectedRoute'
 
@@ -17,7 +18,8 @@ function App() {
         
         {/* App Routes with Layout */}
         <Route element={<ProtectedRoute><MainLayout /></ProtectedRoute>}>
-          <Route path="/dashboard" element={<DashboardPage />} />
+          <Route path="/overview" element={<OverviewPage />} />
+          <Route path="/cultivation-areas" element={<CultivationAreaListPage />} />
         </Route>
       </Routes>
     </AuthProvider>
