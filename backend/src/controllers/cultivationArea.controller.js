@@ -1,3 +1,4 @@
+import mongoose from 'mongoose';
 import CultivationArea from '../models/CultivationArea.js';
 import { uploadImageBuffer, deleteImageByPublicId } from '../services/cloudinaryService.js';
 import { successResponse, errorResponse } from '../utils/apiResponse.js';
@@ -47,13 +48,23 @@ export const createCultivationArea = async (req, res) => {
       }
     }
 
-    // Upload image if exists
+    // Upload image if exists and Cloudinary is configured
     if (req.file) {
-      try {
-        uploadedImage = await uploadImageBuffer(req.file.buffer);
-      } catch (uploadError) {
-        console.error('Image upload error:', uploadError);
-        return errorResponse(res, uploadError.message === 'Thiếu cấu hình Cloudinary.' ? uploadError.message : 'Lỗi upload ảnh.', [], 400);
+      const cloudinaryReady =
+        process.env.CLOUDINARY_CLOUD_NAME &&
+        process.env.CLOUDINARY_API_KEY &&
+        process.env.CLOUDINARY_API_SECRET &&
+        process.env.CLOUDINARY_CLOUD_NAME !== 'cloud_name_cua_ban';
+
+      if (cloudinaryReady) {
+        try {
+          uploadedImage = await uploadImageBuffer(req.file.buffer);
+        } catch (uploadError) {
+          console.error('Image upload error:', uploadError);
+          return errorResponse(res, 'Lỗi upload ảnh. Vui lòng thử lại.', [], 400);
+        }
+      } else {
+        console.warn('[CultivationArea] Cloudinary chưa được cấu hình — bỏ qua upload ảnh, tạo khu canh tác không có ảnh.');
       }
     }
 
@@ -192,6 +203,33 @@ export const getCultivationAreas = async (req, res) => {
   } catch (error) {
     console.error('Get CultivationAreas Error:', error);
     return errorResponse(res, 'Lỗi hệ thống khi lấy danh sách khu canh tác.', [], 500);
+  }
+};
+
+export const getCultivationAreaById = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return errorResponse(res, 'ID khu canh tác không hợp lệ.', [], 400);
+    }
+
+    const area = await CultivationArea.findOne({
+      _id: id,
+      user: req.user._id,
+    }).lean();
+
+    if (!area) {
+      return errorResponse(res, 'Không tìm thấy khu canh tác.', [], 404);
+    }
+
+    const { _id, __v, ...rest } = area;
+    const mappedArea = { id: _id, ...rest, version: __v };
+
+    return successResponse(res, 'Lấy chi tiết khu canh tác thành công.', mappedArea, 200);
+  } catch (error) {
+    console.error('Get CultivationAreaById Error:', error);
+    return errorResponse(res, 'Lỗi hệ thống khi lấy chi tiết khu canh tác.', [], 500);
   }
 };
 

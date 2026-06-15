@@ -106,6 +106,15 @@ Dùng khi liên quan đến bảo mật:
 
 ## 4. Changelog
 
+## [2026-06-14] - Thêm API xem chi tiết khu canh tác theo user đăng nhập.
+
+### Added
+- Thêm `getCultivationAreaById` xử lý `GET /api/cultivation-areas/:id`.
+- Bảo mật: Yêu cầu token, bắt buộc khu canh tác phải thuộc quyền sở hữu của user (`user: req.user._id`). Nếu không thuộc hoặc không tồn tại sẽ ẩn và trả lỗi 404.
+- Kiểm tra hợp lệ MongoDB ObjectId cho param `:id`, trả về 400 nếu sai định dạng.
+
+---
+
 ## [2026-06-14] - Nối trang danh sách khu canh tác với API backend.
 
 ### Changed

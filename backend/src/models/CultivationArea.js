@@ -157,7 +157,7 @@ const cultivationAreaSchema = new mongoose.Schema(
 );
 
 // Pre-validate middleware
-cultivationAreaSchema.pre('validate', function (next) {
+cultivationAreaSchema.pre('validate', function () {
   // 1. Calculate areaSizeM2
   if (this.areaSize != null && this.areaUnit != null) {
     if (this.areaUnit === 'ha') {
@@ -171,16 +171,14 @@ cultivationAreaSchema.pre('validate', function (next) {
   if (this.coordinates) {
     const { lat, lng } = this.coordinates;
     if ((lat != null && lng == null) || (lat == null && lng != null)) {
-      return next(new Error('Tọa độ lat và lng phải đi cùng nhau'));
+      throw new Error('Tọa độ lat và lng phải đi cùng nhau');
     }
   }
 
   // 3. expectedHarvestDate >= startDate
   if (this.startDate && this.expectedHarvestDate) {
     if (this.expectedHarvestDate < this.startDate) {
-      return next(
-        new Error('Ngày dự kiến thu hoạch phải lớn hơn hoặc bằng ngày bắt đầu')
-      );
+      throw new Error('Ngày dự kiến thu hoạch phải lớn hơn hoặc bằng ngày bắt đầu');
     }
   }
 
@@ -192,8 +190,6 @@ cultivationAreaSchema.pre('validate', function (next) {
   } else {
     this.archivedAt = null;
   }
-
-  next();
 });
 
 // JSON Transform
