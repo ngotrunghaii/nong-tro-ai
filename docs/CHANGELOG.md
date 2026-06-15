@@ -106,6 +106,14 @@ Dùng khi liên quan đến bảo mật:
 
 ## 4. Changelog
 
+## [2026-06-15] - Thêm API tạo mùa vụ cho khu canh tác theo user đăng nhập.
+
+### Added
+- Endpoint POST /api/cultivation-areas/:cultivationAreaId/seasons cho phép tạo mùa vụ. Đã thêm đầy đủ validation thời gian, trạng thái và bảo mật quyền sở hữu khu canh tác.
+
+---
+
+
 ## [2026-06-15] - Tạo model Season để chuẩn bị quản lý mùa vụ theo khu canh tác.
 
 ### Added

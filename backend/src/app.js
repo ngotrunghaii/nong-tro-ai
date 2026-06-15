@@ -4,6 +4,7 @@ import morgan from 'morgan';
 import healthRoutes from './routes/healthRoutes.js';
 import authRoutes from './routes/authRoutes.js';
 import cultivationAreaRoutes from './routes/cultivationArea.routes.js';
+import seasonRoutes from './routes/season.routes.js';
 import { notFound, errorMiddleware } from './middleware/errorMiddleware.js';
 
 const app = express();
@@ -18,6 +19,7 @@ app.use(morgan('dev'));
 app.use('/api/health', healthRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/cultivation-areas', cultivationAreaRoutes);
+app.use('/api/cultivation-areas/:cultivationAreaId/seasons', seasonRoutes);
 
 // Error Handling
 app.use(notFound);
