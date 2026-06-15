@@ -106,6 +106,80 @@ Dùng khi liên quan đến bảo mật:
 
 ## 4. Changelog
 
+## [2026-06-15] - Fix nút sửa trên card khu canh tác và thêm xóa mềm khu canh tác.
+
+### Added
+- API PATCH /api/cultivation-areas/:id/archive cho phép xóa mềm khu canh tác (chuyển status thành archived).
+
+### Fixed
+- Nút Sửa và Xóa trên card ở trang danh sách khu canh tác đã được gắn sự kiện chính xác, không bị đụng độ (click nhầm vào component cha) do đã thêm e.stopPropagation().
+- Cập nhật luồng xóa mềm: Có hộp thoại confirm an toàn, nếu thành công sẽ loại bỏ item khỏi danh sách hiển thị.
+
+---
+
+
+## [2026-06-15] - Fix điều hướng và submit chỉnh sửa khu canh tác.
+
+### Fixed
+- Cập nhật nút Chỉnh sửa ở trang chi tiết ưu tiên sử dụng rea._id || area.id để navigate chính xác sang màn hình chỉnh sửa.
+- Kiểm tra lại toàn bộ component và route, xác nhận luồng submit hoạt động trơn tru sau khi fix lỗi validation.
+
+---
+
+
+## [2026-06-15] - Fix trang chỉnh sửa khu canh tác gửi request PUT khi lưu.
+
+### Fixed
+- Cập nhật hàm alidate trong CultivationAreaEditPage.jsx để ép kiểu String trước khi gọi .trim(), ngăn chặn lỗi runtime Javascript văng ngầm (khiến request API không được gửi đi).
+- Bọc luồng parse tọa độ coordinates vào khối 	ry...catch an toàn.
+- Đảm bảo request gửi bằng form-data thành công.
+
+---
+
+
+## [2026-06-15] - Fix luồng chỉnh sửa khu canh tác từ frontend đến API cập nhật.
+
+### Fixed
+- Frontend: Sửa lỗi cấu hình Content-Type: multipart/form-data thủ công cho Axios khiến boundary của form bị mất, dẫn đến backend nhận dữ liệu bị rỗng khi gọi API Create/Update.
+- Bỏ qua override headers trên request PUT và POST liên quan đến FormData trong CultivationAreaEditPage.jsx và CultivationAreaCreatePage.jsx.
+- Frontend: Thêm cơ chế kiểm tra safety render cho ormData trước khi hiển thị form.
+
+---
+
+
+## [2026-06-15] - Thêm trang chỉnh sửa khu canh tác và nối API cập nhật.
+
+### Added
+- Frontend: Tạo trang CultivationAreaEditPage.jsx tại route /cultivation-areas/:id/edit.
+- Frontend: Mở khóa nút chỉnh sửa tại trang chi tiết để điều hướng đến trang chỉnh sửa.
+- Kết nối form tạo khu canh tác cũ (CultivationAreaForm) để đổ dữ liệu sửa từ API GET.
+- Cập nhật hàm xử lý submit để nối dữ liệu (gồm cả upload thay ảnh) vào API PUT /api/cultivation-areas/:id.
+
+---
+
+
+## [2026-06-15] - Thêm API cập nhật khu canh tác với hỗ trợ thay ảnh Cloudinary.
+
+### Added
+- Backend: Thêm updateCultivationArea controller.
+- Backend: Thêm route PUT /api/cultivation-areas/:id có auth và upload middleware.
+- Upload ảnh mới, lưu metadata, tự động xóa ảnh cũ trên Cloudinary.
+- Rollback xóa ảnh mới nếu lỗi DB.
+
+---
+
+
+## [2026-06-15] - Thêm trang chi tiết khu canh tác lấy dữ liệu từ API.
+
+### Added
+- Frontend: Tạo trang CultivationAreaDetailPage.jsx tại route /cultivation-areas/:id.
+- Frontend: Gọi API GET /api/cultivation-areas/:id để lấy và hiển thị chi tiết thông tin mùa vụ.
+- Frontend: Thêm các trạng thái loading, lỗi (401, 404, server error).
+- Cập nhật App.jsx và CultivationAreaListPage.jsx để điều hướng khi nhấn vào thẻ khu canh tác.
+
+---
+
+
 ## [2026-06-14] - Thêm API xem chi tiết khu canh tác theo user đăng nhập.
 
 ### Added

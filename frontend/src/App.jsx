@@ -6,6 +6,8 @@ import MainLayout from './layouts/MainLayout'
 import OverviewPage from './pages/OverviewPage'
 import CultivationAreaListPage from './pages/CultivationAreaListPage'
 import CultivationAreaCreatePage from './pages/CultivationAreaCreatePage'
+import CultivationAreaDetailPage from './pages/CultivationAreaDetailPage'
+import CultivationAreaEditPage from './pages/CultivationAreaEditPage'
 import { AuthProvider } from './contexts/AuthContext'
 import ProtectedRoute from './routes/ProtectedRoute'
 
@@ -22,6 +24,8 @@ function App() {
           <Route path="/overview" element={<OverviewPage />} />
           <Route path="/cultivation-areas" element={<CultivationAreaListPage />} />
           <Route path="/cultivation-areas/create" element={<CultivationAreaCreatePage />} />
+          <Route path="/cultivation-areas/:id" element={<CultivationAreaDetailPage />} />
+          <Route path="/cultivation-areas/:id/edit" element={<CultivationAreaEditPage />} />
         </Route>
       </Routes>
     </AuthProvider>

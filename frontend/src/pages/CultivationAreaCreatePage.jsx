@@ -110,11 +110,7 @@ export default function CultivationAreaCreatePage() {
         formPayload.append('image', formData.imageFile);
       }
 
-      await apiClient.post('/cultivation-areas', formPayload, {
-        headers: {
-          'Content-Type': 'multipart/form-data',
-        },
-      });
+      await apiClient.post('/cultivation-areas', formPayload);
 
       alert('Tạo khu canh tác thành công.');
       navigate('/cultivation-areas');

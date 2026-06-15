@@ -4,7 +4,9 @@ import { uploadCultivationImage } from '../middlewares/uploadMiddleware.js';
 import { 
   createCultivationArea, 
   getCultivationAreas, 
-  getCultivationAreaById 
+  getCultivationAreaById,
+  updateCultivationArea,
+  archiveCultivationArea
 } from '../controllers/cultivationArea.controller.js';
 
 const router = express.Router();
@@ -12,5 +14,7 @@ const router = express.Router();
 router.get('/', protect, getCultivationAreas);
 router.get('/:id', protect, getCultivationAreaById);
 router.post('/', protect, uploadCultivationImage, createCultivationArea);
+router.put('/:id', protect, uploadCultivationImage, updateCultivationArea);
+router.patch('/:id/archive', protect, archiveCultivationArea);
 
 export default router;

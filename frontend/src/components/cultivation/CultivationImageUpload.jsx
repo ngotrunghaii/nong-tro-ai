@@ -6,11 +6,16 @@ import { ImageIcon, UploadCloud, X } from 'lucide-react';
  * - Chỉ làm UI/local preview, không upload backend.
  * - Gọi onChange(file) để báo lên parent.
  */
-export default function CultivationImageUpload({ value, onChange }) {
+export default function CultivationImageUpload({ value, existingImageUrl, onChange }) {
   const inputRef = useRef(null);
   const [dragOver, setDragOver] = useState(false);
 
-  const previewUrl = value ? URL.createObjectURL(value) : null;
+  let previewUrl = null;
+  if (value instanceof File) {
+    previewUrl = URL.createObjectURL(value);
+  } else if (existingImageUrl) {
+    previewUrl = existingImageUrl;
+  }
 
   const handleFile = (file) => {
     if (!file) return;

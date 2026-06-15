@@ -132,9 +132,29 @@ export default function CultivationAreaListPage() {
 
   // ── Handlers (UI only, no API yet) ───────────────────────────────
   const handleAddNew  = () => navigate('/cultivation-areas/create');
-  const handleView    = (area) => console.log('[UI] Xem chi tiết:', area.name);
-  const handleEdit    = (area) => console.log('[UI] Sửa:', area.name);
-  const handleDelete  = (area) => console.log('[UI] Xóa:', area.name);
+  const handleView    = (area) => navigate(`/cultivation-areas/${area.id}`);
+  
+  const handleEdit    = (area) => {
+    navigate(`/cultivation-areas/${area.id || area._id}/edit`);
+  };
+
+  const handleDelete  = async (area) => {
+    if (window.confirm('Bạn có chắc muốn xóa khu canh tác này không? Dữ liệu sẽ được lưu trữ và không hiển thị trong danh sách.')) {
+      try {
+        await apiClient.patch(`/cultivation-areas/${area.id || area._id}/archive`);
+        alert('Đã xóa khu canh tác.');
+        setAreas((prev) => prev.filter((a) => a.id !== area.id && a._id !== area._id));
+      } catch (error) {
+        if (error.response?.status === 401) {
+          alert('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
+        } else if (error.response?.status === 404) {
+          alert('Không tìm thấy khu canh tác.');
+        } else {
+          alert('Không thể xóa khu canh tác. Vui lòng thử lại.');
+        }
+      }
+    }
+  };
 
   return (
     <div className="space-y-6">

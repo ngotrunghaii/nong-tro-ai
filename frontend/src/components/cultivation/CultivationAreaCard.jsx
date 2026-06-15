@@ -90,13 +90,13 @@ export default function CultivationAreaCard({ area, onView, onEdit, onDelete }) 
             <Eye size={14} /> Xem chi tiết
           </button>
           <button
-            onClick={() => onEdit && onEdit(area)}
+            onClick={(e) => { e.stopPropagation(); onEdit && onEdit(area); }}
             className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-bold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 transition-colors"
           >
             <Edit size={14} /> Sửa
           </button>
           <button
-            onClick={() => onDelete && onDelete(area)}
+            onClick={(e) => { e.stopPropagation(); onDelete && onDelete(area); }}
             className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-bold text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 transition-colors"
           >
             <Trash2 size={14} /> Xóa

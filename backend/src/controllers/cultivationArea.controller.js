@@ -233,3 +233,171 @@ export const getCultivationAreaById = async (req, res) => {
   }
 };
 
+export const updateCultivationArea = async (req, res) => {
+  let uploadedImage = null;
+
+  try {
+    const { id } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return errorResponse(res, 'ID khu canh tác không hợp lệ.', [], 400);
+    }
+
+    const area = await CultivationArea.findOne({
+      _id: id,
+      user: req.user._id,
+    });
+
+    if (!area) {
+      return errorResponse(res, 'Không tìm thấy khu canh tác.', [], 404);
+    }
+
+    const {
+      name,
+      cropType,
+      areaSize,
+      areaUnit,
+      plantCount,
+      location,
+      coordinates, // Can be sent as JSON string if from FormData
+      currentStage,
+      startDate,
+      expectedHarvestDate,
+      waterSource,
+      farmingMethod,
+      note,
+    } = req.body;
+
+    if (areaSize !== undefined && Number(areaSize) <= 0) {
+      return errorResponse(res, 'Diện tích phải lớn hơn 0.', [], 400);
+    }
+
+    // Parse coordinates if they are sent as string
+    let parsedCoordinates = coordinates !== undefined ? coordinates : area.coordinates;
+    if (typeof coordinates === 'string') {
+      try {
+        parsedCoordinates = JSON.parse(coordinates);
+      } catch (e) {
+        return errorResponse(res, 'Tọa độ không đúng định dạng.', [], 400);
+      }
+    }
+
+    const finalStartDate = startDate !== undefined ? startDate : area.startDate;
+    const finalExpectedHarvestDate = expectedHarvestDate !== undefined ? expectedHarvestDate : area.expectedHarvestDate;
+    
+    if (finalStartDate && finalExpectedHarvestDate) {
+      if (new Date(finalExpectedHarvestDate) < new Date(finalStartDate)) {
+        return errorResponse(res, 'Ngày dự kiến thu hoạch phải lớn hơn hoặc bằng ngày bắt đầu.', [], 400);
+      }
+    }
+
+    // Upload image if exists and Cloudinary is configured
+    if (req.file) {
+      const cloudinaryReady =
+        process.env.CLOUDINARY_CLOUD_NAME &&
+        process.env.CLOUDINARY_API_KEY &&
+        process.env.CLOUDINARY_API_SECRET &&
+        process.env.CLOUDINARY_CLOUD_NAME !== 'cloud_name_cua_ban';
+
+      if (cloudinaryReady) {
+        try {
+          uploadedImage = await uploadImageBuffer(req.file.buffer);
+        } catch (uploadError) {
+          console.error('Image upload error:', uploadError);
+          return errorResponse(res, 'Lỗi upload ảnh. Vui lòng thử lại.', [], 400);
+        }
+      } else {
+        return errorResponse(res, 'Thiếu cấu hình Cloudinary.', [], 400);
+      }
+    }
+
+    // Update fields
+    if (name !== undefined) area.name = name;
+    if (cropType !== undefined) area.cropType = cropType;
+    if (areaSize !== undefined) area.areaSize = Number(areaSize);
+    if (areaUnit !== undefined) area.areaUnit = areaUnit;
+    if (plantCount !== undefined) area.plantCount = plantCount === '' || plantCount === null ? null : Number(plantCount);
+    if (location !== undefined) area.location = location;
+    if (parsedCoordinates !== undefined) area.coordinates = parsedCoordinates;
+    if (currentStage !== undefined) area.currentStage = currentStage;
+    if (startDate !== undefined) area.startDate = startDate || null;
+    if (expectedHarvestDate !== undefined) area.expectedHarvestDate = expectedHarvestDate || null;
+    if (waterSource !== undefined) area.waterSource = waterSource || null;
+    if (farmingMethod !== undefined) area.farmingMethod = farmingMethod || null;
+    if (note !== undefined) area.note = note;
+
+    const oldImage = area.image;
+
+    if (uploadedImage) {
+      area.image = uploadedImage;
+    }
+
+    const savedArea = await area.save();
+
+    // If success and old image had publicId, delete it
+    if (uploadedImage && oldImage && oldImage.publicId) {
+      try {
+        await deleteImageByPublicId(oldImage.publicId);
+      } catch (e) {
+        console.error('Failed to delete old image:', e);
+      }
+    }
+
+    // Prepare response object like getById
+    const { _id, __v, ...rest } = savedArea.toObject();
+    const mappedArea = { id: _id, ...rest, version: __v };
+
+    return successResponse(res, 'Cập nhật khu canh tác thành công.', mappedArea, 200);
+  } catch (error) {
+    console.error('Update CultivationArea Error:', error);
+
+    // Rollback image if savedArea failed
+    if (uploadedImage && uploadedImage.publicId) {
+      try {
+        await deleteImageByPublicId(uploadedImage.publicId);
+      } catch (e) {
+        console.error('Failed to rollback image:', e);
+      }
+    }
+
+    // Mongoose validation errors
+    if (error.name === 'ValidationError') {
+      const messages = Object.values(error.errors).map((val) => val.message);
+      return errorResponse(res, messages.join(', '), [], 400);
+    }
+
+    return errorResponse(res, 'Lỗi hệ thống khi cập nhật khu canh tác.', [], 500);
+  }
+};
+
+export const archiveCultivationArea = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return errorResponse(res, 'ID khu canh tác không hợp lệ.', [], 400);
+    }
+
+    const area = await CultivationArea.findOne({
+      _id: id,
+      user: req.user._id,
+    });
+
+    if (!area) {
+      return errorResponse(res, 'Không tìm thấy khu canh tác.', [], 404);
+    }
+
+    area.status = 'archived';
+    area.archivedAt = new Date();
+
+    const savedArea = await area.save();
+
+    const { _id, __v, ...rest } = savedArea.toObject();
+    const mappedArea = { id: _id, ...rest, version: __v };
+
+    return successResponse(res, 'Đã lưu trữ khu canh tác.', mappedArea, 200);
+  } catch (error) {
+    console.error('Archive CultivationArea Error:', error);
+    return errorResponse(res, 'Lỗi hệ thống khi lưu trữ khu canh tác.', [], 500);
+  }
+};

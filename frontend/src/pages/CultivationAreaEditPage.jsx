@@ -1,0 +1,344 @@
+import React, { useState, useEffect } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import {
+  ArrowLeft,
+  ChevronRight,
+  Lightbulb,
+  Map,
+  Save,
+} from 'lucide-react';
+
+import CultivationAreaForm from '../components/cultivation/CultivationAreaForm';
+import CultivationImageUpload from '../components/cultivation/CultivationImageUpload';
+import CultivationFormSummary from '../components/cultivation/CultivationFormSummary';
+import apiClient from '../services/apiClient';
+
+/* ── Validation ── */
+function validate(data) {
+  const errs = {};
+  if (!data.name || !String(data.name).trim()) errs.name = 'Tên khu canh tác là bắt buộc';
+  if (!data.cropType) errs.cropType = 'Loại cây trồng là bắt buộc';
+  if (!data.areaSize || Number(data.areaSize) <= 0) errs.areaSize = 'Diện tích phải lớn hơn 0';
+  if (!data.location || !String(data.location).trim()) errs.location = 'Địa điểm là bắt buộc';
+  if (!data.currentStage) errs.currentStage = 'Giai đoạn hiện tại là bắt buộc';
+  return errs;
+}
+
+/* ── Tips panel ── */
+const TIPS = [
+  'Cập nhật thông tin khi khu canh tác thay đổi',
+  'Tọa độ giúp bạn xem vị trí trên bản đồ',
+  'Giai đoạn cây trồng cần được cập nhật theo thực tế',
+  'Lưu ý: Không thể hoàn tác sau khi cập nhật',
+];
+
+export default function CultivationAreaEditPage() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+
+  const [formData, setFormData] = useState(null);
+  const [existingImageUrl, setExistingImageUrl] = useState(null);
+  
+  const [isLoading, setIsLoading] = useState(true);
+  const [errors, setErrors] = useState({});
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [apiError, setApiError] = useState(null);
+
+  /* ── Fetch Data ── */
+  useEffect(() => {
+    if (!id) return;
+    const fetchData = async () => {
+      setIsLoading(true);
+      setApiError(null);
+      try {
+        const response = await apiClient.get(`/cultivation-areas/${id}`);
+        const area = response.data.data;
+        
+        let coords = '';
+        if (area.coordinates && area.coordinates.lat !== null && area.coordinates.lng !== null) {
+          coords = `${area.coordinates.lat}, ${area.coordinates.lng}`;
+        }
+        
+        setFormData({
+          name: area.name || '',
+          cropType: area.cropType || '',
+          areaSize: area.areaSize || '',
+          areaUnit: area.areaUnit || 'ha',
+          plantCount: area.plantCount || '',
+          location: area.location || '',
+          coordinates: coords,
+          currentStage: area.currentStage || '',
+          startDate: area.startDate ? area.startDate.substring(0, 10) : '',
+          expectedHarvestDate: area.expectedHarvestDate ? area.expectedHarvestDate.substring(0, 10) : '',
+          waterSource: area.waterSource || '',
+          farmingMethod: area.farmingMethod || '',
+          note: area.note || '',
+          imageFile: null,
+        });
+
+        if (area.image?.secureUrl) {
+          setExistingImageUrl(area.image.secureUrl);
+        }
+
+      } catch (error) {
+        if (error.response?.status === 401) {
+          setApiError('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
+        } else if (error.response?.status === 404) {
+          setApiError('Không tìm thấy khu canh tác.');
+        } else {
+          setApiError('Không thể tải chi tiết khu canh tác. Vui lòng thử lại.');
+        }
+      } finally {
+        setIsLoading(false);
+      }
+    };
+    fetchData();
+  }, [id]);
+
+  /* ── Field change handler ── */
+  const handleChange = (field, value) => {
+    setFormData((prev) => ({ ...prev, [field]: value }));
+    // Clear lỗi khi người dùng bắt đầu sửa
+    if (errors[field]) {
+      setErrors((prev) => ({ ...prev, [field]: undefined }));
+    }
+    
+    // Nếu ảnh mới bị xóa (null) và có ảnh cũ, không làm gì để UI hiển thị lại ảnh cũ
+    // Logic trong CultivationImageUpload sẽ hiện ảnh cũ nếu imageFile null
+  };
+
+  /* ── Submit ── */
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setApiError(null);
+    const errs = validate(formData);
+    if (Object.keys(errs).length > 0) {
+      setErrors(errs);
+      // Scroll lên phần lỗi đầu tiên
+      const firstErrField = Object.keys(errs)[0];
+      document.getElementById(`field-${firstErrField}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+
+    setIsSubmitting(true);
+    console.log('Sending PUT request for ID:', id);
+
+    try {
+      let parsedCoordinates = null;
+      try {
+        if (formData.coordinates) {
+          const parts = formData.coordinates.split(',');
+          if (parts.length === 2) {
+            parsedCoordinates = JSON.stringify({ lat: Number(parts[0].trim()), lng: Number(parts[1].trim()) });
+          }
+        }
+      } catch (e) {
+        console.warn('Coordinates parsing failed:', e);
+      }
+
+      const formPayload = new FormData();
+      formPayload.append('name', formData.name);
+      formPayload.append('cropType', formData.cropType);
+      formPayload.append('areaSize', formData.areaSize);
+      if (formData.areaUnit) formPayload.append('areaUnit', formData.areaUnit);
+      
+      // Send empty string or null if clear, otherwise the number
+      if (formData.plantCount) {
+        formPayload.append('plantCount', formData.plantCount);
+      } else {
+        formPayload.append('plantCount', '');
+      }
+      
+      formPayload.append('location', formData.location);
+      if (parsedCoordinates) {
+        formPayload.append('coordinates', parsedCoordinates);
+      } else if (formData.coordinates === '') {
+        // user cleared coordinates
+        formPayload.append('coordinates', JSON.stringify({lat: null, lng: null}));
+      }
+
+      formPayload.append('currentStage', formData.currentStage);
+      formPayload.append('startDate', formData.startDate || '');
+      formPayload.append('expectedHarvestDate', formData.expectedHarvestDate || '');
+      formPayload.append('waterSource', formData.waterSource || '');
+      formPayload.append('farmingMethod', formData.farmingMethod || '');
+      formPayload.append('note', formData.note || '');
+      
+      if (formData.imageFile) {
+        formPayload.append('image', formData.imageFile);
+      }
+
+      await apiClient.put(`/cultivation-areas/${id}`, formPayload);
+
+      alert('Cập nhật khu canh tác thành công.');
+      navigate(`/cultivation-areas/${id}`);
+    } catch (error) {
+      console.error(error);
+      if (error.response?.status === 401) {
+        setApiError('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
+      } else if (error.response?.status === 400) {
+        setApiError(error.response.data?.message || 'Dữ liệu không hợp lệ.');
+      } else {
+        setApiError(error.response?.data?.message || 'Không thể cập nhật khu canh tác. Vui lòng thử lại.');
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  /* ── Cancel ── */
+  const handleCancel = () => navigate(`/cultivation-areas/${id}`);
+
+  if (isLoading) {
+    return (
+      <div className="flex flex-col justify-center items-center py-32 text-slate-400">
+        <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-emerald-600 mb-4"></div>
+        <span>Đang tải thông tin khu canh tác...</span>
+      </div>
+    );
+  }
+
+  if (apiError && !formData) {
+    return (
+      <div className="max-w-7xl mx-auto space-y-6">
+        <div className="mb-6 bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-xl text-sm">
+          {apiError}
+        </div>
+        <button
+          type="button"
+          onClick={() => navigate('/cultivation-areas')}
+          className="px-5 py-2.5 border border-slate-200 bg-white text-slate-700 text-sm font-semibold rounded-xl hover:bg-slate-50 transition"
+        >
+          Về danh sách
+        </button>
+      </div>
+    );
+  }
+
+  if (!formData) return null;
+
+  return (
+    <div className="max-w-7xl mx-auto space-y-6">
+
+      {/* ── Page Header ──────────────────────────────────────────── */}
+      <div className="flex flex-col gap-1">
+        {/* Breadcrumb */}
+        <div className="flex items-center gap-1 text-xs text-slate-500 mb-1">
+          <button
+            type="button"
+            onClick={() => navigate('/cultivation-areas')}
+            className="hover:text-emerald-600 transition-colors"
+          >
+            Khu canh tác
+          </button>
+          <ChevronRight size={13} />
+          <button
+            type="button"
+            onClick={() => navigate(`/cultivation-areas/${id}`)}
+            className="hover:text-emerald-600 transition-colors"
+          >
+            Chi tiết
+          </button>
+          <ChevronRight size={13} />
+          <span className="text-slate-700 font-medium">Chỉnh sửa</span>
+        </div>
+
+        {/* Title row */}
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={handleCancel}
+            className="w-9 h-9 flex items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition shadow-sm shrink-0"
+            title="Quay lại"
+          >
+            <ArrowLeft size={18} />
+          </button>
+          <div>
+            <h1 className="text-2xl font-extrabold text-slate-900 leading-tight">
+              Chỉnh sửa khu canh tác
+            </h1>
+            <p className="text-sm text-slate-500 mt-0.5">
+              Cập nhật thông tin khu canh tác của bạn.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* ── Main 2-column layout ─────────────────────────────────── */}
+      <form onSubmit={handleSubmit} noValidate>
+        {apiError && (
+          <div className="mb-6 bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-xl text-sm">
+            {apiError}
+          </div>
+        )}
+        <div className="flex flex-col lg:flex-row gap-6 items-start">
+
+          {/* ── Left: Form (65–70%) ─────────────────────────────── */}
+          <div className="flex-1 min-w-0 space-y-6">
+            <CultivationAreaForm
+              formData={formData}
+              onChange={handleChange}
+              errors={errors}
+            />
+          </div>
+
+          {/* ── Right: Tips + Upload + Summary (30–35%) ─────────── */}
+          <div className="w-full lg:w-80 xl:w-96 space-y-5 shrink-0">
+
+            {/* Tips card */}
+            <div className="bg-emerald-50 border border-emerald-100 rounded-2xl p-5">
+              <div className="flex items-center gap-2 mb-3">
+                <Lightbulb size={16} className="text-emerald-600" />
+                <h3 className="text-sm font-bold text-emerald-800">Mẹo điền thông tin</h3>
+              </div>
+              <ul className="space-y-2">
+                {TIPS.map((tip) => (
+                  <li key={tip} className="flex items-start gap-2 text-sm text-emerald-700">
+                    <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
+                    {tip}
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            {/* Image upload card */}
+            <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+              <h3 className="text-sm font-bold text-slate-800 mb-3">Ảnh khu canh tác</h3>
+              <CultivationImageUpload
+                value={formData.imageFile}
+                existingImageUrl={existingImageUrl}
+                onChange={(file) => handleChange('imageFile', file)}
+              />
+            </div>
+
+            {/* Summary card */}
+            <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+              <h3 className="text-sm font-bold text-slate-800 mb-4">Tóm tắt thông tin</h3>
+              <CultivationFormSummary formData={formData} />
+            </div>
+          </div>
+        </div>
+
+        {/* ── Action bar ───────────────────────────────────────── */}
+        <div className="mt-6 flex items-center justify-end gap-3 pt-4 border-t border-slate-200">
+          <button
+            type="button"
+            onClick={handleCancel}
+            className="px-5 py-2.5 border border-slate-200 bg-white text-slate-700 text-sm font-semibold rounded-xl hover:bg-slate-50 transition"
+          >
+            Hủy
+          </button>
+          <button
+            type="submit"
+            disabled={isSubmitting}
+            className="inline-flex items-center gap-2 px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-sm font-bold rounded-xl shadow-sm transition"
+          >
+            <Save size={16} />
+            {isSubmitting ? 'Đang lưu...' : 'Lưu thay đổi'}
+          </button>
+        </div>
+      </form>
+
+    </div>
+  );
+}
