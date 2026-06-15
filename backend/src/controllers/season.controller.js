@@ -90,3 +90,112 @@ export const createSeason = async (req, res) => {
     return errorResponse(res, 'Lỗi hệ thống khi tạo mùa vụ.', [], 500);
   }
 };
+
+export const getSeasons = async (req, res) => {
+  try {
+    const { cultivationAreaId } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(cultivationAreaId)) {
+      return errorResponse(res, 'ID khu canh tác không hợp lệ.', [], 400);
+    }
+
+    const area = await CultivationArea.findOne({
+      _id: cultivationAreaId,
+      user: req.user._id,
+      status: { $ne: 'archived' }
+    });
+
+    if (!area) {
+      return errorResponse(res, 'Không tìm thấy khu canh tác.', [], 404);
+    }
+
+    const {
+      search,
+      status,
+      cropType,
+      page = 1,
+      limit = 10,
+      sort = 'newest'
+    } = req.query;
+
+    const filter = {
+      user: req.user._id,
+      cultivationArea: cultivationAreaId,
+      archivedAt: null
+    };
+
+    if (status) {
+      if (!['planned', 'active', 'completed', 'cancelled'].includes(status)) {
+        return errorResponse(res, 'Trạng thái không hợp lệ.', [], 400);
+      }
+      filter.status = status;
+    }
+
+    if (cropType) {
+      filter.cropType = cropType;
+    }
+
+    if (search) {
+      const searchStr = search.trim().substring(0, 100);
+      const searchRegex = new RegExp(searchStr.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, '\\$&'), 'i');
+      filter.$or = [
+        { name: searchRegex },
+        { seasonCode: searchRegex },
+      ];
+    }
+
+    const pageNumber = parseInt(page, 10) || 1;
+    const limitNumber = Math.min(parseInt(limit, 10) || 10, 50);
+    const skip = (pageNumber - 1) * limitNumber;
+
+    let sortOption = { createdAt: -1 };
+    switch (sort) {
+      case 'newest':
+        sortOption = { createdAt: -1 };
+        break;
+      case 'updated':
+        sortOption = { updatedAt: -1 };
+        break;
+      case 'start_desc':
+        sortOption = { startDate: -1 };
+        break;
+      case 'start_asc':
+        sortOption = { startDate: 1 };
+        break;
+      case 'name_asc':
+        sortOption = { name: 1 };
+        break;
+      default:
+        return errorResponse(res, 'Sort không hợp lệ.', [], 400);
+    }
+
+    const totalItems = await Season.countDocuments(filter);
+    const totalPages = Math.ceil(totalItems / limitNumber);
+
+    const seasons = await Season.find(filter)
+      .sort(sortOption)
+      .skip(skip)
+      .limit(limitNumber)
+      .lean();
+
+    const mappedItems = seasons.map((season) => {
+      const { _id, __v, ...rest } = season;
+      return { id: _id, ...rest, version: __v };
+    });
+
+    return successResponse(res, 'Lấy danh sách mùa vụ thành công.', {
+      items: mappedItems,
+      pagination: {
+        page: pageNumber,
+        limit: limitNumber,
+        totalItems,
+        totalPages,
+        hasNextPage: pageNumber < totalPages,
+        hasPrevPage: pageNumber > 1,
+      },
+    });
+  } catch (error) {
+    console.error('Get Seasons Error:', error);
+    return errorResponse(res, 'Lỗi hệ thống khi lấy danh sách mùa vụ.', [], 500);
+  }
+};

@@ -106,6 +106,14 @@ Dùng khi liên quan đến bảo mật:
 
 ## 4. Changelog
 
+## [2026-06-15] - Thêm API lấy danh sách mùa vụ theo khu canh tác.
+
+### Added
+- Endpoint GET /api/cultivation-areas/:cultivationAreaId/seasons với đầy đủ các tính năng: phân trang, sắp xếp, tìm kiếm theo tên/mã, và lọc theo trạng thái/cây trồng, áp dụng nghiêm ngặt bảo mật chủ sở hữu.
+
+---
+
+
 ## [2026-06-15] - Thêm API tạo mùa vụ cho khu canh tác theo user đăng nhập.
 
 ### Added
