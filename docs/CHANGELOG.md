@@ -106,6 +106,24 @@ Dùng khi liên quan đến bảo mật:
 
 ## 4. Changelog
 
+## [2026-06-15] - Nâng cấp UI thẻ mùa vụ trong section danh sách mùa vụ.
+
+### Changed
+- Thêm 3 nút chức năng (Xem chi tiết, Sửa, Lưu trữ) vào thẻ mùa vụ ở trang danh sách chi tiết (hiện đang gắn alert placeholder).
+- Bổ sung logic tự động tính số ngày của khoảng thời gian mùa vụ dựa trên ngày bắt đầu và kết thúc dự kiến.
+
+---
+
+
+## [2026-06-15] - Thêm section danh sách mùa vụ vào trang chi tiết khu canh tác.
+
+### Added
+- Tạo component SeasonListSection dưới trang chi tiết để hiển thị danh sách mùa vụ từ API GET /api/cultivation-areas/:id/seasons.
+- Xây dựng layout responsive cho Card mùa vụ, bao gồm filter tìm kiếm cơ bản, empty state.
+
+---
+
+
 ## [2026-06-15] - Thêm API lấy danh sách mùa vụ theo khu canh tác.
 
 ### Added

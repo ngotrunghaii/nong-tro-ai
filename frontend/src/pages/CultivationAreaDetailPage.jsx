@@ -5,6 +5,7 @@ import {
   Sprout, Ruler, Droplets, Leaf, Calendar, Info
 } from 'lucide-react';
 import apiClient from '../services/apiClient';
+import SeasonListSection from '../components/seasons/SeasonListSection';
 
 // Local fallback images
 import durianImg   from '../assets/images/cultivation/durian-field.png';
@@ -286,6 +287,10 @@ export default function CultivationAreaDetailPage() {
         </div>
         
       </div>
+
+      {/* ── Seasons Section ───────────────────────────────────────── */}
+      <SeasonListSection cultivationAreaId={area.id || area._id} />
+
     </div>
   );
 }
