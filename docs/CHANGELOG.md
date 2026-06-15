@@ -106,6 +106,18 @@ Dùng khi liên quan đến bảo mật:
 
 ## 4. Changelog
 
+## [2026-06-15] - Cập nhật sidebar: thay Mùa vụ bằng Chi phí & Thu hoạch và thêm trang placeholder.
+
+### Changed
+- Gộp chức năng Mùa vụ, Chi phí, Thu hoạch lại thành một mục lớn Chi phí & Thu hoạch (đường dẫn /costs-harvests) trên Sidebar để tối giản thao tác, sử dụng icon Wallet.
+- Xóa các đường dẫn rời rạc cũ trên Sidebar.
+
+### Added
+- Tạo trang UI placeholder CostsHarvestsPage.jsx cho chức năng quản lý chi phí và thu hoạch.
+
+---
+
+
 ## [2026-06-15] - Nâng cấp UI thẻ mùa vụ trong section danh sách mùa vụ.
 
 ### Changed

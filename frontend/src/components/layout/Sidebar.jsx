@@ -16,12 +16,10 @@ import {
 const MENU_ITEMS = [
   { name: 'Tổng quan', path: '/overview', icon: LayoutDashboard },
   { name: 'Khu canh tác', path: '/cultivation-areas', icon: Map },
-  { name: 'Mùa vụ', path: '#', icon: Calendar },
+  { name: 'Chi phí & Thu hoạch', path: '/costs-harvests', icon: Wallet },
   { name: 'Nhật ký', path: '#', icon: BookOpen },
-  { name: 'Chi phí', path: '#', icon: Wallet },
   { name: 'Thời tiết', path: '#', icon: CloudSun },
   { name: 'Chẩn đoán AI', path: '#', icon: Camera },
-  { name: 'Thu hoạch', path: '#', icon: Wheat },
   { name: 'Báo cáo', path: '#', icon: FileText },
 ];
 
