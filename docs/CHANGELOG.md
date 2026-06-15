@@ -106,6 +106,14 @@ Dùng khi liên quan đến bảo mật:
 
 ## 4. Changelog
 
+## [2026-06-15] - Tạo model Season để chuẩn bị quản lý mùa vụ theo khu canh tác.
+
+### Added
+- Tạo Mongoose model Season trong file ackend/src/models/Season.js với đầy đủ schema, validation logic và index nhằm quản lý các chiến dịch canh tác.
+
+---
+
+
 ## [2026-06-15] - Fix nút sửa trên card khu canh tác và thêm xóa mềm khu canh tác.
 
 ### Added
