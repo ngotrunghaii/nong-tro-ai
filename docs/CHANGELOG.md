@@ -106,6 +106,19 @@ Dùng khi liên quan đến bảo mật:
 
 ## 4. Changelog
 
+## [2026-06-15] - Thêm giao diện trang Chi phí & Thu hoạch với dữ liệu demo.
+
+### Added
+- Trang /costs-harvests với hero banner ảnh ruộng lúa thực tế.
+- 4 card thống kê: Tổng chi phí, Sản lượng, Doanh thu tạm tính, Lợi nhuận dự kiến.
+- Bộ lọc: tìm kiếm, lọc khu canh tác, loại giao dịch, tháng, trạng thái.
+- Bảng chi phí gần đây và bảng thu hoạch gần đây với dữ liệu demo.
+- Biểu đồ cột CSS chi phí vs doanh thu theo 6 tháng.
+- Section hiệu quả theo 3 khu canh tác (doanh thu, chi phí, lợi nhuận, tỷ suất).
+
+---
+
+
 ## [2026-06-15] - Cập nhật sidebar: thay Mùa vụ bằng Chi phí & Thu hoạch và thêm trang placeholder.
 
 ### Changed
