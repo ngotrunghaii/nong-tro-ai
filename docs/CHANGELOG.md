@@ -106,6 +106,24 @@ Dùng khi liên quan đến bảo mật:
 
 ## 4. Changelog
 
+## [2026-06-21] - Sửa lỗi tải dữ liệu trên trang Chi phí & Thu hoạch.
+
+### Fixed
+- Sửa tính tổng thống kê trang Chi phí & Thu hoạch từ dữ liệu thật (tính trực tiếp từ danh sách items để tránh lỗi summary).
+- Sửa lỗi sử dụng `apiClient.all` không hợp lệ (gây undefined function) thay bằng `Promise.all` khi tải dữ liệu chi phí và thu hoạch.
+- Thêm `console.error` chi tiết khi có lỗi gọi API để dễ dàng debug.
+
+---
+
+## [2026-06-21] - Nối giao diện Chi phí & Thu hoạch với API thực.
+
+### Changed
+- Cập nhật `CostsHarvestsPage.jsx` để fetch dữ liệu thực từ API danh sách khu canh tác, chi phí và thu hoạch.
+- Thay thế các giá trị tổng thống kê (chi phí, thu hoạch, doanh thu) bằng dữ liệu từ API.
+- Hỗ trợ format tiền tệ và ngày tháng, xử lý state loading, error và empty list.
+
+---
+
 ## [2026-06-21] - Thêm API lấy danh sách thu hoạch theo khu canh tác.
 
 ### Added
