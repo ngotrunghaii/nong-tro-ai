@@ -106,6 +106,24 @@ Dùng khi liên quan đến bảo mật:
 
 ## 4. Changelog
 
+## [2026-06-21] - Thêm tạo khu canh tác nhanh trong modal ghi chi phí.
+
+### Changed
+- Cập nhật `ExpenseFormModal.jsx`: thêm panel tạo khu canh tác nhanh ngay bên trong modal.
+- Sau khi tạo khu, dropdown tự chọn khu vừa tạo, không đóng modal ghi chi phí.
+- Thêm prop `onAreasRefresh` để đồng bộ lại danh sách khu canh tác trên trang sau khi tạo.
+
+---
+
+## [2026-06-21] - Thêm modal ghi chi phí mới trên trang Chi phí & Thu hoạch.
+
+### Added
+- Tạo component `ExpenseFormModal.jsx` tại `frontend/src/components/costs/`.
+- Nhấn nút "+ Ghi chi phí" trên trang /costs-harvests mở modal nhập liệu.
+- Modal gửi `POST /api/cultivation-areas/:cultivationAreaId/expenses` với dữ liệu thực, cập nhật bảng chi phí và stats ngay sau khi lưu.
+
+---
+
 ## [2026-06-21] - Sửa lỗi tải dữ liệu trên trang Chi phí & Thu hoạch.
 
 ### Fixed

@@ -4,6 +4,7 @@ import {
   BarChart3, CheckCircle2, Clock, Leaf, ArrowUpRight, CalendarDays, MapPin, Database, AlertCircle
 } from 'lucide-react';
 import apiClient from '../services/apiClient';
+import ExpenseFormModal from '../components/costs/ExpenseFormModal';
 
 // ─── Demo Data (Chart and Efficiency section remain demo as requested) ────────────────
 const DEMO_CHART = [
@@ -81,6 +82,8 @@ export default function CostsHarvestsPage() {
   
   const [isLoading, setIsLoading] = useState(true);
   const [apiError, setApiError] = useState(null);
+  const [isExpenseModalOpen, setIsExpenseModalOpen] = useState(false);
+  const [successToast, setSuccessToast] = useState('');
 
   const handleComingSoon = () => alert('Chức năng này sẽ được bổ sung ở bước tiếp theo.');
 
@@ -104,28 +107,46 @@ export default function CostsHarvestsPage() {
     fetchAreas();
   }, []);
 
+  const reloadAreas = async () => {
+    try {
+      const res = await apiClient.get('/cultivation-areas');
+      const items = res.data.data.items || [];
+      setAreas(items);
+    } catch (err) {
+      console.error('Lỗi reload danh sách khu canh tác:', err);
+    }
+  };
+
+  const reloadExpensesHarvests = async (areaId) => {
+    const id = areaId || selectedAreaId;
+    if (!id) return;
+    setIsLoading(true);
+    setApiError(null);
+    try {
+      const [expRes, harRes] = await Promise.all([
+        apiClient.get(`/cultivation-areas/${id}/expenses`),
+        apiClient.get(`/cultivation-areas/${id}/harvests`)
+      ]);
+      setExpenses(expRes.data.data);
+      setHarvests(harRes.data.data);
+    } catch (err) {
+      console.error('Lỗi tải dữ liệu chi phí và thu hoạch:', err);
+      setApiError('Lỗi khi tải dữ liệu chi phí và thu hoạch. Vui lòng thử lại sau.');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   useEffect(() => {
     if (!selectedAreaId) return;
-    const fetchData = async () => {
-      setIsLoading(true);
-      setApiError(null);
-      try {
-        const [expRes, harRes] = await Promise.all([
-          apiClient.get(`/cultivation-areas/${selectedAreaId}/expenses`),
-          apiClient.get(`/cultivation-areas/${selectedAreaId}/harvests`)
-        ]);
-        
-        setExpenses(expRes.data.data);
-        setHarvests(harRes.data.data);
-      } catch (err) {
-        console.error('Lỗi tải dữ liệu chi phí và thu hoạch:', err);
-        setApiError('Lỗi khi tải dữ liệu chi phí và thu hoạch. Vui lòng thử lại sau.');
-      } finally {
-        setIsLoading(false);
-      }
-    };
-    fetchData();
-  }, [selectedAreaId]);
+    reloadExpensesHarvests(selectedAreaId);
+  }, [selectedAreaId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const handleExpenseSaved = () => {
+    reloadExpensesHarvests();
+    setSuccessToast('Đã ghi chi phí mới.');
+    setTimeout(() => setSuccessToast(''), 3000);
+  };
 
   const selectedAreaName = areas.find(a => (a.id || a._id) === selectedAreaId)?.name || '';
 
@@ -147,9 +168,7 @@ export default function CostsHarvestsPage() {
   }, 0);
   const profit = totalRevenue - totalExpense;
 
-  console.log('Expenses Items:', expenses.items);
-  console.log('Harvests Items:', harvests.items);
-  console.log('Computed Totals:', { totalExpense, totalHarvestQuantity, totalRevenue, profit });
+
 
   return (
     <div className="w-full px-6 py-6 space-y-6">
@@ -190,7 +209,7 @@ export default function CostsHarvestsPage() {
           {/* Right: Action buttons */}
           <div className="flex gap-2 shrink-0">
             <button
-              onClick={handleComingSoon}
+              onClick={() => setIsExpenseModalOpen(true)}
               className="flex items-center gap-1.5 px-5 py-2.5 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded-xl text-sm font-bold transition-colors border border-emerald-200"
             >
               <Plus size={15} /> Ghi chi phí
@@ -204,6 +223,12 @@ export default function CostsHarvestsPage() {
           </div>
         </div>
       </div>
+
+      {successToast && (
+        <div className="bg-emerald-50 text-emerald-700 p-4 rounded-xl border border-emerald-200 flex items-center gap-2 font-semibold text-sm">
+          <span>✓</span> {successToast}
+        </div>
+      )}
 
       {apiError && (
         <div className="bg-red-50 text-red-600 p-4 rounded-xl border border-red-100 flex items-center gap-2">
@@ -431,7 +456,15 @@ export default function CostsHarvestsPage() {
           ))}
         </div>
       </div>
+      {/* ── Expense Form Modal ────────────────────────────────────────────── */}
+      <ExpenseFormModal
+        isOpen={isExpenseModalOpen}
+        onClose={() => setIsExpenseModalOpen(false)}
+        areas={areas}
+        defaultAreaId={selectedAreaId}
+        onSuccess={handleExpenseSaved}
+        onAreasRefresh={reloadAreas}
+      />
     </div>
   );
 }
-
