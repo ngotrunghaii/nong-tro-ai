@@ -106,6 +106,15 @@ Dùng khi liên quan đến bảo mật:
 
 ## 4. Changelog
 
+## [2026-06-21] - Thêm API tạo thu hoạch liên kết với khu canh tác.
+
+### Added
+- Thêm model `Harvest` cho module thu hoạch.
+- Thêm API `POST /api/cultivation-areas/:cultivationAreaId/harvests` để tạo thu hoạch.
+- Thêm logic tự động tính `totalRevenue` và kiểm tra hợp lệ dữ liệu cơ bản.
+
+---
+
 ## [2026-06-21] - Thêm API lấy danh sách chi phí theo khu canh tác.
 
 ### Added
