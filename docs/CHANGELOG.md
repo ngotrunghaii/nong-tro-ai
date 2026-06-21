@@ -106,6 +106,14 @@ Dùng khi liên quan đến bảo mật:
 
 ## 4. Changelog
 
+## [2026-06-21] - Thêm API lấy danh sách chi phí theo khu canh tác.
+
+### Added
+- Thêm API `GET /api/cultivation-areas/:cultivationAreaId/expenses` để lấy danh sách chi phí.
+- Hỗ trợ phân trang, lọc, tìm kiếm và tính tổng tiền (`totalAmount`).
+
+---
+
 ## [2026-06-18] - Thêm backend tạo chi phí liên kết với khu canh tác.
 
 ### Added
