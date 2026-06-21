@@ -5,6 +5,7 @@ import healthRoutes from './routes/healthRoutes.js';
 import authRoutes from './routes/authRoutes.js';
 import cultivationAreaRoutes from './routes/cultivationArea.routes.js';
 import seasonRoutes from './routes/season.routes.js';
+import expenseRoutes from './routes/expense.routes.js';
 import { notFound, errorMiddleware } from './middleware/errorMiddleware.js';
 
 const app = express();
@@ -20,6 +21,7 @@ app.use('/api/health', healthRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/cultivation-areas', cultivationAreaRoutes);
 app.use('/api/cultivation-areas/:cultivationAreaId/seasons', seasonRoutes);
+app.use('/api/cultivation-areas', expenseRoutes);
 
 // Error Handling
 app.use(notFound);

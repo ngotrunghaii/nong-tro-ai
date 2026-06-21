@@ -106,6 +106,15 @@ Dùng khi liên quan đến bảo mật:
 
 ## 4. Changelog
 
+## [2026-06-18] - Thêm backend tạo chi phí liên kết với khu canh tác.
+
+### Added
+- Thêm model `Expense` cho module chi phí.
+- Thêm API `POST /api/cultivation-areas/:cultivationAreaId/expenses` để tạo chi phí.
+- Thêm logic kiểm tra quyền và trạng thái khu canh tác trước khi tạo chi phí.
+
+---
+
 ## [2026-06-15] - Thêm giao diện trang Chi phí & Thu hoạch với dữ liệu demo.
 
 ### Added
