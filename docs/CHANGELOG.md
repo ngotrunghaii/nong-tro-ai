@@ -106,6 +106,14 @@ Dùng khi liên quan đến bảo mật:
 
 ## 4. Changelog
 
+## [2026-06-21] - Thêm API lấy danh sách thu hoạch theo khu canh tác.
+
+### Added
+- Thêm API `GET /api/cultivation-areas/:cultivationAreaId/harvests` để lấy danh sách thu hoạch.
+- Hỗ trợ phân trang, lọc, tìm kiếm và tính tổng (`totalQuantity`, `totalRevenue`).
+
+---
+
 ## [2026-06-21] - Thêm API tạo thu hoạch liên kết với khu canh tác.
 
 ### Added
