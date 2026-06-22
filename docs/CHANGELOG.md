@@ -106,7 +106,48 @@ Dùng khi liên quan đến bảo mật:
 
 ## 4. Changelog
 
+## [2026-06-22] - Nối form ghi nhật ký canh tác với API tạo dữ liệu thật.
+
+### Changed
+- Cập nhật `frontend/src/components/farming-logs/FarmingLogForm.jsx`:
+  - Nhận prop `areas` (danh sách khu thật) và `defaultAreaId` từ page thay vì dùng SAMPLE_AREAS hardcode.
+  - Thêm mapping `ACTIVITY_TYPE_ENUM` (label tiếng Việt → API enum) trước khi gửi.
+  - `handleSubmit` gọi `POST /api/cultivation-areas/:cultivationAreaId/farming-logs` bằng `apiClient`.
+  - Thêm `isSubmitting` state: disable toàn bộ inputs và đổi nút thành `Loader2 + "Đang lưu..."` trong khi chờ.
+  - Thêm banner lỗi `submitError` dưới header form khi API trả lỗi.
+  - Validate đủ 4 trường bắt buộc trước khi gửi; lỗi hiện ngay dưới từng field.
+  - Sau khi API thành công: reset form, gọi `onSave()` để page reload bảng.
+  - Upload ảnh giữ nguyên UI placeholder, chưa gửi `images`.
+- Cập nhật `frontend/src/pages/FarmingLogsPage.jsx`:
+  - `handleSave` (sau khi form thành công): hiện toast "Tạo nhật ký canh tác thành công.", đóng form, gọi `fetchLogs` để bảng cập nhật ngay mà không reload trang.
+  - Truyền `areas` và `defaultAreaId={selectedAreaId}` xuống `FarmingLogForm`.
+
+---
+
+## [2026-06-22] - Nối trang Nhật ký canh tác với API lấy danh sách dữ liệu thật.
+
+
+### Changed
+- Cập nhật `frontend/src/pages/FarmingLogsPage.jsx`:
+  - Gọi `GET /api/cultivation-areas` khi mount để lấy danh sách khu canh tác thật, tự chọn khu đầu tiên.
+  - Gọi `GET /api/cultivation-areas/:cultivationAreaId/farming-logs` để lấy nhật ký thật từ MongoDB.
+  - Bỏ toàn bộ dữ liệu mẫu hardcode (`SAMPLE_LOGS`), bảng hiển thị dữ liệu thật.
+  - Filter Khu canh tác dùng danh sách thật từ API; Loại hoạt động, Từ ngày, Đến ngày gửi query đến backend khi bấm nút "Lọc".
+  - Loading state: skeleton 3 dòng trong bảng khi đang tải.
+  - Error state: banner đỏ thân thiện khi API lỗi.
+  - Empty state 2 trường hợp: (1) không có khu canh tác, (2) có khu nhưng chưa có nhật ký.
+  - Map `activityType` enum → tiếng Việt trước khi hiển thị.
+  - Format `activityDate` ISO → "dd/mm/yyyy HH:mm" hoặc "dd/mm/yyyy".
+  - Dùng `apiClient` có sẵn, không tạo axios mới.
+
+### Notes
+- Nút Sửa và Xóa trong bảng chưa gọi API — placeholder `console.log` và toast thông báo.
+- Form ghi nhật ký bên phải chưa submit thật — sẽ nối API ở bước tiếp theo.
+
+---
+
 ## [2026-06-22] - Thêm API lấy danh sách nhật ký canh tác.
+
 
 ### Added
 - Thêm `getFarmingLogs` vào `backend/src/controllers/farmingLog.controller.js`.

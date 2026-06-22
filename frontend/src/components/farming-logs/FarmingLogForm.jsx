@@ -1,19 +1,22 @@
 import React, { useState } from 'react';
-import { Upload, ChevronDown } from 'lucide-react';
+import { Upload, ChevronDown, Loader2 } from 'lucide-react';
+import apiClient from '../../services/apiClient';
 
-// ─── Activity type options ──────────────────────────────────────────────────
-const ACTIVITY_TYPES = [
-  'Bón phân',
-  'Tưới nước',
-  'Phun thuốc',
-  'Kiểm tra sâu bệnh',
-  'Làm cỏ',
-  'Thu hoạch',
-  'Ghi chú',
-  'Khác',
-];
+// ─── Activity type: label → API enum ────────────────────────────────────────
+const ACTIVITY_TYPE_ENUM = {
+  'Bón phân':          'fertilizer',
+  'Tưới nước':         'watering',
+  'Phun thuốc':        'pesticide',
+  'Kiểm tra sâu bệnh': 'pest_check',
+  'Làm cỏ':            'weeding',
+  'Thu hoạch':         'harvest',
+  'Ghi chú':           'note',
+  'Khác':              'other',
+};
 
-// ─── Color map for activity type buttons (inactive) ─────────────────────────
+const ACTIVITY_TYPES = Object.keys(ACTIVITY_TYPE_ENUM);
+
+// ─── Color maps ──────────────────────────────────────────────────────────────
 const ACTIVITY_COLORS = {
   'Bón phân':          'border-green-200 text-green-700 bg-white hover:bg-green-50 hover:border-green-300',
   'Tưới nước':         'border-blue-200 text-blue-700 bg-white hover:bg-blue-50 hover:border-blue-300',
@@ -25,7 +28,6 @@ const ACTIVITY_COLORS = {
   'Khác':              'border-slate-200 text-slate-500 bg-white hover:bg-slate-50 hover:border-slate-300',
 };
 
-// ─── Color map for activity type buttons (active) ────────────────────────────
 const ACTIVITY_COLORS_ACTIVE = {
   'Bón phân':          'border-green-500 text-green-800 bg-green-100 shadow-sm ring-1 ring-green-300',
   'Tưới nước':         'border-blue-500 text-blue-800 bg-blue-100 shadow-sm ring-1 ring-blue-300',
@@ -35,22 +37,6 @@ const ACTIVITY_COLORS_ACTIVE = {
   'Thu hoạch':         'border-emerald-500 text-emerald-800 bg-emerald-100 shadow-sm ring-1 ring-emerald-300',
   'Ghi chú':           'border-slate-400 text-slate-700 bg-slate-100 shadow-sm ring-1 ring-slate-300',
   'Khác':              'border-slate-400 text-slate-700 bg-slate-100 shadow-sm ring-1 ring-slate-300',
-};
-
-// ─── Sample areas ───────────────────────────────────────────────────────────
-const SAMPLE_AREAS = [
-  { value: 'vuon-mi',   label: 'Vườn mì (1.2 ha)' },
-  { value: 'ruong-lua', label: 'Ruộng lúa (0.8 ha)' },
-  { value: 'vuon-cam',  label: 'Vườn cam (0.5 ha)' },
-];
-
-const DEFAULT_FORM = {
-  areaId: 'vuon-mi',
-  activityType: '',
-  date: new Date().toISOString().split('T')[0],
-  content: '',
-  performer: 'Nguyễn Văn A',
-  note: '',
 };
 
 // ─── Shared field wrapper ────────────────────────────────────────────────────
@@ -73,57 +59,119 @@ const inputClass = (hasError) =>
     hasError ? 'border-red-400 bg-red-50/30' : 'border-slate-200'
   }`;
 
-export default function FarmingLogForm({ onCancel, onSave }) {
-  const [form, setForm] = useState(DEFAULT_FORM);
-  const [dragOver, setDragOver] = useState(false);
-  const [errors, setErrors] = useState({});
+// ─── Build default form using the first real area if available ───────────────
+const buildDefault = (areas, defaultAreaId) => ({
+  areaId:       defaultAreaId || (areas.length > 0 ? (areas[0].id || areas[0]._id) : ''),
+  activityType: '',
+  date:         new Date().toISOString().split('T')[0],
+  content:      '',
+  performer:    '',
+  note:         '',
+});
+
+// ─── Component ───────────────────────────────────────────────────────────────
+
+/**
+ * Props:
+ *   areas          — array of cultivation area objects from API
+ *   defaultAreaId  — pre-selected area id (currently selected in filter)
+ *   onCancel       — called when user clicks Hủy
+ *   onSave         — called after successful API save (no args needed; page reloads list)
+ */
+export default function FarmingLogForm({ areas = [], defaultAreaId = '', onCancel, onSave }) {
+  const [form, setForm]           = useState(() => buildDefault(areas, defaultAreaId));
+  const [dragOver, setDragOver]   = useState(false);
+  const [errors, setErrors]       = useState({});
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError]   = useState('');
 
   const handleChange = (field, value) => {
     setForm((prev) => ({ ...prev, [field]: value }));
-    if (errors[field]) {
-      setErrors((prev) => ({ ...prev, [field]: '' }));
-    }
+    if (errors[field]) setErrors((prev) => ({ ...prev, [field]: '' }));
+    if (submitError)   setSubmitError('');
   };
 
+  // ── Validate ──────────────────────────────────────────────────────────────
   const validate = () => {
     const errs = {};
-    if (!form.areaId)          errs.areaId       = 'Vui lòng chọn khu canh tác.';
-    if (!form.activityType)    errs.activityType  = 'Vui lòng chọn loại hoạt động.';
-    if (!form.date)            errs.date          = 'Vui lòng chọn ngày thực hiện.';
-    if (!form.content.trim())  errs.content       = 'Vui lòng nhập nội dung công việc.';
+    if (!form.areaId)                               errs.areaId       = 'Vui lòng chọn khu canh tác.';
+    if (!form.activityType)                         errs.activityType = 'Vui lòng chọn loại hoạt động.';
+    if (!form.date)                                 errs.date         = 'Vui lòng chọn ngày thực hiện.';
+    if (!form.content.trim() || form.content.trim().length < 2)
+                                                    errs.content      = 'Nội dung phải có ít nhất 2 ký tự.';
     return errs;
   };
 
-  const handleSubmit = (e) => {
+  // ── Submit ────────────────────────────────────────────────────────────────
+  const handleSubmit = async (e) => {
     e.preventDefault();
+
     const errs = validate();
     if (Object.keys(errs).length > 0) {
       setErrors(errs);
       return;
     }
-    console.log('[FarmingLogForm] Lưu nhật ký (demo):', form);
-    if (onSave) onSave(form);
-    setForm(DEFAULT_FORM);
-    setErrors({});
+
+    setIsSubmitting(true);
+    setSubmitError('');
+
+    try {
+      const body = {
+        activityType: ACTIVITY_TYPE_ENUM[form.activityType],
+        activityDate: form.date,
+        content:      form.content.trim(),
+        performer:    form.performer.trim(),
+        note:         form.note.trim(),
+        // images: [] — upload ảnh thật sẽ bổ sung ở bước sau
+      };
+
+      await apiClient.post(
+        `/cultivation-areas/${form.areaId}/farming-logs`,
+        body
+      );
+
+      // Reset form về default
+      setForm(buildDefault(areas, defaultAreaId));
+      setErrors({});
+
+      // Thông báo page để reload bảng
+      if (onSave) onSave();
+    } catch (err) {
+      console.error('[FarmingLogForm] submit error:', err);
+      const msg = err.response?.data?.message || 'Không thể tạo nhật ký canh tác. Vui lòng thử lại.';
+      setSubmitError(msg);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
+  // ── Cancel ────────────────────────────────────────────────────────────────
   const handleCancel = () => {
-    setForm(DEFAULT_FORM);
+    setForm(buildDefault(areas, defaultAreaId));
     setErrors({});
+    setSubmitError('');
     if (onCancel) onCancel();
   };
 
+  // ─────────────────────────────────────────────────────────────────────────
   return (
     <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
-      {/* ── Header ─────────────────────────────────────────────────────────── */}
+      {/* ── Header ───────────────────────────────────────────────────────────── */}
       <div className="px-6 py-4 border-b border-slate-100 bg-gradient-to-r from-emerald-50 to-white shrink-0">
         <h2 className="text-sm font-extrabold text-slate-900">Ghi nhật ký canh tác</h2>
         <p className="text-xs text-slate-500 mt-0.5">Ghi lại hoạt động canh tác trong ngày</p>
       </div>
 
-      {/* ── Scrollable body ─────────────────────────────────────────────────── */}
+      {/* ── Scrollable body ──────────────────────────────────────────────────── */}
       <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
         <div className="flex-1 overflow-y-auto px-6 py-5 space-y-4">
+
+          {/* API submit error */}
+          {submitError && (
+            <div className="bg-red-50 border border-red-200 text-red-600 text-xs font-semibold px-3 py-2.5 rounded-xl">
+              {submitError}
+            </div>
+          )}
 
           {/* Khu canh tác */}
           <Field label="Khu canh tác" required error={errors.areaId}>
@@ -132,12 +180,14 @@ export default function FarmingLogForm({ onCancel, onSave }) {
                 id="farminglog-area"
                 value={form.areaId}
                 onChange={(e) => handleChange('areaId', e.target.value)}
-                className={`${inputClass(errors.areaId)} appearance-none pr-8`}
+                disabled={isSubmitting}
+                className={`${inputClass(errors.areaId)} appearance-none pr-8 disabled:opacity-60`}
               >
                 <option value="">-- Chọn khu canh tác --</option>
-                {SAMPLE_AREAS.map((a) => (
-                  <option key={a.value} value={a.value}>{a.label}</option>
-                ))}
+                {areas.map((a) => {
+                  const id = a.id || a._id;
+                  return <option key={id} value={id}>{a.name}</option>;
+                })}
               </select>
               <ChevronDown size={14} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
             </div>
@@ -152,8 +202,9 @@ export default function FarmingLogForm({ onCancel, onSave }) {
                   <button
                     key={type}
                     type="button"
+                    disabled={isSubmitting}
                     onClick={() => handleChange('activityType', type)}
-                    className={`px-3 py-2 rounded-xl text-xs font-semibold border transition-all text-center cursor-pointer ${
+                    className={`px-3 py-2 rounded-xl text-xs font-semibold border transition-all text-center cursor-pointer disabled:opacity-60 ${
                       isActive ? ACTIVITY_COLORS_ACTIVE[type] : ACTIVITY_COLORS[type]
                     }`}
                   >
@@ -171,7 +222,8 @@ export default function FarmingLogForm({ onCancel, onSave }) {
               type="date"
               value={form.date}
               onChange={(e) => handleChange('date', e.target.value)}
-              className={inputClass(errors.date)}
+              disabled={isSubmitting}
+              className={`${inputClass(errors.date)} disabled:opacity-60`}
             />
           </Field>
 
@@ -183,7 +235,8 @@ export default function FarmingLogForm({ onCancel, onSave }) {
               placeholder="Mô tả chi tiết hoạt động canh tác..."
               value={form.content}
               onChange={(e) => handleChange('content', e.target.value)}
-              className={`${inputClass(errors.content)} resize-none`}
+              disabled={isSubmitting}
+              className={`${inputClass(errors.content)} resize-none disabled:opacity-60`}
             />
           </Field>
 
@@ -195,11 +248,12 @@ export default function FarmingLogForm({ onCancel, onSave }) {
               placeholder="Tên người thực hiện"
               value={form.performer}
               onChange={(e) => handleChange('performer', e.target.value)}
-              className={inputClass(false)}
+              disabled={isSubmitting}
+              className={`${inputClass(false)} disabled:opacity-60`}
             />
           </Field>
 
-          {/* Hình ảnh minh chứng */}
+          {/* Hình ảnh minh chứng — UI giữ nguyên, chưa upload thật */}
           <Field label="Hình ảnh minh chứng">
             <div
               onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
@@ -232,27 +286,37 @@ export default function FarmingLogForm({ onCancel, onSave }) {
               placeholder="Thông tin bổ sung (nếu có)..."
               value={form.note}
               onChange={(e) => handleChange('note', e.target.value)}
-              className={`${inputClass(false)} resize-none`}
+              disabled={isSubmitting}
+              className={`${inputClass(false)} resize-none disabled:opacity-60`}
             />
           </Field>
 
         </div>
 
-        {/* ── Footer cố định ──────────────────────────────────────────────── */}
+        {/* ── Footer cố định ──────────────────────────────────────────────────── */}
         <div className="shrink-0 px-6 py-4 border-t border-slate-100 bg-slate-50/60 flex gap-3">
           <button
             type="button"
             onClick={handleCancel}
-            className="flex-1 px-4 py-2.5 border border-slate-300 rounded-xl text-sm font-semibold text-slate-600 bg-white hover:bg-slate-50 transition-colors"
+            disabled={isSubmitting}
+            className="flex-1 px-4 py-2.5 border border-slate-300 rounded-xl text-sm font-semibold text-slate-600 bg-white hover:bg-slate-50 transition-colors disabled:opacity-60"
           >
             Hủy
           </button>
           <button
             type="submit"
             id="farminglog-submit"
-            className="flex-1 px-4 py-2.5 bg-emerald-600 text-white rounded-xl text-sm font-bold hover:bg-emerald-700 active:bg-emerald-800 transition-colors shadow-sm"
+            disabled={isSubmitting}
+            className="flex-1 px-4 py-2.5 bg-emerald-600 text-white rounded-xl text-sm font-bold hover:bg-emerald-700 active:bg-emerald-800 transition-colors shadow-sm disabled:opacity-70 flex items-center justify-center gap-2"
           >
-            Lưu nhật ký
+            {isSubmitting ? (
+              <>
+                <Loader2 size={14} className="animate-spin" />
+                Đang lưu...
+              </>
+            ) : (
+              'Lưu nhật ký'
+            )}
           </button>
         </div>
       </form>

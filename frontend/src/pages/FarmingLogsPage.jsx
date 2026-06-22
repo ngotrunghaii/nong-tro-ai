@@ -1,163 +1,223 @@
-import React, { useState } from 'react';
-import { BookOpen, Plus, Filter, ChevronDown } from 'lucide-react';
+import React, { useState, useEffect, useCallback } from 'react';
+import { BookOpen, Plus, Filter, ChevronDown, AlertCircle, Loader2 } from 'lucide-react';
 import FarmingLogTable from '../components/farming-logs/FarmingLogTable';
 import FarmingLogForm from '../components/farming-logs/FarmingLogForm';
+import apiClient from '../services/apiClient';
 
-// ─── Sample data ─────────────────────────────────────────────────────────────
-const SAMPLE_LOGS = [
-  {
-    id: 1,
-    date: '21/06/2026',
-    time: '07:30',
-    area: 'Vườn mì',
-    activityType: 'Bón phân',
-    content: 'Bón phân NPK 16-16-8, Liều lượng: 50kg',
-    performer: 'Nguyễn Văn A',
-    imageCount: 2,
-  },
-  {
-    id: 2,
-    date: '20/06/2026',
-    time: '16:00',
-    area: 'Vườn mì',
-    activityType: 'Tưới nước',
-    content: 'Tưới nước toàn bộ vườn, Thời gian: 2 tiếng',
-    performer: 'Nguyễn Văn A',
-    imageCount: 0,
-  },
-  {
-    id: 3,
-    date: '19/06/2026',
-    time: '08:15',
-    area: 'Vườn mì',
-    activityType: 'Phun thuốc',
-    content: 'Phun thuốc trừ sâu, Thuốc: Chess 50WG',
-    performer: 'Nguyễn Văn A',
-    imageCount: 1,
-  },
-  {
-    id: 4,
-    date: '18/06/2026',
-    time: '09:00',
-    area: 'Vườn mì',
-    activityType: 'Kiểm tra sâu bệnh',
-    content: 'Phát hiện sâu cuốn lá nhẹ, Mức độ: Nhẹ',
-    performer: 'Nguyễn Văn A',
-    imageCount: 3,
-  },
-  {
-    id: 5,
-    date: '17/06/2026',
-    time: '07:45',
-    area: 'Vườn mì',
-    activityType: 'Làm cỏ',
-    content: 'Làm cỏ lần 2, Nhân công: 2 người',
-    performer: 'Nguyễn Văn A',
-    imageCount: 0,
-  },
-  {
-    id: 6,
-    date: '16/06/2026',
-    time: '18:00',
-    area: 'Vườn mì',
-    activityType: 'Ghi chú',
-    content: 'Theo dõi sinh trưởng, Cây phát triển tốt',
-    performer: 'Nguyễn Văn A',
-    imageCount: 1,
-  },
-];
+// ─── Constants ────────────────────────────────────────────────────────────────
+
+// Mapping activityType (API enum) → tiếng Việt hiển thị
+const ACTIVITY_TYPE_LABEL = {
+  fertilizer: 'Bón phân',
+  watering:   'Tưới nước',
+  pesticide:  'Phun thuốc',
+  pest_check: 'Kiểm tra sâu bệnh',
+  weeding:    'Làm cỏ',
+  harvest:    'Thu hoạch',
+  note:       'Ghi chú',
+  other:      'Khác',
+};
+
+// Mapping tiếng Việt → enum để gửi lên API
+const ACTIVITY_TYPE_VALUE = Object.fromEntries(
+  Object.entries(ACTIVITY_TYPE_LABEL).map(([k, v]) => [v, k])
+);
 
 const ACTIVITY_TYPES_FILTER = [
-  'Tất cả loại',
-  'Bón phân',
-  'Tưới nước',
-  'Phun thuốc',
-  'Kiểm tra sâu bệnh',
-  'Làm cỏ',
-  'Thu hoạch',
-  'Ghi chú',
-  'Khác',
+  { label: 'Tất cả loại', value: '' },
+  { label: 'Bón phân',          value: 'fertilizer' },
+  { label: 'Tưới nước',         value: 'watering'   },
+  { label: 'Phun thuốc',        value: 'pesticide'  },
+  { label: 'Kiểm tra sâu bệnh', value: 'pest_check' },
+  { label: 'Làm cỏ',            value: 'weeding'    },
+  { label: 'Thu hoạch',         value: 'harvest'    },
+  { label: 'Ghi chú',           value: 'note'       },
+  { label: 'Khác',              value: 'other'      },
 ];
 
-const AREA_FILTER = ['Tất cả khu', 'Vườn mì', 'Ruộng lúa', 'Vườn cam'];
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+
+/**
+ * Format ISO date string → "dd/mm/yyyy HH:mm" hoặc "dd/mm/yyyy".
+ * activityDate từ MongoDB thường là "2026-06-21T00:00:00.000Z"
+ */
+function formatActivityDate(isoStr) {
+  if (!isoStr) return '';
+  const d = new Date(isoStr);
+  if (isNaN(d.getTime())) return isoStr;
+
+  const dd = String(d.getDate()).padStart(2, '0');
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const yyyy = d.getFullYear();
+  const HH = String(d.getHours()).padStart(2, '0');
+  const min = String(d.getMinutes()).padStart(2, '0');
+
+  // Nếu giờ/phút đều là 00 → chỉ hiện ngày
+  if (HH === '00' && min === '00') return `${dd}/${mm}/${yyyy}`;
+  return `${dd}/${mm}/${yyyy} ${HH}:${min}`;
+}
+
+/**
+ * Chuyển document từ API sang shape mà FarmingLogTable cần.
+ */
+function mapLogToRow(log, areaName) {
+  const dateStr = formatActivityDate(log.activityDate);
+  // Tách date và time nếu có
+  const [datePart, timePart] = dateStr.includes(' ')
+    ? dateStr.split(' ')
+    : [dateStr, ''];
+
+  return {
+    id:           log.id,
+    date:         datePart,
+    time:         timePart,
+    area:         areaName || '',
+    activityType: ACTIVITY_TYPE_LABEL[log.activityType] || log.activityType,
+    content:      log.content,
+    performer:    log.performer || '',
+    imageCount:   Array.isArray(log.images) ? log.images.length : 0,
+    // Giữ raw data để xử lý sau nếu cần
+    _raw: log,
+  };
+}
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 export default function FarmingLogsPage() {
-  const [logs, setLogs] = useState(SAMPLE_LOGS);
-  const [showForm, setShowForm] = useState(false);
+  // ── Data state ────────────────────────────────────────────────────────────
+  const [areas, setAreas]               = useState([]);
+  const [selectedAreaId, setSelectedAreaId] = useState('');
+  const [logs, setLogs]                 = useState([]);
+  const [isLoadingAreas, setIsLoadingAreas] = useState(true);
+  const [isLoadingLogs, setIsLoadingLogs]   = useState(false);
+  const [apiError, setApiError]         = useState('');
 
-  // Filters
-  const [filterArea, setFilterArea] = useState('Tất cả khu');
-  const [filterType, setFilterType] = useState('Tất cả loại');
-  const [filterFrom, setFilterFrom] = useState('');
-  const [filterTo, setFilterTo] = useState('');
+  // ── UI state ──────────────────────────────────────────────────────────────
+  const [showForm, setShowForm]         = useState(false);
+  const [successMsg, setSuccessMsg]     = useState('');
 
-  // Success toast
-  const [successMsg, setSuccessMsg] = useState('');
+  // ── Applied filters (sent to API) ─────────────────────────────────────────
+  const [filterType, setFilterType]     = useState('');   // enum value
+  const [filterFrom, setFilterFrom]     = useState('');
+  const [filterTo, setFilterTo]         = useState('');
 
-  // ── Computed filtered list ───────────────────────────────────────────────
-  const filteredLogs = logs.filter((log) => {
-    if (filterArea !== 'Tất cả khu' && log.area !== filterArea) return false;
-    if (filterType !== 'Tất cả loại' && log.activityType !== filterType) return false;
-    // Date filter: log.date is "DD/MM/YYYY" — convert for comparison
-    if (filterFrom || filterTo) {
-      const [d, m, y] = log.date.split('/');
-      const logDateStr = `${y}-${m}-${d}`; // ISO format YYYY-MM-DD
-      if (filterFrom && logDateStr < filterFrom) return false;
-      if (filterTo && logDateStr > filterTo) return false;
-    }
-    return true;
-  });
+  // ── Pending filter inputs (before clicking "Lọc") ─────────────────────────
+  const [pendingAreaId, setPendingAreaId] = useState('');
+  const [pendingType, setPendingType]   = useState('');
+  const [pendingFrom, setPendingFrom]   = useState('');
+  const [pendingTo, setPendingTo]       = useState('');
 
-  // ── Handlers ─────────────────────────────────────────────────────────────
-  const handleEdit = (log) => {
-    console.log('[Demo] Sửa nhật ký:', log);
-    setSuccessToast('Chức năng sửa sẽ được bổ sung khi nối API thật.');
-  };
-
-  const setSuccessToast = (msg) => {
+  // ── Toast helper ──────────────────────────────────────────────────────────
+  const showToast = (msg) => {
     setSuccessMsg(msg);
-    setTimeout(() => setSuccessMsg(''), 3000);
+    setTimeout(() => setSuccessMsg(''), 3500);
   };
 
-  const handleDelete = (log) => {
-    if (!window.confirm(`Bạn có chắc muốn xóa nhật ký ngày ${log.date} (${log.activityType})?`)) return;
-    setLogs((prev) => prev.filter((l) => l.id !== log.id));
-    setSuccessToast('Đã xóa nhật ký (demo).');
-  };
-
-  const handleSave = (formData) => {
-    // Demo: just prepend to list
-    const newLog = {
-      id: Date.now(),
-      date: formData.date
-        ? new Date(formData.date).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' })
-        : '',
-      time: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }),
-      area: formData.areaId === 'vuon-mi'
-        ? 'Vườn mì' : formData.areaId === 'ruong-lua'
-        ? 'Ruộng lúa' : 'Vườn cam',
-      activityType: formData.activityType || 'Khác',
-      content: formData.content,
-      performer: formData.performer || 'Nguyễn Văn A',
-      imageCount: 0,
+  // ── Fetch areas on mount ──────────────────────────────────────────────────
+  useEffect(() => {
+    const fetchAreas = async () => {
+      setIsLoadingAreas(true);
+      try {
+        const res = await apiClient.get('/cultivation-areas');
+        const items = res.data?.data?.items || [];
+        setAreas(items);
+        if (items.length > 0) {
+          const firstId = items[0].id || items[0]._id;
+          setSelectedAreaId(firstId);
+          setPendingAreaId(firstId);
+        }
+      } catch (err) {
+        console.error('[FarmingLogs] fetchAreas error:', err);
+        setApiError('Không thể tải danh sách khu canh tác. Vui lòng thử lại.');
+      } finally {
+        setIsLoadingAreas(false);
+      }
     };
-    setLogs((prev) => [newLog, ...prev]);
-    setShowForm(false);
-    setSuccessToast('Đã ghi nhật ký mới (demo).');
+    fetchAreas();
+  }, []);
+
+  // ── Fetch logs whenever selectedAreaId or applied filters change ──────────
+  const fetchLogs = useCallback(async (areaId, type, from, to) => {
+    if (!areaId) {
+      setLogs([]);
+      return;
+    }
+    setIsLoadingLogs(true);
+    setApiError('');
+    try {
+      const params = { page: 1, limit: 50 };
+      if (type)  params.activityType = type;
+      if (from)  params.dateFrom     = from;
+      if (to)    params.dateTo       = to;
+
+      const res = await apiClient.get(
+        `/cultivation-areas/${areaId}/farming-logs`,
+        { params }
+      );
+      const items = res.data?.data?.items || [];
+      const areaName = areas.find((a) => (a.id || a._id) === areaId)?.name || '';
+      setLogs(items.map((log) => mapLogToRow(log, areaName)));
+    } catch (err) {
+      console.error('[FarmingLogs] fetchLogs error:', err);
+      setApiError('Không thể tải danh sách nhật ký canh tác. Vui lòng thử lại.');
+      setLogs([]);
+    } finally {
+      setIsLoadingLogs(false);
+    }
+  }, [areas]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    fetchLogs(selectedAreaId, filterType, filterFrom, filterTo);
+  }, [selectedAreaId, filterType, filterFrom, filterTo]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ── Apply filter on button click ──────────────────────────────────────────
+  const handleApplyFilter = () => {
+    setSelectedAreaId(pendingAreaId);
+    setFilterType(pendingType);
+    setFilterFrom(pendingFrom);
+    setFilterTo(pendingTo);
   };
 
+  // ── Clear filters ─────────────────────────────────────────────────────────
   const handleClearFilters = () => {
-    setFilterArea('Tất cả khu');
-    setFilterType('Tất cả loại');
+    const firstId = areas.length > 0 ? (areas[0].id || areas[0]._id) : '';
+    setPendingAreaId(firstId);
+    setPendingType('');
+    setPendingFrom('');
+    setPendingTo('');
+    setSelectedAreaId(firstId);
+    setFilterType('');
     setFilterFrom('');
     setFilterTo('');
   };
 
+  const isFiltered = filterType || filterFrom || filterTo ||
+    (areas.length > 0 && selectedAreaId !== (areas[0]?.id || areas[0]?._id));
+
+  // ── Handlers for table actions (API sẽ nối ở bước tiếp theo) ─────────────
+  const handleEdit = (log) => {
+    console.log('[FarmingLogs] Sửa nhật ký (chưa nối API):', log);
+    showToast('Chức năng sửa sẽ được bổ sung ở bước tiếp theo.');
+  };
+
+  const handleDelete = (log) => {
+    if (!window.confirm(`Bạn có chắc muốn xóa nhật ký ngày ${log.date} (${log.activityType})?`)) return;
+    console.log('[FarmingLogs] Xóa nhật ký (chưa nối API):', log);
+    showToast('Chức năng xóa sẽ được bổ sung ở bước tiếp theo.');
+  };
+
+  // ── Form save handler — called by FarmingLogForm after successful API call ───
+  const handleSave = () => {
+    showToast('Tạo nhật ký canh tác thành công.');
+    setShowForm(false);
+    // Reload bảng với filter đang áp dụng
+    fetchLogs(selectedAreaId, filterType, filterFrom, filterTo);
+  };
+
+  // ─────────────────────────────────────────────────────────────────────────
   return (
     <div className="w-full px-6 py-6 space-y-6">
 
-      {/* ── Page Header ────────────────────────────────────────────────────── */}
+      {/* ── Page Header ──────────────────────────────────────────────────────── */}
       <div className="rounded-3xl border border-slate-200 shadow-sm bg-gradient-to-r from-emerald-50 via-white to-lime-50 p-6 sm:p-8">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
@@ -187,35 +247,49 @@ export default function FarmingLogsPage() {
         </div>
       </div>
 
-      {/* ── Toast ──────────────────────────────────────────────────────────── */}
+      {/* ── Toast ────────────────────────────────────────────────────────────── */}
       {successMsg && (
         <div className="bg-emerald-50 text-emerald-700 p-4 rounded-xl border border-emerald-200 flex items-center gap-2 font-semibold text-sm">
           <span>✓</span> {successMsg}
         </div>
       )}
 
-      {/* ── Main content: table + form ──────────────────────────────────────── */}
+      {/* ── API error banner ─────────────────────────────────────────────────── */}
+      {apiError && (
+        <div className="bg-red-50 text-red-600 p-4 rounded-xl border border-red-100 flex items-center gap-2 text-sm">
+          <AlertCircle size={18} className="shrink-0" />
+          <span>{apiError}</span>
+        </div>
+      )}
+
+      {/* ── Main content ─────────────────────────────────────────────────────── */}
       <div className={`flex flex-col ${showForm ? 'xl:flex-row' : ''} gap-6 items-start`}>
 
-        {/* ── Left: Filter + Table ──────────────────────────────────────────── */}
+        {/* ── Left: Filter + Table ─────────────────────────────────────────────── */}
         <div className="flex-1 min-w-0 w-full space-y-4">
 
           {/* Filter bar */}
           <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-4">
             <div className="flex flex-wrap gap-3 items-end">
+
               {/* Khu canh tác */}
               <div className="flex flex-col gap-1 min-w-[160px]">
                 <label className="text-xs font-bold text-slate-500 uppercase tracking-wide">Khu canh tác</label>
                 <div className="relative">
                   <select
                     id="filter-area"
-                    value={filterArea}
-                    onChange={(e) => setFilterArea(e.target.value)}
-                    className="w-full appearance-none px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-500 pr-7"
+                    value={pendingAreaId}
+                    onChange={(e) => setPendingAreaId(e.target.value)}
+                    disabled={isLoadingAreas}
+                    className="w-full appearance-none px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-500 pr-7 disabled:opacity-60"
                   >
-                    {AREA_FILTER.map((a) => (
-                      <option key={a}>{a}</option>
-                    ))}
+                    {areas.length === 0 && (
+                      <option value="">Không có khu canh tác</option>
+                    )}
+                    {areas.map((a) => {
+                      const id = a.id || a._id;
+                      return <option key={id} value={id}>{a.name}</option>;
+                    })}
                   </select>
                   <ChevronDown size={13} className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
                 </div>
@@ -227,12 +301,12 @@ export default function FarmingLogsPage() {
                 <div className="relative">
                   <select
                     id="filter-type"
-                    value={filterType}
-                    onChange={(e) => setFilterType(e.target.value)}
+                    value={pendingType}
+                    onChange={(e) => setPendingType(e.target.value)}
                     className="w-full appearance-none px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-500 pr-7"
                   >
                     {ACTIVITY_TYPES_FILTER.map((t) => (
-                      <option key={t}>{t}</option>
+                      <option key={t.value} value={t.value}>{t.label}</option>
                     ))}
                   </select>
                   <ChevronDown size={13} className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
@@ -245,8 +319,8 @@ export default function FarmingLogsPage() {
                 <input
                   id="filter-from"
                   type="date"
-                  value={filterFrom}
-                  onChange={(e) => setFilterFrom(e.target.value)}
+                  value={pendingFrom}
+                  onChange={(e) => setPendingFrom(e.target.value)}
                   className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-500"
                 />
               </div>
@@ -257,23 +331,25 @@ export default function FarmingLogsPage() {
                 <input
                   id="filter-to"
                   type="date"
-                  value={filterTo}
-                  onChange={(e) => setFilterTo(e.target.value)}
+                  value={pendingTo}
+                  onChange={(e) => setPendingTo(e.target.value)}
                   className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-500"
                 />
               </div>
 
-              {/* Nút lọc */}
+              {/* Nút Lọc */}
               <button
                 id="filter-apply-btn"
-                className="flex items-center gap-2 px-4 py-2 bg-emerald-600 text-white rounded-xl text-sm font-bold hover:bg-emerald-700 transition-colors shadow-sm self-end"
+                onClick={handleApplyFilter}
+                disabled={isLoadingLogs}
+                className="flex items-center gap-2 px-4 py-2 bg-emerald-600 text-white rounded-xl text-sm font-bold hover:bg-emerald-700 transition-colors shadow-sm self-end disabled:opacity-60"
               >
                 <Filter size={14} />
                 Lọc
               </button>
 
-              {/* Clear */}
-              {(filterArea !== 'Tất cả khu' || filterType !== 'Tất cả loại' || filterFrom || filterTo) && (
+              {/* Nút Xóa lọc */}
+              {isFiltered && (
                 <button
                   onClick={handleClearFilters}
                   className="px-3 py-2 text-xs font-semibold text-slate-500 hover:text-slate-700 border border-slate-200 rounded-xl hover:bg-slate-50 transition self-end"
@@ -284,28 +360,64 @@ export default function FarmingLogsPage() {
             </div>
           </div>
 
-          {/* Table */}
+          {/* Table card */}
           <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
             <div className="px-6 py-4 border-b border-slate-100 flex justify-between items-center">
               <div>
                 <h2 className="text-base font-extrabold text-slate-900">Danh sách nhật ký</h2>
                 <p className="text-xs text-slate-400 mt-0.5">
-                  Hiển thị {filteredLogs.length} / {logs.length} bản ghi
+                  {isLoadingLogs ? 'Đang tải...' : `${logs.length} bản ghi`}
                 </p>
               </div>
+              {isLoadingLogs && (
+                <Loader2 size={18} className="text-emerald-500 animate-spin" />
+              )}
             </div>
-            <FarmingLogTable
-              logs={filteredLogs}
-              onEdit={handleEdit}
-              onDelete={handleDelete}
-            />
+
+            {/* Loading skeleton */}
+            {isLoadingLogs && (
+              <div className="p-8 space-y-3">
+                {[1, 2, 3].map((i) => (
+                  <div key={i} className="h-10 bg-slate-100 rounded-xl animate-pulse" />
+                ))}
+              </div>
+            )}
+
+            {/* Empty state — no areas */}
+            {!isLoadingLogs && !isLoadingAreas && areas.length === 0 && !apiError && (
+              <div className="py-14 px-6 text-center">
+                <BookOpen size={40} className="mx-auto text-slate-200 mb-3" />
+                <p className="font-semibold text-slate-600 mb-1">Chưa có khu canh tác nào</p>
+                <p className="text-sm text-slate-400">Hãy tạo khu canh tác trước để bắt đầu ghi nhật ký.</p>
+              </div>
+            )}
+
+            {/* Empty state — has area but no logs */}
+            {!isLoadingLogs && areas.length > 0 && logs.length === 0 && !apiError && (
+              <div className="py-14 px-6 text-center">
+                <BookOpen size={40} className="mx-auto text-slate-200 mb-3" />
+                <p className="font-semibold text-slate-600 mb-1">Chưa có nhật ký canh tác nào</p>
+                <p className="text-sm text-slate-400">Hãy ghi nhật ký đầu tiên để theo dõi quá trình chăm sóc cây trồng.</p>
+              </div>
+            )}
+
+            {/* Table */}
+            {!isLoadingLogs && logs.length > 0 && (
+              <FarmingLogTable
+                logs={logs}
+                onEdit={handleEdit}
+                onDelete={handleDelete}
+              />
+            )}
           </div>
         </div>
 
-        {/* ── Right: Form panel ─────────────────────────────────────────────── */}
+        {/* ── Right: Form panel ──────────────────────────────────────────────── */}
         {showForm && (
           <div className="w-full xl:w-[400px] shrink-0">
             <FarmingLogForm
+              areas={areas}
+              defaultAreaId={selectedAreaId}
               onCancel={() => setShowForm(false)}
               onSave={handleSave}
             />
