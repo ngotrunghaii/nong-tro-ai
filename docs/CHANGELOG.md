@@ -106,7 +106,21 @@ Dùng khi liên quan đến bảo mật:
 
 ## 4. Changelog
 
+## [2026-06-22] - Thêm API lấy danh sách nhật ký canh tác.
+
+### Added
+- Thêm `getFarmingLogs` vào `backend/src/controllers/farmingLog.controller.js`.
+  - Hỗ trợ phân trang (`page`, `limit`, tối đa 100 bản ghi/trang).
+  - Lọc theo `activityType` (nếu đúng enum), khoảng ngày `dateFrom`/`dateTo` (tự động set end-of-day cho dateTo).
+  - Tìm kiếm `keyword` theo regex không phân biệt hoa thường trên ba trường: `content`, `performer`, `note`.
+  - Sắp xếp: `activityDate` giảm dần → `createdAt` giảm dần.
+  - Chỉ trả bản ghi `archivedAt: null` (không xóa mềm).
+- Thêm route `GET /api/cultivation-areas/:cultivationAreaId/farming-logs` vào `backend/src/routes/farmingLog.routes.js`.
+
+---
+
 ## [2026-06-22] - Thêm backend API tạo nhật ký canh tác.
+
 
 ### Added
 - Tạo model `FarmingLog` tại `backend/src/models/FarmingLog.js`, collection `farminglogs`.

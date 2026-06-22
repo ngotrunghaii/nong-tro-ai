@@ -103,3 +103,100 @@ export const createFarmingLog = async (req, res, next) => {
     next(error);
   }
 };
+
+/**
+ * @desc    Lấy danh sách nhật ký canh tác của một khu canh tác
+ * @route   GET /api/cultivation-areas/:cultivationAreaId/farming-logs
+ * @access  Private
+ */
+export const getFarmingLogs = async (req, res, next) => {
+  try {
+    const { cultivationAreaId } = req.params;
+    const userId = req.user._id;
+
+    // 1. Verify cultivation area
+    const area = await verifyCultivationArea(res, cultivationAreaId, userId);
+    if (!area) return;
+
+    // 2. Parse query params
+    const {
+      page = 1,
+      limit = 10,
+      activityType,
+      dateFrom,
+      dateTo,
+      keyword,
+    } = req.query;
+
+    const pageNumber  = Math.max(parseInt(page, 10) || 1, 1);
+    const limitNumber = Math.min(Math.max(parseInt(limit, 10) || 10, 1), 100);
+    const skip = (pageNumber - 1) * limitNumber;
+
+    // 3. Build filter — only active (non-archived) logs belonging to this user + area
+    const filter = {
+      user: userId,
+      cultivationArea: cultivationAreaId,
+      archivedAt: null,
+    };
+
+    if (activityType && FARMING_LOG_ACTIVITY_TYPES.includes(activityType)) {
+      filter.activityType = activityType;
+    }
+
+    if (dateFrom || dateTo) {
+      filter.activityDate = {};
+      if (dateFrom) {
+        const from = new Date(dateFrom);
+        if (!isNaN(from.getTime())) filter.activityDate.$gte = from;
+      }
+      if (dateTo) {
+        const to = new Date(dateTo);
+        if (!isNaN(to.getTime())) {
+          // Include the entire end day
+          to.setHours(23, 59, 59, 999);
+          filter.activityDate.$lte = to;
+        }
+      }
+    }
+
+    if (keyword && keyword.trim()) {
+      const escaped = keyword.trim().replace(/[-[\]{}()*+?.,\\^$|#\s]/g, '\\$&');
+      const regex = new RegExp(escaped, 'i');
+      filter.$or = [
+        { content:   regex },
+        { performer: regex },
+        { note:      regex },
+      ];
+    }
+
+    // 4. Query — newest activity first, then newest created
+    const [items, totalItems] = await Promise.all([
+      FarmingLog.find(filter)
+        .sort({ activityDate: -1, createdAt: -1 })
+        .skip(skip)
+        .limit(limitNumber),
+      FarmingLog.countDocuments(filter),
+    ]);
+
+    const totalPages = Math.ceil(totalItems / limitNumber);
+
+    return res.status(200).json({
+      success: true,
+      message: 'Lấy danh sách nhật ký canh tác thành công.',
+      data: {
+        items: items.map((item) => item.toJSON()),
+        pagination: {
+          page:        pageNumber,
+          limit:       limitNumber,
+          totalItems,
+          totalPages,
+          hasNextPage: pageNumber < totalPages,
+          hasPrevPage: pageNumber > 1,
+        },
+      },
+    });
+  } catch (error) {
+    console.error('[FarmingLog] getFarmingLogs error:', error);
+    next(error);
+  }
+};
