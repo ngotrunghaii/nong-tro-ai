@@ -232,3 +232,137 @@ export const getHarvests = async (req, res, next) => {
   }
 };
 
+/**
+ * @desc    Update a harvest
+ * @route   PUT /api/cultivation-areas/:cultivationAreaId/harvests/:harvestId
+ * @access  Private
+ */
+export const updateHarvest = async (req, res, next) => {
+  try {
+    const { cultivationAreaId, harvestId } = req.params;
+    const userId = req.user._id;
+
+    const cultivationArea = await CultivationArea.findById(cultivationAreaId);
+    if (!cultivationArea || cultivationArea.user.toString() !== userId.toString()) {
+      return res.status(404).json({ success: false, message: 'Khu canh tác không tồn tại.' });
+    }
+
+    if (cultivationArea.status === 'archived' || cultivationArea.archivedAt) {
+      return res.status(400).json({ success: false, message: 'Không thể sửa thu hoạch của khu canh tác đã lưu trữ.' });
+    }
+
+    const harvest = await Harvest.findById(harvestId);
+    if (!harvest || harvest.user.toString() !== userId.toString() || harvest.cultivationArea.toString() !== cultivationAreaId.toString()) {
+      return res.status(404).json({ success: false, message: 'Thu hoạch không tồn tại.' });
+    }
+
+    if (harvest.archivedAt) {
+      return res.status(400).json({ success: false, message: 'Không thể sửa thu hoạch đã bị xóa.' });
+    }
+
+    const {
+      title,
+      harvestDate,
+      quantity,
+      unit,
+      unitPrice,
+      buyer,
+      quality,
+      paymentStatus,
+      note,
+    } = req.body;
+
+    if (title !== undefined) {
+      if (title.trim().length < 2) {
+        return res.status(400).json({ success: false, message: 'Dữ liệu không hợp lệ: title ít nhất 2 ký tự.' });
+      }
+      harvest.title = title.trim();
+    }
+    
+    if (harvestDate !== undefined) {
+      if (!harvestDate) {
+        return res.status(400).json({ success: false, message: 'Dữ liệu không hợp lệ: harvestDate bắt buộc.' });
+      }
+      harvest.harvestDate = harvestDate;
+    }
+
+    if (quantity !== undefined) {
+      if (quantity <= 0) {
+        return res.status(400).json({ success: false, message: 'Dữ liệu không hợp lệ: quantity phải lớn hơn 0.' });
+      }
+      harvest.quantity = quantity;
+    }
+
+    if (unitPrice !== undefined) {
+      if (unitPrice < 0) {
+        return res.status(400).json({ success: false, message: 'Dữ liệu không hợp lệ: unitPrice không được âm.' });
+      }
+      harvest.unitPrice = unitPrice;
+    }
+
+    if (unit !== undefined) harvest.unit = unit;
+    if (buyer !== undefined) harvest.buyer = buyer;
+    if (quality !== undefined) harvest.quality = quality;
+    if (paymentStatus !== undefined) harvest.paymentStatus = paymentStatus;
+    if (note !== undefined) harvest.note = note;
+
+    harvest.totalRevenue = harvest.quantity * harvest.unitPrice;
+
+    await harvest.save();
+
+    res.status(200).json({
+      success: true,
+      message: 'Cập nhật thu hoạch thành công.',
+      data: harvest.toJSON(),
+    });
+
+  } catch (error) {
+    if (error.name === 'ValidationError') {
+      const messages = Object.values(error.errors).map((val) => val.message);
+      return res.status(400).json({
+        success: false,
+        message: 'Dữ liệu không hợp lệ: ' + messages.join(', '),
+      });
+    }
+    next(error);
+  }
+};
+
+/**
+ * @desc    Soft delete a harvest
+ * @route   PATCH /api/cultivation-areas/:cultivationAreaId/harvests/:harvestId/archive
+ * @access  Private
+ */
+export const archiveHarvest = async (req, res, next) => {
+  try {
+    const { cultivationAreaId, harvestId } = req.params;
+    const userId = req.user._id;
+
+    const cultivationArea = await CultivationArea.findById(cultivationAreaId);
+    if (!cultivationArea || cultivationArea.user.toString() !== userId.toString()) {
+      return res.status(404).json({ success: false, message: 'Khu canh tác không tồn tại.' });
+    }
+
+    if (cultivationArea.status === 'archived' || cultivationArea.archivedAt) {
+      return res.status(400).json({ success: false, message: 'Không thể thao tác trên khu canh tác đã lưu trữ.' });
+    }
+
+    const harvest = await Harvest.findById(harvestId);
+    if (!harvest || harvest.user.toString() !== userId.toString() || harvest.cultivationArea.toString() !== cultivationAreaId.toString() || harvest.archivedAt) {
+      return res.status(404).json({ success: false, message: 'Thu hoạch không tồn tại.' });
+    }
+
+    harvest.archivedAt = new Date();
+    await harvest.save();
+
+    res.status(200).json({
+      success: true,
+      message: 'Xóa thu hoạch thành công.',
+      data: {}
+    });
+
+  } catch (error) {
+    next(error);
+  }
+};
+

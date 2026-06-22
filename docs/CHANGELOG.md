@@ -106,7 +106,30 @@ Dùng khi liên quan đến bảo mật:
 
 ## 4. Changelog
 
+## [2026-06-22] - Thêm backend API tạo nhật ký canh tác.
+
+### Added
+- Tạo model `FarmingLog` tại `backend/src/models/FarmingLog.js`, collection `farminglogs`.
+  - Fields: `user`, `cultivationArea`, `activityType` (enum), `activityDate`, `content`, `performer`, `note`, `images` (metadata array), `archivedAt`.
+  - 4 compound indexes đảm bảo truy vấn nhanh theo user + khu + ngày.
+  - `toJSON` transform chuẩn: `_id → id`, `__v → version`.
+- Tạo controller `createFarmingLog` tại `backend/src/controllers/farmingLog.controller.js`.
+  - Validate `activityType` (bắt buộc, đúng enum), `activityDate` (bắt buộc, parse Date), `content` (min 2 ký tự).
+  - `user` luôn lấy từ token JWT, `cultivationArea` từ URL params — không nhận từ body.
+  - Kiểm tra khu canh tác tồn tại, thuộc user, không bị archived trước khi tạo.
+  - Trả 404 rõ ràng tiếng Việt nếu không tìm thấy hoặc không có quyền.
+- Tạo route `POST /api/cultivation-areas/:cultivationAreaId/farming-logs` tại `backend/src/routes/farmingLog.routes.js`.
+- Mount route vào `backend/src/app.js`.
+
+### Security
+- Endpoint yêu cầu JWT (`protect` middleware).
+- Kiểm tra quyền sở hữu khu canh tác trước khi ghi nhật ký.
+- Client không thể tự set `user`, `cultivationArea`, `archivedAt`.
+
+---
+
 ## [2026-06-22] - Polish nhẹ giao diện trang Nhật ký canh tác.
+
 
 ### Changed
 - `FarmingLogTable.jsx`: Header bảng rõ hơn (nền `slate-100`, border đậm hơn), hover row dùng `emerald-50/40` nhẹ nhàng hơn.
