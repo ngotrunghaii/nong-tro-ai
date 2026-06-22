@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { X, Wallet, AlertCircle, Loader2, Plus, ChevronDown, ChevronUp, MapPin } from 'lucide-react';
+import { X, Wallet, AlertCircle, Loader2, Plus, ChevronUp, MapPin } from 'lucide-react';
 import apiClient from '../../services/apiClient';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -43,6 +43,12 @@ const CROP_TYPE_OPTIONS = [
 
 const todayStr = () => new Date().toISOString().slice(0, 10);
 
+// Convert a Date/ISO string to YYYY-MM-DD for <input type="date">
+const toDateInput = (val) => {
+  if (!val) return todayStr();
+  try { return new Date(val).toISOString().slice(0, 10); } catch { return todayStr(); }
+};
+
 const INITIAL_EXPENSE_FORM = {
   cultivationAreaId: '',
   title: '',
@@ -66,15 +72,16 @@ const INITIAL_AREA_FORM = {
 // ─── Component ────────────────────────────────────────────────────────────────
 
 /**
- * Modal form ghi chi phí mới, tích hợp form tạo khu canh tác nhanh.
+ * Modal form ghi / sửa chi phí.
  *
  * Props:
  *  - isOpen: boolean
  *  - onClose: () => void
- *  - areas: [{ id, name }]     — danh sách khu canh tác thật
- *  - defaultAreaId: string     — khu đang chọn trên trang chính
- *  - onSuccess: (newAreaId?) => void — callback reload sau khi lưu
- *  - onAreasRefresh: () => void — callback yêu cầu trang chính reload lại areas
+ *  - areas: [{ id, name }]
+ *  - defaultAreaId: string
+ *  - onSuccess: () => void
+ *  - onAreasRefresh: () => Promise<void>
+ *  - editingExpense: expense object | null  — nếu có thì chạy chế độ sửa
  */
 export default function ExpenseFormModal({
   isOpen,
@@ -83,14 +90,15 @@ export default function ExpenseFormModal({
   defaultAreaId,
   onSuccess,
   onAreasRefresh,
+  editingExpense,
 }) {
+  const isEditMode = Boolean(editingExpense);
   const [areas, setAreas] = useState(propAreas || []);
 
-  // Sync khi trang chính cập nhật areas (ví dụ sau khi tạo khu mới)
   useEffect(() => { setAreas(propAreas || []); }, [propAreas]);
 
   // ── Expense form state ──────────────────────────────────────────────────
-  const [form, setForm] = useState({ ...INITIAL_EXPENSE_FORM, cultivationAreaId: defaultAreaId || '' });
+  const [form, setForm] = useState({ ...INITIAL_EXPENSE_FORM });
   const [errors, setErrors] = useState({});
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState(null);
@@ -103,21 +111,34 @@ export default function ExpenseFormModal({
   const [isCreatingArea, setIsCreatingArea] = useState(false);
   const [areaCreateError, setAreaCreateError] = useState(null);
 
-  // Đồng bộ khu mặc định khi modal mở lại
+  // Đồng bộ khi modal mở — điền dữ liệu cũ nếu đang sửa
   useEffect(() => {
-    if (isOpen) {
+    if (!isOpen) return;
+    if (isEditMode && editingExpense) {
+      setForm({
+        cultivationAreaId: String(editingExpense.cultivationArea || defaultAreaId || ''),
+        title: editingExpense.title || '',
+        category: editingExpense.category || '',
+        amount: editingExpense.amount !== undefined ? String(editingExpense.amount) : '',
+        expenseDate: toDateInput(editingExpense.expenseDate),
+        paymentStatus: editingExpense.paymentStatus || 'paid',
+        paymentMethod: editingExpense.paymentMethod || 'cash',
+        supplier: editingExpense.supplier || '',
+        note: editingExpense.note || '',
+      });
+    } else {
       setForm({ ...INITIAL_EXPENSE_FORM, cultivationAreaId: defaultAreaId || '' });
-      setErrors({});
-      setSaveError(null);
-      setSuccessMsg('');
-      setShowQuickCreate(false);
-      setAreaForm({ ...INITIAL_AREA_FORM });
-      setAreaErrors({});
-      setAreaCreateError(null);
     }
-  }, [isOpen, defaultAreaId]);
+    setErrors({});
+    setSaveError(null);
+    setSuccessMsg('');
+    setShowQuickCreate(false);
+    setAreaForm({ ...INITIAL_AREA_FORM });
+    setAreaErrors({});
+    setAreaCreateError(null);
+  }, [isOpen, isEditMode, editingExpense, defaultAreaId]);
 
-  // Đóng modal bằng phím Escape
+  // Đóng bằng phím Escape
   useEffect(() => {
     if (!isOpen) return;
     const handleKey = (e) => { if (e.key === 'Escape' && !isSaving && !isCreatingArea) onClose(); };
@@ -170,9 +191,18 @@ export default function ExpenseFormModal({
         note: form.note.trim() || undefined,
       };
 
-      await apiClient.post(`/cultivation-areas/${form.cultivationAreaId}/expenses`, body);
+      if (isEditMode) {
+        const expenseId = editingExpense.id || editingExpense._id;
+        await apiClient.put(
+          `/cultivation-areas/${form.cultivationAreaId}/expenses/${expenseId}`,
+          body
+        );
+        setSuccessMsg('Đã cập nhật chi phí.');
+      } else {
+        await apiClient.post(`/cultivation-areas/${form.cultivationAreaId}/expenses`, body);
+        setSuccessMsg('Đã ghi chi phí mới.');
+      }
 
-      setSuccessMsg('Đã ghi chi phí mới.');
       setTimeout(() => {
         setSuccessMsg('');
         onClose();
@@ -209,29 +239,23 @@ export default function ExpenseFormModal({
     setAreaErrors({});
     setIsCreatingArea(true);
     try {
-      // Backend route dùng uploadCultivationImage middleware (multer).
-      // Khi không có file, multer bỏ qua và Express đọc body bình thường
-      // nếu Content-Type là application/json.
       const res = await apiClient.post('/cultivation-areas', {
         name: areaForm.name.trim(),
         cropType: areaForm.cropType,
         areaSize: Number(areaForm.areaSize),
         areaUnit: areaForm.areaUnit,
         location: areaForm.location.trim(),
-        currentStage: 'planning', // mặc định khi tạo nhanh
+        currentStage: 'planning',
       });
 
       const newArea = res.data.data;
       const newId = newArea.id || newArea._id;
 
-      // Reload danh sách khu từ trang chính
       if (onAreasRefresh) await onAreasRefresh();
 
-      // Cập nhật local areas và tự chọn khu vừa tạo
       setAreas((prev) => [...prev, { id: newId, _id: newId, name: newArea.name }]);
       setForm((prev) => ({ ...prev, cultivationAreaId: String(newId) }));
 
-      // Reset panel tạo khu và đóng lại
       setAreaForm({ ...INITIAL_AREA_FORM });
       setShowQuickCreate(false);
     } catch (err) {
@@ -252,14 +276,16 @@ export default function ExpenseFormModal({
     >
       <div className="w-full max-w-xl bg-white rounded-3xl shadow-2xl flex flex-col max-h-[90vh]">
 
-        {/* ── Header ─────────────────────────────────────────────────────── */}
+        {/* Header */}
         <div className="flex items-start justify-between px-7 pt-6 pb-4 border-b border-slate-100 shrink-0">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-red-100 flex items-center justify-center shrink-0">
               <Wallet size={20} className="text-red-600" />
             </div>
             <div>
-              <h2 className="text-lg font-extrabold text-slate-900 leading-tight">Ghi chi phí mới</h2>
+              <h2 className="text-lg font-extrabold text-slate-900 leading-tight">
+                {isEditMode ? 'Sửa chi phí' : 'Ghi chi phí mới'}
+              </h2>
               <p className="text-xs text-slate-500 mt-0.5">Theo dõi khoản chi cho từng khu canh tác</p>
             </div>
           </div>
@@ -273,17 +299,15 @@ export default function ExpenseFormModal({
           </button>
         </div>
 
-        {/* ── Body (scrollable) ───────────────────────────────────────────── */}
+        {/* Body */}
         <form id="expense-form" onSubmit={handleSubmit} className="overflow-y-auto px-7 py-5 space-y-4">
 
-          {/* Success banner */}
           {successMsg && (
             <div className="flex items-center gap-2 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-xl px-4 py-3 text-sm font-semibold">
               <span>✓</span> {successMsg}
             </div>
           )}
 
-          {/* Error banner */}
           {saveError && (
             <div className="flex items-start gap-2 bg-red-50 text-red-600 border border-red-200 rounded-xl px-4 py-3 text-sm">
               <AlertCircle size={16} className="mt-0.5 shrink-0" />
@@ -291,7 +315,7 @@ export default function ExpenseFormModal({
             </div>
           )}
 
-          {/* ── Khu canh tác ─────────────────────────────────────────────── */}
+          {/* Khu canh tác */}
           <div>
             <label className="block text-sm font-bold text-slate-700 mb-1.5">
               Khu canh tác <span className="text-red-500">*</span>
@@ -300,7 +324,7 @@ export default function ExpenseFormModal({
               value={form.cultivationAreaId}
               onChange={setExpense('cultivationAreaId')}
               className={fieldCls(errors.cultivationAreaId)}
-              disabled={isSaving}
+              disabled={isSaving || isEditMode}
             >
               <option value="">-- Chọn khu canh tác --</option>
               {areas.map((a) => (
@@ -309,18 +333,20 @@ export default function ExpenseFormModal({
             </select>
             {errors.cultivationAreaId && <FieldError msg={errors.cultivationAreaId} />}
 
-            {/* Link tạo khu nhanh */}
-            <button
-              type="button"
-              onClick={() => { setShowQuickCreate((v) => !v); setAreaErrors({}); setAreaCreateError(null); }}
-              className="mt-2 flex items-center gap-1 text-xs font-semibold text-emerald-600 hover:text-emerald-700 transition-colors"
-            >
-              {showQuickCreate ? <ChevronUp size={13} /> : <Plus size={13} />}
-              {showQuickCreate ? 'Ẩn form tạo khu' : 'Chưa có khu canh tác? Tạo khu nhanh'}
-            </button>
+            {/* Link tạo khu nhanh — chỉ hiển thị ở chế độ tạo mới */}
+            {!isEditMode && (
+              <button
+                type="button"
+                onClick={() => { setShowQuickCreate((v) => !v); setAreaErrors({}); setAreaCreateError(null); }}
+                className="mt-2 flex items-center gap-1 text-xs font-semibold text-emerald-600 hover:text-emerald-700 transition-colors"
+              >
+                {showQuickCreate ? <ChevronUp size={13} /> : <Plus size={13} />}
+                {showQuickCreate ? 'Ẩn form tạo khu' : 'Chưa có khu canh tác? Tạo khu nhanh'}
+              </button>
+            )}
 
-            {/* ── Quick-create area panel ───────────────────────────────── */}
-            {showQuickCreate && (
+            {/* Quick-create area panel */}
+            {showQuickCreate && !isEditMode && (
               <div className="mt-3 border border-emerald-200 rounded-2xl bg-emerald-50/40 p-4 space-y-3">
                 <div className="flex items-center gap-2 mb-1">
                   <MapPin size={14} className="text-emerald-600" />
@@ -334,33 +360,21 @@ export default function ExpenseFormModal({
                   </div>
                 )}
 
-                {/* Tên khu */}
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">
                     Tên khu canh tác <span className="text-red-500">*</span>
                   </label>
-                  <input
-                    type="text"
-                    placeholder="Ví dụ: Vườn sầu riêng"
-                    value={areaForm.name}
-                    onChange={setArea('name')}
-                    disabled={isCreatingArea}
-                    className={fieldSmCls(areaErrors.name)}
-                  />
+                  <input type="text" placeholder="Ví dụ: Vườn sầu riêng" value={areaForm.name}
+                    onChange={setArea('name')} disabled={isCreatingArea} className={fieldSmCls(areaErrors.name)} />
                   {areaErrors.name && <FieldError msg={areaErrors.name} />}
                 </div>
 
-                {/* Loại cây */}
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">
                     Loại cây <span className="text-red-500">*</span>
                   </label>
-                  <select
-                    value={areaForm.cropType}
-                    onChange={setArea('cropType')}
-                    disabled={isCreatingArea}
-                    className={fieldSmCls(areaErrors.cropType)}
-                  >
+                  <select value={areaForm.cropType} onChange={setArea('cropType')}
+                    disabled={isCreatingArea} className={fieldSmCls(areaErrors.cropType)}>
                     <option value="">-- Chọn loại cây --</option>
                     {CROP_TYPE_OPTIONS.map((o) => (
                       <option key={o.value} value={o.value}>{o.label}</option>
@@ -369,61 +383,36 @@ export default function ExpenseFormModal({
                   {areaErrors.cropType && <FieldError msg={areaErrors.cropType} />}
                 </div>
 
-                {/* Diện tích + Đơn vị */}
                 <div className="grid grid-cols-3 gap-2">
                   <div className="col-span-2">
                     <label className="block text-xs font-bold text-slate-700 mb-1">
                       Diện tích <span className="text-red-500">*</span>
                     </label>
-                    <input
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      placeholder="0.5"
-                      value={areaForm.areaSize}
-                      onChange={setArea('areaSize')}
-                      disabled={isCreatingArea}
-                      className={fieldSmCls(areaErrors.areaSize)}
-                    />
+                    <input type="number" min="0" step="0.01" placeholder="0.5" value={areaForm.areaSize}
+                      onChange={setArea('areaSize')} disabled={isCreatingArea} className={fieldSmCls(areaErrors.areaSize)} />
                     {areaErrors.areaSize && <FieldError msg={areaErrors.areaSize} />}
                   </div>
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">Đơn vị</label>
-                    <select
-                      value={areaForm.areaUnit}
-                      onChange={setArea('areaUnit')}
-                      disabled={isCreatingArea}
-                      className={fieldSmCls()}
-                    >
+                    <select value={areaForm.areaUnit} onChange={setArea('areaUnit')}
+                      disabled={isCreatingArea} className={fieldSmCls()}>
                       <option value="ha">ha</option>
                       <option value="m2">m²</option>
                     </select>
                   </div>
                 </div>
 
-                {/* Vị trí */}
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">
                     Vị trí <span className="text-red-500">*</span>
                   </label>
-                  <input
-                    type="text"
-                    placeholder="Ví dụ: Tây Ninh"
-                    value={areaForm.location}
-                    onChange={setArea('location')}
-                    disabled={isCreatingArea}
-                    className={fieldSmCls(areaErrors.location)}
-                  />
+                  <input type="text" placeholder="Ví dụ: Tây Ninh" value={areaForm.location}
+                    onChange={setArea('location')} disabled={isCreatingArea} className={fieldSmCls(areaErrors.location)} />
                   {areaErrors.location && <FieldError msg={areaErrors.location} />}
                 </div>
 
-                {/* Nút tạo khu */}
-                <button
-                  type="button"
-                  onClick={handleCreateArea}
-                  disabled={isCreatingArea}
-                  className="w-full flex items-center justify-center gap-2 py-2 rounded-xl text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition-colors disabled:opacity-60"
-                >
+                <button type="button" onClick={handleCreateArea} disabled={isCreatingArea}
+                  className="w-full flex items-center justify-center gap-2 py-2 rounded-xl text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition-colors disabled:opacity-60">
                   {isCreatingArea ? (
                     <><Loader2 size={14} className="animate-spin" /> Đang tạo...</>
                   ) : (
@@ -434,34 +423,24 @@ export default function ExpenseFormModal({
             )}
           </div>
 
-          {/* ── Tiêu đề chi phí ─────────────────────────────────────────── */}
+          {/* Tiêu đề */}
           <div>
             <label className="block text-sm font-bold text-slate-700 mb-1.5">
               Tiêu đề chi phí <span className="text-red-500">*</span>
             </label>
-            <input
-              type="text"
-              placeholder="Ví dụ: Mua phân bón NPK"
-              value={form.title}
-              onChange={setExpense('title')}
-              disabled={isSaving}
-              className={fieldCls(errors.title)}
-            />
+            <input type="text" placeholder="Ví dụ: Mua phân bón NPK"
+              value={form.title} onChange={setExpense('title')} disabled={isSaving} className={fieldCls(errors.title)} />
             {errors.title && <FieldError msg={errors.title} />}
           </div>
 
-          {/* ── Hạng mục + Số tiền ──────────────────────────────────────── */}
+          {/* Hạng mục + Số tiền */}
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-bold text-slate-700 mb-1.5">
                 Hạng mục <span className="text-red-500">*</span>
               </label>
-              <select
-                value={form.category}
-                onChange={setExpense('category')}
-                className={fieldCls(errors.category)}
-                disabled={isSaving}
-              >
+              <select value={form.category} onChange={setExpense('category')}
+                className={fieldCls(errors.category)} disabled={isSaving}>
                 <option value="">-- Chọn hạng mục --</option>
                 {CATEGORY_OPTIONS.map((o) => (
                   <option key={o.value} value={o.value}>{o.label}</option>
@@ -473,44 +452,28 @@ export default function ExpenseFormModal({
               <label className="block text-sm font-bold text-slate-700 mb-1.5">
                 Số tiền (đ) <span className="text-red-500">*</span>
               </label>
-              <input
-                type="number"
-                min="0"
-                placeholder="2500000"
-                value={form.amount}
-                onChange={setExpense('amount')}
-                disabled={isSaving}
-                className={fieldCls(errors.amount)}
-              />
+              <input type="number" min="0" placeholder="2500000"
+                value={form.amount} onChange={setExpense('amount')} disabled={isSaving} className={fieldCls(errors.amount)} />
               {errors.amount && <FieldError msg={errors.amount} />}
             </div>
           </div>
 
-          {/* ── Ngày chi + Trạng thái ────────────────────────────────────── */}
+          {/* Ngày chi + Trạng thái */}
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-bold text-slate-700 mb-1.5">
                 Ngày chi <span className="text-red-500">*</span>
               </label>
-              <input
-                type="date"
-                value={form.expenseDate}
-                onChange={setExpense('expenseDate')}
-                disabled={isSaving}
-                className={fieldCls(errors.expenseDate)}
-              />
+              <input type="date" value={form.expenseDate} onChange={setExpense('expenseDate')}
+                disabled={isSaving} className={fieldCls(errors.expenseDate)} />
               {errors.expenseDate && <FieldError msg={errors.expenseDate} />}
             </div>
             <div>
               <label className="block text-sm font-bold text-slate-700 mb-1.5">
                 Trạng thái thanh toán <span className="text-red-500">*</span>
               </label>
-              <select
-                value={form.paymentStatus}
-                onChange={setExpense('paymentStatus')}
-                className={fieldCls()}
-                disabled={isSaving}
-              >
+              <select value={form.paymentStatus} onChange={setExpense('paymentStatus')}
+                className={fieldCls()} disabled={isSaving}>
                 {PAYMENT_STATUS_OPTIONS.map((o) => (
                   <option key={o.value} value={o.value}>{o.label}</option>
                 ))}
@@ -518,66 +481,45 @@ export default function ExpenseFormModal({
             </div>
           </div>
 
-          {/* ── Phương thức thanh toán ───────────────────────────────────── */}
+          {/* Phương thức thanh toán */}
           <div>
             <label className="block text-sm font-bold text-slate-700 mb-1.5">Phương thức thanh toán</label>
-            <select
-              value={form.paymentMethod}
-              onChange={setExpense('paymentMethod')}
-              className={fieldCls()}
-              disabled={isSaving}
-            >
+            <select value={form.paymentMethod} onChange={setExpense('paymentMethod')}
+              className={fieldCls()} disabled={isSaving}>
               {PAYMENT_METHOD_OPTIONS.map((o) => (
                 <option key={o.value} value={o.value}>{o.label}</option>
               ))}
             </select>
           </div>
 
-          {/* ── Nhà cung cấp ─────────────────────────────────────────────── */}
+          {/* Nhà cung cấp */}
           <div>
             <label className="block text-sm font-bold text-slate-700 mb-1.5">Nhà cung cấp</label>
-            <input
-              type="text"
-              placeholder="Ví dụ: Đại lý vật tư nông nghiệp A"
-              value={form.supplier}
-              onChange={setExpense('supplier')}
-              disabled={isSaving}
-              className={fieldCls()}
-            />
+            <input type="text" placeholder="Ví dụ: Đại lý vật tư nông nghiệp A"
+              value={form.supplier} onChange={setExpense('supplier')} disabled={isSaving} className={fieldCls()} />
           </div>
 
-          {/* ── Ghi chú ──────────────────────────────────────────────────── */}
+          {/* Ghi chú */}
           <div>
             <label className="block text-sm font-bold text-slate-700 mb-1.5">Ghi chú</label>
-            <textarea
-              rows={3}
-              placeholder="Ghi chú thêm về khoản chi nếu có"
-              value={form.note}
-              onChange={setExpense('note')}
-              disabled={isSaving}
-              className={`${fieldCls()} resize-none`}
-            />
+            <textarea rows={3} placeholder="Ghi chú thêm về khoản chi nếu có"
+              value={form.note} onChange={setExpense('note')} disabled={isSaving}
+              className={`${fieldCls()} resize-none`} />
           </div>
         </form>
 
-        {/* ── Footer ─────────────────────────────────────────────────────── */}
+        {/* Footer */}
         <div className="flex items-center justify-end gap-3 px-7 py-4 border-t border-slate-100 shrink-0">
-          <button
-            type="button"
-            onClick={handleClose}
-            disabled={isSaving}
-            className="px-5 py-2.5 rounded-xl text-sm font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 transition-colors disabled:opacity-50"
-          >
+          <button type="button" onClick={handleClose} disabled={isSaving}
+            className="px-5 py-2.5 rounded-xl text-sm font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 transition-colors disabled:opacity-50">
             Hủy
           </button>
-          <button
-            type="submit"
-            form="expense-form"
-            disabled={isSaving}
-            className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition-colors disabled:opacity-60 shadow-sm"
-          >
+          <button type="submit" form="expense-form" disabled={isSaving}
+            className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition-colors disabled:opacity-60 shadow-sm">
             {isSaving ? (
               <><Loader2 size={15} className="animate-spin" /> Đang lưu...</>
+            ) : isEditMode ? (
+              'Cập nhật chi phí'
             ) : (
               'Lưu chi phí'
             )}
@@ -598,7 +540,6 @@ function fieldCls(error) {
     : `${base} border-slate-200 focus:border-emerald-500 focus:ring-emerald-300`;
 }
 
-// Nhỏ hơn một chút cho panel tạo khu bên trong
 function fieldSmCls(error) {
   const base =
     'w-full px-3 py-2 bg-white border rounded-xl text-sm focus:outline-none focus:ring-1 transition-colors disabled:opacity-60 disabled:cursor-not-allowed';

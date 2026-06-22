@@ -1,0 +1,444 @@
+import React, { useState, useEffect } from 'react';
+import { X, Wheat, AlertCircle, Loader2 } from 'lucide-react';
+import apiClient from '../../services/apiClient';
+
+// ─── Constants ────────────────────────────────────────────────────────────────
+
+const UNIT_OPTIONS = [
+  { value: 'kg',      label: 'kg' },
+  { value: 'ton',     label: 'Tấn' },
+  { value: 'quintal', label: 'Tạ' },
+  { value: 'bag',     label: 'Bao' },
+  { value: 'piece',   label: 'Cái / Trái' },
+  { value: 'other',   label: 'Khác' },
+];
+
+const QUALITY_OPTIONS = [
+  { value: 'excellent', label: 'Xuất sắc' },
+  { value: 'good',      label: 'Tốt' },
+  { value: 'average',   label: 'Trung bình' },
+  { value: 'poor',      label: 'Kém' },
+  { value: 'unknown',   label: 'Chưa đánh giá' },
+];
+
+const PAYMENT_STATUS_OPTIONS = [
+  { value: 'paid',    label: 'Đã thanh toán' },
+  { value: 'pending', label: 'Chưa thanh toán' },
+];
+
+const todayStr = () => new Date().toISOString().slice(0, 10);
+
+const INITIAL_FORM = {
+  cultivationAreaId: '',
+  title: '',
+  harvestDate: todayStr(),
+  quantity: '',
+  unit: 'kg',
+  unitPrice: '',
+  buyer: '',
+  quality: 'good',
+  paymentStatus: 'paid',
+  note: '',
+};
+
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+
+const fmtVND = (n) => {
+  const num = Number(n);
+  if (!num || isNaN(num)) return '—';
+  return num.toLocaleString('vi-VN') + ' đ';
+};
+
+// ─── Component ────────────────────────────────────────────────────────────────
+
+/**
+ * Modal form ghi thu hoạch mới.
+ *
+ * Props:
+ *  - isOpen: boolean
+ *  - onClose: () => void
+ *  - areas: [{ id, name }]    — danh sách khu canh tác thật
+ *  - defaultAreaId: string    — khu đang chọn trên trang chính
+ *  - onSuccess: () => void    — callback reload data sau khi lưu thành công
+ */
+export default function HarvestFormModal({ isOpen, onClose, areas, defaultAreaId, onSuccess, editingHarvest }) {
+  const [form, setForm] = useState({ ...INITIAL_FORM, cultivationAreaId: defaultAreaId || '' });
+  const [errors, setErrors] = useState({});
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState(null);
+  const [successMsg, setSuccessMsg] = useState('');
+
+  // Đồng bộ khu mặc định khi modal mở lại hoặc khi có editingHarvest
+  useEffect(() => {
+    if (isOpen) {
+      if (editingHarvest) {
+        setForm({
+          cultivationAreaId: String(editingHarvest.cultivationArea || defaultAreaId || ''),
+          title: editingHarvest.title || '',
+          harvestDate: editingHarvest.harvestDate ? editingHarvest.harvestDate.substring(0, 10) : todayStr(),
+          quantity: editingHarvest.quantity || '',
+          unit: editingHarvest.unit || 'kg',
+          unitPrice: editingHarvest.unitPrice !== undefined ? editingHarvest.unitPrice : '',
+          buyer: editingHarvest.buyer || '',
+          quality: editingHarvest.quality || 'good',
+          paymentStatus: editingHarvest.paymentStatus || 'paid',
+          note: editingHarvest.note || '',
+        });
+      } else {
+        setForm({ ...INITIAL_FORM, cultivationAreaId: defaultAreaId || '' });
+      }
+      setErrors({});
+      setSaveError(null);
+      setSuccessMsg('');
+    }
+  }, [isOpen, defaultAreaId, editingHarvest]);
+
+  // Đóng modal bằng phím Escape
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKey = (e) => { if (e.key === 'Escape' && !isSaving) onClose(); };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [isOpen, onClose, isSaving]);
+
+  if (!isOpen) return null;
+
+  // ── Helpers ──────────────────────────────────────────────────────────────
+
+  const set = (field) => (e) =>
+    setForm((prev) => ({ ...prev, [field]: e.target.value }));
+
+  // Doanh thu tạm tính hiển thị cho người dùng xem (không gửi lên backend)
+  const previewRevenue = (() => {
+    const q = Number(form.quantity);
+    const p = Number(form.unitPrice);
+    if (q > 0 && p >= 0) return q * p;
+    return null;
+  })();
+
+  // ── Validate ─────────────────────────────────────────────────────────────
+
+  const validate = () => {
+    const errs = {};
+    if (!form.cultivationAreaId) errs.cultivationAreaId = 'Vui lòng chọn khu canh tác.';
+    if (!form.title.trim() || form.title.trim().length < 2)
+      errs.title = 'Tiêu đề phải có ít nhất 2 ký tự.';
+    if (!form.harvestDate) errs.harvestDate = 'Vui lòng chọn ngày thu hoạch.';
+    if (!form.quantity || Number(form.quantity) <= 0)
+      errs.quantity = 'Sản lượng phải lớn hơn 0.';
+    if (form.unitPrice !== '' && Number(form.unitPrice) < 0)
+      errs.unitPrice = 'Đơn giá không được âm.';
+    return errs;
+  };
+
+  // ── Submit ───────────────────────────────────────────────────────────────
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setSaveError(null);
+
+    const errs = validate();
+    if (Object.keys(errs).length > 0) { setErrors(errs); return; }
+
+    setErrors({});
+    setIsSaving(true);
+    try {
+      const body = {
+        title: form.title.trim(),
+        harvestDate: form.harvestDate,
+        quantity: Number(form.quantity),
+        unit: form.unit,
+        unitPrice: form.unitPrice !== '' ? Number(form.unitPrice) : 0,
+        buyer: form.buyer.trim() || undefined,
+        quality: form.quality,
+        paymentStatus: form.paymentStatus,
+        note: form.note.trim() || undefined,
+      };
+
+      if (editingHarvest) {
+        const harvestId = editingHarvest.id || editingHarvest._id;
+        await apiClient.put(
+          `/cultivation-areas/${form.cultivationAreaId}/harvests/${harvestId}`,
+          body
+        );
+        setSuccessMsg('Cập nhật thu hoạch thành công.');
+      } else {
+        await apiClient.post(
+          `/cultivation-areas/${form.cultivationAreaId}/harvests`,
+          body
+        );
+        setSuccessMsg('Đã ghi thu hoạch mới.');
+      }
+
+      setTimeout(() => {
+        setSuccessMsg('');
+        onClose();
+        onSuccess();
+      }, 700);
+    } catch (err) {
+      console.error('Lỗi khi lưu thu hoạch:', err);
+      setSaveError(
+        err.response?.data?.message || 'Lưu thu hoạch thất bại. Vui lòng thử lại.'
+      );
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleClose = () => { if (isSaving) return; onClose(); };
+
+  // ── Render ────────────────────────────────────────────────────────────────
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      style={{ backgroundColor: 'rgba(15, 23, 42, 0.45)' }}
+      onClick={(e) => { if (e.target === e.currentTarget) handleClose(); }}
+    >
+      <div className="w-full max-w-xl bg-white rounded-3xl shadow-2xl flex flex-col max-h-[90vh]">
+
+        {/* ── Header ─────────────────────────────────────────────────────── */}
+        <div className="flex items-start justify-between px-7 pt-6 pb-4 border-b border-slate-100 shrink-0">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-amber-100 flex items-center justify-center shrink-0">
+              <Wheat size={20} className="text-amber-600" />
+            </div>
+            <div>
+              <h2 className="text-lg font-extrabold text-slate-900 leading-tight">
+                {editingHarvest ? 'Sửa thu hoạch' : 'Ghi thu hoạch mới'}
+              </h2>
+              <p className="text-xs text-slate-500 mt-0.5">Ghi nhận sản lượng, đơn giá và doanh thu</p>
+            </div>
+          </div>
+          <button
+            onClick={handleClose}
+            disabled={isSaving}
+            className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors disabled:opacity-50"
+            aria-label="Đóng modal"
+          >
+            <X size={18} />
+          </button>
+        </div>
+
+        {/* ── Body (scrollable) ───────────────────────────────────────────── */}
+        <form id="harvest-form" onSubmit={handleSubmit} className="overflow-y-auto px-7 py-5 space-y-4">
+
+          {/* Success banner */}
+          {successMsg && (
+            <div className="flex items-center gap-2 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-xl px-4 py-3 text-sm font-semibold">
+              <span>✓</span> {successMsg}
+            </div>
+          )}
+
+          {/* Error banner */}
+          {saveError && (
+            <div className="flex items-start gap-2 bg-red-50 text-red-600 border border-red-200 rounded-xl px-4 py-3 text-sm">
+              <AlertCircle size={16} className="mt-0.5 shrink-0" />
+              <span>{saveError}</span>
+            </div>
+          )}
+
+          {/* ── Khu canh tác ─────────────────────────────────────────────── */}
+          <div>
+            <label className="block text-sm font-bold text-slate-700 mb-1.5">
+              Khu canh tác <span className="text-red-500">*</span>
+            </label>
+            <select
+              value={form.cultivationAreaId}
+              onChange={set('cultivationAreaId')}
+              className={fieldCls(errors.cultivationAreaId)}
+              disabled={isSaving}
+            >
+              <option value="">-- Chọn khu canh tác --</option>
+              {areas.map((a) => (
+                <option key={a.id || a._id} value={String(a.id || a._id)}>{a.name}</option>
+              ))}
+            </select>
+            {errors.cultivationAreaId && <FieldError msg={errors.cultivationAreaId} />}
+          </div>
+
+          {/* ── Tiêu đề ──────────────────────────────────────────────────── */}
+          <div>
+            <label className="block text-sm font-bold text-slate-700 mb-1.5">
+              Tiêu đề thu hoạch <span className="text-red-500">*</span>
+            </label>
+            <input
+              type="text"
+              placeholder="Ví dụ: Thu hoạch đợt 2"
+              value={form.title}
+              onChange={set('title')}
+              disabled={isSaving}
+              className={fieldCls(errors.title)}
+            />
+            {errors.title && <FieldError msg={errors.title} />}
+          </div>
+
+          {/* ── Ngày thu hoạch ───────────────────────────────────────────── */}
+          <div>
+            <label className="block text-sm font-bold text-slate-700 mb-1.5">
+              Ngày thu hoạch <span className="text-red-500">*</span>
+            </label>
+            <input
+              type="date"
+              value={form.harvestDate}
+              onChange={set('harvestDate')}
+              disabled={isSaving}
+              className={fieldCls(errors.harvestDate)}
+            />
+            {errors.harvestDate && <FieldError msg={errors.harvestDate} />}
+          </div>
+
+          {/* ── Sản lượng + Đơn vị ──────────────────────────────────────── */}
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-bold text-slate-700 mb-1.5">
+                Sản lượng <span className="text-red-500">*</span>
+              </label>
+              <input
+                type="number"
+                min="0"
+                step="0.01"
+                placeholder="500"
+                value={form.quantity}
+                onChange={set('quantity')}
+                disabled={isSaving}
+                className={fieldCls(errors.quantity)}
+              />
+              {errors.quantity && <FieldError msg={errors.quantity} />}
+            </div>
+            <div>
+              <label className="block text-sm font-bold text-slate-700 mb-1.5">Đơn vị</label>
+              <select
+                value={form.unit}
+                onChange={set('unit')}
+                className={fieldCls()}
+                disabled={isSaving}
+              >
+                {UNIT_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>{o.label}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          {/* ── Đơn giá + Doanh thu tạm tính ─────────────────────────────── */}
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-bold text-slate-700 mb-1.5">Đơn giá (đ/đơn vị)</label>
+              <input
+                type="number"
+                min="0"
+                placeholder="8000"
+                value={form.unitPrice}
+                onChange={set('unitPrice')}
+                disabled={isSaving}
+                className={fieldCls(errors.unitPrice)}
+              />
+              {errors.unitPrice && <FieldError msg={errors.unitPrice} />}
+            </div>
+            <div>
+              <label className="block text-sm font-bold text-slate-700 mb-1.5">Doanh thu tạm tính</label>
+              <div className={`${fieldCls()} bg-slate-100 cursor-default font-bold text-emerald-700`}>
+                {previewRevenue !== null ? fmtVND(previewRevenue) : '—'}
+              </div>
+            </div>
+          </div>
+
+          {/* ── Người mua ────────────────────────────────────────────────── */}
+          <div>
+            <label className="block text-sm font-bold text-slate-700 mb-1.5">Người mua / Thương lái</label>
+            <input
+              type="text"
+              placeholder="Ví dụ: Thương lái Tây Ninh"
+              value={form.buyer}
+              onChange={set('buyer')}
+              disabled={isSaving}
+              className={fieldCls()}
+            />
+          </div>
+
+          {/* ── Chất lượng + Trạng thái thanh toán ───────────────────────── */}
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-bold text-slate-700 mb-1.5">Chất lượng</label>
+              <select
+                value={form.quality}
+                onChange={set('quality')}
+                className={fieldCls()}
+                disabled={isSaving}
+              >
+                {QUALITY_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>{o.label}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-sm font-bold text-slate-700 mb-1.5">Trạng thái thanh toán</label>
+              <select
+                value={form.paymentStatus}
+                onChange={set('paymentStatus')}
+                className={fieldCls()}
+                disabled={isSaving}
+              >
+                {PAYMENT_STATUS_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>{o.label}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          {/* ── Ghi chú ──────────────────────────────────────────────────── */}
+          <div>
+            <label className="block text-sm font-bold text-slate-700 mb-1.5">Ghi chú</label>
+            <textarea
+              rows={3}
+              placeholder="Ghi chú thêm nếu có"
+              value={form.note}
+              onChange={set('note')}
+              disabled={isSaving}
+              className={`${fieldCls()} resize-none`}
+            />
+          </div>
+        </form>
+
+        {/* ── Footer ─────────────────────────────────────────────────────── */}
+        <div className="flex items-center justify-end gap-3 px-7 py-4 border-t border-slate-100 shrink-0">
+          <button
+            type="button"
+            onClick={handleClose}
+            disabled={isSaving}
+            className="px-5 py-2.5 rounded-xl text-sm font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 transition-colors disabled:opacity-50"
+          >
+            Hủy
+          </button>
+          <button
+            type="submit"
+            form="harvest-form"
+            disabled={isSaving}
+            className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition-colors disabled:opacity-60 shadow-sm"
+          >
+            {isSaving ? (
+              <><Loader2 size={15} className="animate-spin" /> Đang lưu...</>
+            ) : (
+              editingHarvest ? 'Cập nhật thu hoạch' : 'Lưu thu hoạch'
+            )}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Style helpers ────────────────────────────────────────────────────────────
+
+function fieldCls(error) {
+  const base =
+    'w-full px-3.5 py-2.5 bg-slate-50 border rounded-xl text-sm focus:outline-none focus:ring-1 transition-colors disabled:opacity-60 disabled:cursor-not-allowed';
+  return error
+    ? `${base} border-red-400 focus:border-red-500 focus:ring-red-300`
+    : `${base} border-slate-200 focus:border-emerald-500 focus:ring-emerald-300`;
+}
+
+function FieldError({ msg }) {
+  return <p className="text-xs text-red-500 mt-1 font-medium">{msg}</p>;
+}

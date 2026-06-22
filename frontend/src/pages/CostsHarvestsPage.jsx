@@ -1,10 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import {
   Wallet, Wheat, TrendingUp, DollarSign, Search, Plus,
-  BarChart3, CheckCircle2, Clock, Leaf, ArrowUpRight, CalendarDays, MapPin, Database, AlertCircle
+  BarChart3, CheckCircle2, Clock, Leaf, ArrowUpRight, CalendarDays, MapPin, Database, AlertCircle,
+  Pencil, Trash2
 } from 'lucide-react';
 import apiClient from '../services/apiClient';
 import ExpenseFormModal from '../components/costs/ExpenseFormModal';
+import HarvestFormModal from '../components/costs/HarvestFormModal';
 
 // ─── Demo Data (Chart and Efficiency section remain demo as requested) ────────────────
 const DEMO_CHART = [
@@ -83,6 +85,9 @@ export default function CostsHarvestsPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [apiError, setApiError] = useState(null);
   const [isExpenseModalOpen, setIsExpenseModalOpen] = useState(false);
+  const [isHarvestModalOpen, setIsHarvestModalOpen] = useState(false);
+  const [editingExpense, setEditingExpense] = useState(null);
+  const [editingHarvest, setEditingHarvest] = useState(null);
   const [successToast, setSuccessToast] = useState('');
 
   const handleComingSoon = () => alert('Chức năng này sẽ được bổ sung ở bước tiếp theo.');
@@ -144,8 +149,52 @@ export default function CostsHarvestsPage() {
 
   const handleExpenseSaved = () => {
     reloadExpensesHarvests();
-    setSuccessToast('Đã ghi chi phí mới.');
+    setSuccessToast(editingExpense ? 'Đã cập nhật chi phí.' : 'Đã ghi chi phí mới.');
     setTimeout(() => setSuccessToast(''), 3000);
+  };
+
+  const handleEditExpense = (expense) => {
+    setEditingExpense(expense);
+    setIsExpenseModalOpen(true);
+  };
+
+  const handleDeleteExpense = async (expense) => {
+    const expenseId = expense.id || expense._id;
+    if (!window.confirm('Bạn có chắc muốn xóa khoản chi phí này không?')) return;
+    try {
+      await apiClient.patch(`/cultivation-areas/${selectedAreaId}/expenses/${expenseId}/archive`);
+      setSuccessToast('Đã xóa chi phí.');
+      setTimeout(() => setSuccessToast(''), 3000);
+      reloadExpensesHarvests();
+    } catch (err) {
+      console.error('Lỗi khi xóa chi phí:', err);
+      alert(err.response?.data?.message || 'Xóa thất bại. Vui lòng thử lại.');
+    }
+  };
+
+  const handleHarvestSaved = () => {
+    reloadExpensesHarvests();
+    setSuccessToast(editingHarvest ? 'Đã cập nhật thu hoạch.' : 'Đã ghi thu hoạch mới.');
+    setTimeout(() => setSuccessToast(''), 3000);
+  };
+
+  const handleEditHarvest = (harvest) => {
+    setEditingHarvest(harvest);
+    setIsHarvestModalOpen(true);
+  };
+
+  const handleDeleteHarvest = async (harvest) => {
+    const harvestId = harvest.id || harvest._id;
+    if (!window.confirm('Bạn có chắc muốn xóa dữ liệu thu hoạch này không?')) return;
+    try {
+      await apiClient.patch(`/cultivation-areas/${selectedAreaId}/harvests/${harvestId}/archive`);
+      setSuccessToast('Xóa thu hoạch thành công.');
+      setTimeout(() => setSuccessToast(''), 3000);
+      reloadExpensesHarvests();
+    } catch (err) {
+      console.error('Lỗi khi xóa thu hoạch:', err);
+      alert(err.response?.data?.message || 'Xóa thất bại. Vui lòng thử lại.');
+    }
   };
 
   const selectedAreaName = areas.find(a => (a.id || a._id) === selectedAreaId)?.name || '';
@@ -215,7 +264,7 @@ export default function CostsHarvestsPage() {
               <Plus size={15} /> Ghi chi phí
             </button>
             <button
-              onClick={handleComingSoon}
+              onClick={() => { setEditingHarvest(null); setIsHarvestModalOpen(true); }}
               className="flex items-center gap-1.5 px-5 py-2.5 bg-emerald-600 text-white hover:bg-emerald-700 rounded-xl text-sm font-bold transition-colors shadow-sm"
             >
               <Plus size={15} /> Ghi thu hoạch
@@ -304,11 +353,12 @@ export default function CostsHarvestsPage() {
                     <th className="text-right px-3 py-3">Số tiền</th>
                     <th className="text-center px-3 py-3">Ngày</th>
                     <th className="text-center px-3 py-3">T.Thái</th>
+                    <th className="text-center px-2 py-3"></th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {filteredExpenses.map((c) => (
-                    <tr key={c.id || c._id} className="hover:bg-slate-50 transition-colors">
+                    <tr key={c.id || c._id} className="hover:bg-slate-50 transition-colors group">
                       <td className="px-5 py-4 font-semibold text-slate-800">{c.title}</td>
                       <td className="px-3 py-4 text-slate-600">{selectedAreaName}</td>
                       <td className="px-3 py-4 text-right font-bold text-red-600">{fmt(c.amount)}</td>
@@ -323,6 +373,24 @@ export default function CostsHarvestsPage() {
                             <Clock size={12} /> Chờ TT
                           </span>
                         )}
+                      </td>
+                      <td className="px-2 py-4 text-center">
+                        <div className="flex items-center justify-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                          <button
+                            onClick={() => handleEditExpense(c)}
+                            title="Sửa chi phí"
+                            className="w-7 h-7 flex items-center justify-center rounded-lg text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 transition-colors"
+                          >
+                            <Pencil size={13} />
+                          </button>
+                          <button
+                            onClick={() => handleDeleteExpense(c)}
+                            title="Xóa chi phí"
+                            className="w-7 h-7 flex items-center justify-center rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors"
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -356,17 +424,36 @@ export default function CostsHarvestsPage() {
                     <th className="text-right px-3 py-3">Đơn giá</th>
                     <th className="text-right px-3 py-3">Doanh thu</th>
                     <th className="text-center px-3 py-3">Ngày</th>
+                    <th className="text-center px-2 py-3"></th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {filteredHarvests.map((h) => (
-                    <tr key={h.id || h._id} className="hover:bg-slate-50 transition-colors">
+                    <tr key={h.id || h._id} className="hover:bg-slate-50 transition-colors group">
                       <td className="px-5 py-4 font-semibold text-slate-800">{selectedAreaName}</td>
                       <td className="px-3 py-4 text-slate-600">{h.title}</td>
                       <td className="px-3 py-4 text-right text-slate-700 font-medium">{h.quantity.toLocaleString()}</td>
                       <td className="px-3 py-4 text-right text-slate-600">{fmt(h.unitPrice)}</td>
                       <td className="px-3 py-4 text-right font-bold text-emerald-700">{fmt(h.totalRevenue)}</td>
                       <td className="px-3 py-4 text-center text-slate-500">{formatDate(h.harvestDate)}</td>
+                      <td className="px-2 py-4 text-center">
+                        <div className="flex items-center justify-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                          <button
+                            onClick={() => handleEditHarvest(h)}
+                            title="Sửa thu hoạch"
+                            className="w-7 h-7 flex items-center justify-center rounded-lg text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 transition-colors"
+                          >
+                            <Pencil size={13} />
+                          </button>
+                          <button
+                            onClick={() => handleDeleteHarvest(h)}
+                            title="Xóa thu hoạch"
+                            className="w-7 h-7 flex items-center justify-center rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors"
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        </div>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -459,11 +546,22 @@ export default function CostsHarvestsPage() {
       {/* ── Expense Form Modal ────────────────────────────────────────────── */}
       <ExpenseFormModal
         isOpen={isExpenseModalOpen}
-        onClose={() => setIsExpenseModalOpen(false)}
+        onClose={() => { setIsExpenseModalOpen(false); setEditingExpense(null); }}
         areas={areas}
         defaultAreaId={selectedAreaId}
         onSuccess={handleExpenseSaved}
         onAreasRefresh={reloadAreas}
+        editingExpense={editingExpense}
+      />
+
+      {/* ── Harvest Form Modal ────────────────────────────────────────────── */}
+      <HarvestFormModal
+        isOpen={isHarvestModalOpen}
+        onClose={() => { setIsHarvestModalOpen(false); setEditingHarvest(null); }}
+        areas={areas}
+        defaultAreaId={selectedAreaId}
+        onSuccess={handleHarvestSaved}
+        editingHarvest={editingHarvest}
       />
     </div>
   );

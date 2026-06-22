@@ -106,6 +106,70 @@ Dùng khi liên quan đến bảo mật:
 
 ## 4. Changelog
 
+## [2026-06-22] - Polish nhẹ giao diện trang Nhật ký canh tác.
+
+### Changed
+- `FarmingLogTable.jsx`: Header bảng rõ hơn (nền `slate-100`, border đậm hơn), hover row dùng `emerald-50/40` nhẹ nhàng hơn.
+- `FarmingLogTable.jsx`: Nút Sửa/Xóa luôn hiện màu nền + border (xanh/đỏ nhẹ), opacity từ 30% → 100% khi hover row — nhìn rõ là có thể bấm.
+- `FarmingLogForm.jsx`: Thêm wrapper `Field` dùng chung để spacing giữa các field đồng đều (`space-y-4`).
+- `FarmingLogForm.jsx`: Body form có `overflow-y-auto` để scroll độc lập khi màn hình nhỏ, footer nút Hủy/Lưu cố định (`shrink-0`) không bị đẩy ra ngoài màn hình.
+- `FarmingLogForm.jsx`: Input nền trắng thay `slate-50`, viền rõ hơn khi focus.
+- `FarmingLogForm.jsx`: Badge "Chưa hỗ trợ upload thật" tone xuống xám nhạt, ít gây chú ý.
+
+---
+
+## [2026-06-22] - Thêm giao diện trang Nhật ký canh tác bằng dữ liệu mẫu.
+
+
+### Added
+- Trang `/farming-logs` với đầy đủ giao diện nhật ký canh tác (dữ liệu mẫu, chưa nối API).
+- Component `FarmingLogTable.jsx` tại `frontend/src/components/farming-logs/`: bảng hiển thị nhật ký với badge màu theo loại hoạt động, nút Sửa/Xóa hiện khi hover.
+- Component `FarmingLogForm.jsx` tại `frontend/src/components/farming-logs/`: panel form bên phải gồm chọn khu canh tác, grid loại hoạt động dạng button màu, ngày thực hiện, nội dung, người thực hiện, khu upload ảnh placeholder, ghi chú.
+- Bộ lọc 4 điều kiện: Khu canh tác, Loại hoạt động, Từ ngày, Đến ngày.
+- Sidebar: Đổi "Nhật ký" thành "Nhật ký canh tác", path `#` → `/farming-logs`.
+- Badge màu theo loại hoạt động: Bón phân (xanh lá), Tưới nước (xanh dương), Phun thuốc (cam), Kiểm tra sâu bệnh (đỏ), Làm cỏ (tím), Thu hoạch (emerald), Ghi chú/Khác (xám).
+- Responsive: Desktop — bảng trái, form bên phải khi mở; màn hình nhỏ — form xuống dưới.
+
+### Notes
+- Chưa gọi API backend. Tất cả dữ liệu là mock/local.
+- Upload ảnh chỉ là placeholder, chưa kết nối Cloudinary.
+- Nút Sửa hiện tại chỉ log console, chờ nối API thật.
+
+---
+
+## [2026-06-22] - Thêm sửa và xóa mềm thu hoạch trên trang Chi phí & Thu hoạch.
+
+
+### Added
+- Backend: `PUT /api/cultivation-areas/:cultivationAreaId/harvests/:harvestId` — cập nhật thu hoạch.
+- Backend: `PATCH /api/cultivation-areas/:cultivationAreaId/harvests/:harvestId/archive` — xóa mềm thu hoạch.
+- Frontend: Bảng Thu hoạch có nút Sửa (bút chì) và Xóa (thùng rác) xuất hiện khi hover từng dòng.
+- Nút Sửa mở lại `HarvestFormModal` với tiêu đề "Sửa thu hoạch", form điền sẵn dữ liệu cũ, nút Submit đổi thành "Cập nhật thu hoạch".
+- Nút Xóa hiện hộp confirm thân thiện, gọi PATCH archive rồi reload bảng và stats.
+
+---
+
+## [2026-06-21] - Thêm sửa và xóa mềm chi phí trên trang Chi phí & Thu hoạch.
+
+### Added
+- Backend: `PUT /api/cultivation-areas/:cultivationAreaId/expenses/:expenseId` — cập nhật chi phí.
+- Backend: `PATCH /api/cultivation-areas/:cultivationAreaId/expenses/:expenseId/archive` — xóa mềm chi phí.
+- Frontend: Bảng Chi phí có nút Sửa (bút chì) và Xóa (thùng rác) xuất hiện khi hover từng dòng.
+- Nút Sửa mở lại `ExpenseFormModal` với tiêu đề "Sửa chi phí", form điền sẵn dữ liệu cũ, nút Submit đổi thành "Cập nhật chi phí".
+- Nút Xóa hiện hộp confirm, gọi PATCH archive rồi reload bảng và stats.
+
+---
+
+## [2026-06-21] - Thêm modal ghi thu hoạch mới trên trang Chi phí & Thu hoạch.
+
+### Added
+- Tạo component `HarvestFormModal.jsx` tại `frontend/src/components/costs/`.
+- Nhấn nút "+ Ghi thu hoạch" mở modal nhập liệu gồm: tiêu đề, ngày, sản lượng, đơn giá, chất lượng, thương lái.
+- Doanh thu tạm tính tự cập nhật real-time khi điền sản lượng/đơn giá.
+- Modal gửi `POST /api/cultivation-areas/:cultivationAreaId/harvests`, cập nhật bảng thu hoạch và stats ngay sau khi lưu.
+
+---
+
 ## [2026-06-21] - Thêm tạo khu canh tác nhanh trong modal ghi chi phí.
 
 ### Changed
