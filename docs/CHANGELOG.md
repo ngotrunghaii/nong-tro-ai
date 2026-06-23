@@ -98,6 +98,7 @@ Dùng khi liên quan đến bảo mật:
 
 * Sửa lỗi phân quyền.
 * Ẩn dữ liệu nhạy cảm.
+
 * Không commit file `.env`.
 * Thêm middleware xác thực.
 * Thêm kiểm tra quyền sở hữu dữ liệu.
@@ -106,7 +107,65 @@ Dùng khi liên quan đến bảo mật:
 
 ## 4. Changelog
 
+## [2026-06-23] - Thêm sửa và xóa mềm Nhật ký canh tác.
+
+### Added
+- Backend: Thêm API `PUT /api/cultivation-areas/:cultivationAreaId/farming-logs/:logId` để cập nhật nhật ký canh tác.
+- Backend: Thêm API `PATCH /api/cultivation-areas/:cultivationAreaId/farming-logs/:logId/archive` để xóa mềm nhật ký canh tác.
+- Frontend: Bảng Nhật ký canh tác hiển thị dữ liệu thật và nối nút Sửa/Xóa.
+- Frontend: Nút Sửa tải dữ liệu lên form, đổi tiêu đề thành "Sửa nhật ký canh tác", tạm ẩn phần cập nhật ảnh và gửi PUT request khi lưu.
+- Frontend: Nút Xóa hiện hộp thoại xác nhận thân thiện, gửi PATCH archive và tải lại dữ liệu.
+
+---
+
+## [2026-06-22] - Sửa lỗi upload ảnh Cloudinary cho nhật ký canh tác.
+
+### Fixed
+- `backend/src/services/cloudinaryService.js`: Sửa lỗi upload stream của Cloudinary bằng cách import module `stream` của Node.js và sử dụng `stream.Readable` để tạo luồng thay cho `stream.end(buffer)`, giúp upload buffer ổn định hơn từ memoryStorage của multer.
+
+---
+
+## [2026-06-22] - Sửa lỗi banner Cloudinary còn hiển thị sau khi tạo nhật ký canh tác thành công.
+
+### Fixed
+- `backend/src/controllers/farmingLog.controller.js`: Xóa điều kiện kiểm tra cứng `process.env.CLOUDINARY_CLOUD_NAME !== 'cloud_name_cua_ban'` để không chặn nếu file `.env` đã có đủ 3 biến cấu hình.
+- `frontend/src/components/farming-logs/FarmingLogForm.jsx`: Đảm bảo gọi `setSubmitError('')` trong block xử lý thành công trước khi callback `onSave` để clear sạch state lỗi.
+
+---
+
+## [2026-06-22] - Sửa lỗi đọc cấu hình Cloudinary khi upload ảnh nhật ký canh tác.
+
+### Fixed
+- `backend/src/config/cloudinary.js`: Thêm import `env.js` ở đầu file để đảm bảo `dotenv.config()` luôn chạy trước khi cấu hình `cloudinary.config()`. Khắc phục lỗi `process.env` bị `undefined` khiến server báo thiếu cấu hình dù file `.env` đã có.
+- `backend/src/server.js`: Đổi thứ tự import để `env.js` load trước `app.js`.
+
+---
+
+## [2026-06-22] - Thêm upload ảnh minh chứng khi tạo nhật ký canh tác.
+
+
+### Added
+- `backend/src/middlewares/uploadMiddleware.js`: Thêm `uploadFarmingLogImages` — multer `array('images', 5)`, cùng fileFilter và limit 5MB đã có, xử lý lỗi `LIMIT_FILE_SIZE` và `LIMIT_UNEXPECTED_FILE` tiếng Việt.
+- `backend/src/controllers/farmingLog.controller.js`: Thêm import `uploadImageBuffer`, `deleteImageByPublicId`. `createFarmingLog` kiểm tra `req.files`, upload từng ảnh lên Cloudinary folder `nong-tro-ai/farming-logs`, rollback ảnh đã upload nếu tạo bản ghi lỗi.
+- `backend/src/routes/farmingLog.routes.js`: Gắn `uploadFarmingLogImages` middleware trước `createFarmingLog` trên route `POST`.
+
+### Changed
+- `frontend/src/components/farming-logs/FarmingLogForm.jsx`:
+  - Bỏ UI "Chưa hỗ trợ upload thật", thay bằng input file thật + drop zone.
+  - Preview thumbnail ảnh đã chọn, nút X bỏ từng ảnh.
+  - Validate định dạng (JPG/PNG/WEBP), kích thước (≤ 5MB), số lượng (≤ 5) trên frontend trước khi submit.
+  - Gửi `FormData` khi có ảnh (multipart/form-data), gửi JSON khi không có ảnh — không set `Content-Type` thủ công.
+  - Nút đổi text: "Đang tải ảnh..." khi có ảnh, "Đang lưu..." khi không có.
+  - Revoke object URLs khi reset form hoặc hủy.
+- `frontend/src/components/farming-logs/FarmingLogTable.jsx`:
+  - Cột "Hình ảnh": hiển thị thumbnail nhỏ (32x32px) của ảnh đầu tiên từ `log._raw.images[0].secureUrl` nếu có.
+  - Badge hiển thị số ảnh dạng "N ảnh" thay vì chỉ số.
+  - Không có ảnh: hiển thị "—".
+
+---
+
 ## [2026-06-22] - Nối form ghi nhật ký canh tác với API tạo dữ liệu thật.
+
 
 ### Changed
 - Cập nhật `frontend/src/components/farming-logs/FarmingLogForm.jsx`:

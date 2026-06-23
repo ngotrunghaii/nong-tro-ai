@@ -78,10 +78,10 @@ export default function CostsHarvestsPage() {
   const [search, setSearch] = useState('');
   const [areas, setAreas] = useState([]);
   const [selectedAreaId, setSelectedAreaId] = useState('');
-  
+
   const [expenses, setExpenses] = useState({ items: [], summary: { totalAmount: 0, totalItems: 0 } });
   const [harvests, setHarvests] = useState({ items: [], summary: { totalQuantity: 0, totalRevenue: 0, totalItems: 0 } });
-  
+
   const [isLoading, setIsLoading] = useState(true);
   const [apiError, setApiError] = useState(null);
   const [isExpenseModalOpen, setIsExpenseModalOpen] = useState(false);
@@ -210,8 +210,8 @@ export default function CostsHarvestsPage() {
   const totalExpense = filteredExpenses.reduce((sum, c) => sum + (Number(c.amount) || 0), 0);
   const totalHarvestQuantity = filteredHarvests.reduce((sum, h) => sum + (Number(h.quantity) || 0), 0);
   const totalRevenue = filteredHarvests.reduce((sum, h) => {
-    const rev = h.totalRevenue !== undefined && h.totalRevenue !== null 
-      ? Number(h.totalRevenue) 
+    const rev = h.totalRevenue !== undefined && h.totalRevenue !== null
+      ? Number(h.totalRevenue)
       : (Number(h.quantity) || 0) * (Number(h.unitPrice) || 0);
     return sum + rev;
   }, 0);

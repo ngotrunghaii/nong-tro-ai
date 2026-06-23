@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Upload, ChevronDown, Loader2 } from 'lucide-react';
+import React, { useState, useRef } from 'react';
+import { Upload, ChevronDown, Loader2, X, ImageIcon } from 'lucide-react';
 import apiClient from '../../services/apiClient';
 
 // ─── Activity type: label → API enum ────────────────────────────────────────
@@ -14,7 +14,15 @@ const ACTIVITY_TYPE_ENUM = {
   'Khác':              'other',
 };
 
+const ENUM_TO_LABEL = Object.fromEntries(
+  Object.entries(ACTIVITY_TYPE_ENUM).map(([k, v]) => [v, k])
+);
+
 const ACTIVITY_TYPES = Object.keys(ACTIVITY_TYPE_ENUM);
+
+const ALLOWED_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
+const MAX_IMAGE_COUNT = 5;
 
 // ─── Color maps ──────────────────────────────────────────────────────────────
 const ACTIVITY_COLORS = {
@@ -53,13 +61,11 @@ function Field({ label, required, error, children }) {
   );
 }
 
-// ─── Shared input class ──────────────────────────────────────────────────────
 const inputClass = (hasError) =>
   `w-full px-3 py-2.5 bg-white border rounded-xl text-sm focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition placeholder-slate-400 ${
     hasError ? 'border-red-400 bg-red-50/30' : 'border-slate-200'
   }`;
 
-// ─── Build default form using the first real area if available ───────────────
 const buildDefault = (areas, defaultAreaId) => ({
   areaId:       defaultAreaId || (areas.length > 0 ? (areas[0].id || areas[0]._id) : ''),
   activityType: '',
@@ -70,20 +76,39 @@ const buildDefault = (areas, defaultAreaId) => ({
 });
 
 // ─── Component ───────────────────────────────────────────────────────────────
-
-/**
- * Props:
- *   areas          — array of cultivation area objects from API
- *   defaultAreaId  — pre-selected area id (currently selected in filter)
- *   onCancel       — called when user clicks Hủy
- *   onSave         — called after successful API save (no args needed; page reloads list)
- */
-export default function FarmingLogForm({ areas = [], defaultAreaId = '', onCancel, onSave }) {
+export default function FarmingLogForm({ areas = [], defaultAreaId = '', editingLog = null, onCancel, onSave }) {
   const [form, setForm]           = useState(() => buildDefault(areas, defaultAreaId));
-  const [dragOver, setDragOver]   = useState(false);
   const [errors, setErrors]       = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError]   = useState('');
+
+  const isEditing = !!editingLog;
+
+  // ── Image state ───────────────────────────────────────────────────────────
+  // Each item: { file: File, previewUrl: string }
+  const [imageFiles, setImageFiles] = useState([]);
+  const [imageError, setImageError] = useState('');
+  const [dragOver, setDragOver]     = useState(false);
+  const fileInputRef = useRef(null);
+
+  React.useEffect(() => {
+    if (editingLog) {
+      setForm({
+        areaId:       editingLog.cultivationArea || defaultAreaId,
+        activityType: ENUM_TO_LABEL[editingLog.activityType] || '',
+        date:         editingLog.activityDate ? new Date(editingLog.activityDate).toISOString().split('T')[0] : '',
+        content:      editingLog.content || '',
+        performer:    editingLog.performer || '',
+        note:         editingLog.note || '',
+      });
+      // Clear any previous images when switching to edit mode
+      setImageFiles([]);
+    } else {
+      setForm(buildDefault(areas, defaultAreaId));
+    }
+    setErrors({});
+    setSubmitError('');
+  }, [editingLog, areas, defaultAreaId]);
 
   const handleChange = (field, value) => {
     setForm((prev) => ({ ...prev, [field]: value }));
@@ -91,51 +116,118 @@ export default function FarmingLogForm({ areas = [], defaultAreaId = '', onCance
     if (submitError)   setSubmitError('');
   };
 
+  // ── Image handlers ────────────────────────────────────────────────────────
+  const addFiles = (fileList) => {
+    setImageError('');
+    const incoming = Array.from(fileList);
+    const current  = imageFiles.length;
+
+    const valid = [];
+    for (const file of incoming) {
+      if (!ALLOWED_TYPES.includes(file.type)) {
+        setImageError('Chỉ hỗ trợ ảnh JPG, PNG hoặc WEBP.');
+        return;
+      }
+      if (file.size > MAX_FILE_SIZE) {
+        setImageError(`Ảnh "${file.name}" vượt quá 5MB.`);
+        return;
+      }
+      valid.push(file);
+    }
+
+    if (current + valid.length > MAX_IMAGE_COUNT) {
+      setImageError(`Chỉ được chọn tối đa ${MAX_IMAGE_COUNT} ảnh.`);
+      return;
+    }
+
+    const newItems = valid.map((file) => ({
+      file,
+      previewUrl: URL.createObjectURL(file),
+    }));
+    setImageFiles((prev) => [...prev, ...newItems]);
+  };
+
+  const removeImage = (index) => {
+    setImageFiles((prev) => {
+      URL.revokeObjectURL(prev[index].previewUrl);
+      return prev.filter((_, i) => i !== index);
+    });
+    setImageError('');
+  };
+
   // ── Validate ──────────────────────────────────────────────────────────────
   const validate = () => {
     const errs = {};
-    if (!form.areaId)                               errs.areaId       = 'Vui lòng chọn khu canh tác.';
-    if (!form.activityType)                         errs.activityType = 'Vui lòng chọn loại hoạt động.';
-    if (!form.date)                                 errs.date         = 'Vui lòng chọn ngày thực hiện.';
+    if (!form.areaId)                              errs.areaId       = 'Vui lòng chọn khu canh tác.';
+    if (!form.activityType)                        errs.activityType = 'Vui lòng chọn loại hoạt động.';
+    if (!form.date)                                errs.date         = 'Vui lòng chọn ngày thực hiện.';
     if (!form.content.trim() || form.content.trim().length < 2)
-                                                    errs.content      = 'Nội dung phải có ít nhất 2 ký tự.';
+                                                   errs.content      = 'Nội dung phải có ít nhất 2 ký tự.';
     return errs;
   };
 
   // ── Submit ────────────────────────────────────────────────────────────────
   const handleSubmit = async (e) => {
     e.preventDefault();
-
     const errs = validate();
-    if (Object.keys(errs).length > 0) {
-      setErrors(errs);
-      return;
-    }
+    if (Object.keys(errs).length > 0) { setErrors(errs); return; }
 
     setIsSubmitting(true);
     setSubmitError('');
 
     try {
-      const body = {
-        activityType: ACTIVITY_TYPE_ENUM[form.activityType],
-        activityDate: form.date,
-        content:      form.content.trim(),
-        performer:    form.performer.trim(),
-        note:         form.note.trim(),
-        // images: [] — upload ảnh thật sẽ bổ sung ở bước sau
-      };
+      let response;
 
-      await apiClient.post(
-        `/cultivation-areas/${form.areaId}/farming-logs`,
-        body
-      );
+      if (isEditing) {
+        response = await apiClient.put(
+          `/cultivation-areas/${form.areaId}/farming-logs/${editingLog._id || editingLog.id}`,
+          {
+            activityType: ACTIVITY_TYPE_ENUM[form.activityType],
+            activityDate: form.date,
+            content:      form.content.trim(),
+            performer:    form.performer.trim(),
+            note:         form.note.trim(),
+          }
+        );
+      } else if (imageFiles.length > 0) {
+        // Use FormData for multipart upload
+        const fd = new FormData();
+        fd.append('activityType', ACTIVITY_TYPE_ENUM[form.activityType]);
+        fd.append('activityDate', form.date);
+        fd.append('content',      form.content.trim());
+        fd.append('performer',    form.performer.trim());
+        fd.append('note',         form.note.trim());
+        imageFiles.forEach(({ file }) => fd.append('images', file));
 
-      // Reset form về default
+        // Do NOT set Content-Type — let browser set multipart boundary automatically
+        response = await apiClient.post(
+          `/cultivation-areas/${form.areaId}/farming-logs`,
+          fd,
+          { headers: { 'Content-Type': undefined } }
+        );
+      } else {
+        // Plain JSON — no images
+        response = await apiClient.post(
+          `/cultivation-areas/${form.areaId}/farming-logs`,
+          {
+            activityType: ACTIVITY_TYPE_ENUM[form.activityType],
+            activityDate: form.date,
+            content:      form.content.trim(),
+            performer:    form.performer.trim(),
+            note:         form.note.trim(),
+          }
+        );
+      }
+
+      // Clean up object URLs
+      imageFiles.forEach(({ previewUrl }) => URL.revokeObjectURL(previewUrl));
+      setImageFiles([]);
+      setImageError('');
       setForm(buildDefault(areas, defaultAreaId));
       setErrors({});
+      setSubmitError('');
 
-      // Thông báo page để reload bảng
-      if (onSave) onSave();
+      if (onSave) onSave(response.data?.data);
     } catch (err) {
       console.error('[FarmingLogForm] submit error:', err);
       const msg = err.response?.data?.message || 'Không thể tạo nhật ký canh tác. Vui lòng thử lại.';
@@ -145,8 +237,10 @@ export default function FarmingLogForm({ areas = [], defaultAreaId = '', onCance
     }
   };
 
-  // ── Cancel ────────────────────────────────────────────────────────────────
   const handleCancel = () => {
+    imageFiles.forEach(({ previewUrl }) => URL.revokeObjectURL(previewUrl));
+    setImageFiles([]);
+    setImageError('');
     setForm(buildDefault(areas, defaultAreaId));
     setErrors({});
     setSubmitError('');
@@ -158,11 +252,10 @@ export default function FarmingLogForm({ areas = [], defaultAreaId = '', onCance
     <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
       {/* ── Header ───────────────────────────────────────────────────────────── */}
       <div className="px-6 py-4 border-b border-slate-100 bg-gradient-to-r from-emerald-50 to-white shrink-0">
-        <h2 className="text-sm font-extrabold text-slate-900">Ghi nhật ký canh tác</h2>
-        <p className="text-xs text-slate-500 mt-0.5">Ghi lại hoạt động canh tác trong ngày</p>
+        <h2 className="text-sm font-extrabold text-slate-900">{isEditing ? 'Sửa nhật ký canh tác' : 'Ghi nhật ký canh tác'}</h2>
+        <p className="text-xs text-slate-500 mt-0.5">{isEditing ? 'Cập nhật lại thông tin nhật ký' : 'Ghi lại hoạt động canh tác trong ngày'}</p>
       </div>
 
-      {/* ── Scrollable body ──────────────────────────────────────────────────── */}
       <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
         <div className="flex-1 overflow-y-auto px-6 py-5 space-y-4">
 
@@ -180,7 +273,7 @@ export default function FarmingLogForm({ areas = [], defaultAreaId = '', onCance
                 id="farminglog-area"
                 value={form.areaId}
                 onChange={(e) => handleChange('areaId', e.target.value)}
-                disabled={isSubmitting}
+                disabled={isSubmitting || isEditing}
                 className={`${inputClass(errors.areaId)} appearance-none pr-8 disabled:opacity-60`}
               >
                 <option value="">-- Chọn khu canh tác --</option>
@@ -253,30 +346,89 @@ export default function FarmingLogForm({ areas = [], defaultAreaId = '', onCance
             />
           </Field>
 
-          {/* Hình ảnh minh chứng — UI giữ nguyên, chưa upload thật */}
-          <Field label="Hình ảnh minh chứng">
-            <div
-              onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
-              onDragLeave={() => setDragOver(false)}
-              onDrop={(e) => {
-                e.preventDefault();
-                setDragOver(false);
-                console.log('[Demo] Drop files:', e.dataTransfer.files);
-              }}
-              className={`border-2 border-dashed rounded-xl py-5 px-4 text-center cursor-pointer transition-colors ${
-                dragOver
-                  ? 'border-emerald-400 bg-emerald-50'
-                  : 'border-slate-200 bg-slate-50 hover:border-emerald-300 hover:bg-emerald-50/40'
-              }`}
-            >
-              <Upload size={18} className="mx-auto text-slate-300 mb-1.5" />
-              <p className="text-xs text-slate-500 font-medium">Kéo thả ảnh vào đây</p>
-              <p className="text-xs text-slate-400 mt-0.5">JPG, PNG — tối đa 5MB</p>
-              <span className="inline-block mt-2 text-xs font-semibold text-slate-400 bg-slate-100 border border-slate-200 px-2.5 py-0.5 rounded-full">
-                Chưa hỗ trợ upload thật
-              </span>
-            </div>
-          </Field>
+          {/* ── Hình ảnh minh chứng ─────────────────────────────────────────── */}
+          {!isEditing && (
+            <Field label="Hình ảnh minh chứng" error={imageError}>
+              {/* Previews */}
+              {imageFiles.length > 0 && (
+                <div className="flex flex-wrap gap-2 mb-2">
+                  {imageFiles.map(({ previewUrl, file }, idx) => (
+                    <div key={idx} className="relative group w-16 h-16 rounded-lg overflow-hidden border border-slate-200 shrink-0">
+                      <img
+                        src={previewUrl}
+                        alt={file.name}
+                        className="w-full h-full object-cover"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => removeImage(idx)}
+                        disabled={isSubmitting}
+                        className="absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-red-500 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity disabled:opacity-60"
+                        title="Bỏ ảnh này"
+                      >
+                        <X size={10} />
+                      </button>
+                    </div>
+                  ))}
+                  {/* Slot thêm ảnh nếu chưa đủ 5 */}
+                  {imageFiles.length < MAX_IMAGE_COUNT && (
+                    <button
+                      type="button"
+                      disabled={isSubmitting}
+                      onClick={() => fileInputRef.current?.click()}
+                      className="w-16 h-16 rounded-lg border-2 border-dashed border-slate-200 flex items-center justify-center text-slate-300 hover:border-emerald-300 hover:text-emerald-400 transition-colors disabled:opacity-60"
+                      title="Thêm ảnh"
+                    >
+                      <ImageIcon size={20} />
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {/* Drop zone — hiện khi chưa có ảnh nào */}
+              {imageFiles.length === 0 && (
+                <div
+                  onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
+                  onDragLeave={() => setDragOver(false)}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    setDragOver(false);
+                    addFiles(e.dataTransfer.files);
+                  }}
+                  onClick={() => !isSubmitting && fileInputRef.current?.click()}
+                  className={`border-2 border-dashed rounded-xl py-5 px-4 text-center cursor-pointer transition-colors ${
+                    dragOver
+                      ? 'border-emerald-400 bg-emerald-50'
+                      : 'border-slate-200 bg-slate-50 hover:border-emerald-300 hover:bg-emerald-50/40'
+                  } ${isSubmitting ? 'opacity-60 pointer-events-none' : ''}`}
+                >
+                  <Upload size={18} className="mx-auto text-slate-300 mb-1.5" />
+                  <p className="text-xs text-slate-500 font-medium">Kéo thả hoặc bấm để chọn ảnh</p>
+                  <p className="text-xs text-slate-400 mt-0.5">JPG, PNG, WEBP — tối đa {MAX_IMAGE_COUNT} ảnh, mỗi ảnh ≤ 5MB</p>
+                </div>
+              )}
+
+              {/* Hidden file input */}
+              <input
+                ref={fileInputRef}
+                type="file"
+                id="farminglog-images"
+                accept="image/jpeg,image/jpg,image/png,image/webp"
+                multiple
+                className="hidden"
+                onChange={(e) => {
+                  addFiles(e.target.files);
+                  e.target.value = ''; // allow re-selecting same file
+                }}
+              />
+
+              {imageFiles.length > 0 && (
+                <p className="text-xs text-slate-400 mt-1">
+                  {imageFiles.length}/{MAX_IMAGE_COUNT} ảnh đã chọn
+                </p>
+              )}
+            </Field>
+          )}
 
           {/* Ghi chú thêm */}
           <Field label="Ghi chú thêm">
@@ -312,10 +464,10 @@ export default function FarmingLogForm({ areas = [], defaultAreaId = '', onCance
             {isSubmitting ? (
               <>
                 <Loader2 size={14} className="animate-spin" />
-                Đang lưu...
+                {isEditing ? 'Đang cập nhật...' : (imageFiles.length > 0 ? 'Đang tải ảnh...' : 'Đang lưu...')}
               </>
             ) : (
-              'Lưu nhật ký'
+              isEditing ? 'Cập nhật nhật ký' : 'Lưu nhật ký'
             )}
           </button>
         </div>

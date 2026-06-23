@@ -75,14 +75,33 @@ export default function FarmingLogTable({ logs, onEdit, onDelete }) {
               </td>
               {/* Images */}
               <td className="px-4 py-4 text-center">
-                {log.imageCount > 0 ? (
-                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600 bg-emerald-50 border border-emerald-200 px-2 py-1 rounded-full">
-                    <ImageIcon size={11} />
-                    {log.imageCount}
-                  </span>
-                ) : (
-                  <span className="text-xs text-slate-300">—</span>
-                )}
+                {(() => {
+                  // Ưu tiên dùng raw images array nếu có (từ API thật)
+                  const rawImages = log._raw?.images;
+                  const hasRaw = Array.isArray(rawImages) && rawImages.length > 0;
+                  const count = hasRaw ? rawImages.length : (log.imageCount || 0);
+                  const thumbUrl = hasRaw ? rawImages[0]?.secureUrl : null;
+
+                  if (count === 0) {
+                    return <span className="text-xs text-slate-300">—</span>;
+                  }
+
+                  return (
+                    <div className="flex items-center justify-center gap-1.5">
+                      {thumbUrl && (
+                        <img
+                          src={thumbUrl}
+                          alt="Ảnh minh chứng"
+                          className="w-8 h-8 rounded-lg object-cover border border-slate-200 shrink-0"
+                        />
+                      )}
+                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600 bg-emerald-50 border border-emerald-200 px-2 py-1 rounded-full whitespace-nowrap">
+                        <ImageIcon size={11} />
+                        {count} ảnh
+                      </span>
+                    </div>
+                  );
+                })()}
               </td>
               {/* Actions — luôn hiện nhẹ, hover rõ hơn với border */}
               <td className="px-4 py-4 text-center">

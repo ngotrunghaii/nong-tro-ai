@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import FarmingLog, { FARMING_LOG_ACTIVITY_TYPES } from '../models/FarmingLog.js';
 import CultivationArea from '../models/CultivationArea.js';
+import { uploadImageBuffer, deleteImageByPublicId } from '../services/cloudinaryService.js';
 
 // ─── Shared helper ────────────────────────────────────────────────────────────
 
@@ -37,6 +38,8 @@ const verifyCultivationArea = async (res, cultivationAreaId, userId) => {
  * @access  Private
  */
 export const createFarmingLog = async (req, res, next) => {
+  const uploadedImages = []; // track for rollback
+
   try {
     const { cultivationAreaId } = req.params;
     const userId = req.user._id;
@@ -73,7 +76,35 @@ export const createFarmingLog = async (req, res, next) => {
       return res.status(400).json({ success: false, message: 'Nội dung công việc phải có ít nhất 2 ký tự.' });
     }
 
-    // 3. Create document
+    // 3. Upload images to Cloudinary (if any files attached)
+    if (req.files && req.files.length > 0) {
+      const cloudinaryReady =
+        process.env.CLOUDINARY_CLOUD_NAME &&
+        process.env.CLOUDINARY_API_KEY &&
+        process.env.CLOUDINARY_API_SECRET;
+
+      if (!cloudinaryReady) {
+        return res.status(400).json({ success: false, message: 'Thiếu cấu hình Cloudinary. Vui lòng cấu hình trước khi upload ảnh.' });
+      }
+
+      const folder = `${process.env.CLOUDINARY_FOLDER || 'nong-tro-ai'}/farming-logs`;
+
+      for (const file of req.files) {
+        try {
+          const result = await uploadImageBuffer(file.buffer, { folder });
+          uploadedImages.push(result);
+        } catch (uploadErr) {
+          console.error('[FarmingLog] Lỗi upload ảnh:', uploadErr);
+          // Cleanup any already-uploaded images
+          for (const img of uploadedImages) {
+            if (img.publicId) await deleteImageByPublicId(img.publicId).catch(() => {});
+          }
+          return res.status(400).json({ success: false, message: 'Lỗi khi upload ảnh lên Cloudinary. Vui lòng thử lại.' });
+        }
+      }
+    }
+
+    // 4. Create document
     const farmingLog = new FarmingLog({
       user: userId,
       cultivationArea: cultivationAreaId,
@@ -82,7 +113,7 @@ export const createFarmingLog = async (req, res, next) => {
       content: content.trim(),
       performer: performer ? String(performer).trim() : '',
       note: note ? String(note).trim() : '',
-      images: [], // upload ảnh thật sẽ được bổ sung ở bước sau
+      images: uploadedImages,
     });
 
     await farmingLog.save();
@@ -94,6 +125,11 @@ export const createFarmingLog = async (req, res, next) => {
     });
   } catch (error) {
     console.error('[FarmingLog] createFarmingLog error:', error);
+
+    // Cleanup uploaded images if DB save failed
+    for (const img of uploadedImages) {
+      if (img.publicId) await deleteImageByPublicId(img.publicId).catch(() => {});
+    }
 
     if (error.name === 'ValidationError') {
       const messages = Object.values(error.errors).map((val) => val.message);
@@ -197,6 +233,122 @@ export const getFarmingLogs = async (req, res, next) => {
     });
   } catch (error) {
     console.error('[FarmingLog] getFarmingLogs error:', error);
+    next(error);
+  }
+};
+
+/**
+ * @desc    Cập nhật nhật ký canh tác (chưa sửa ảnh)
+ * @route   PUT /api/cultivation-areas/:cultivationAreaId/farming-logs/:logId
+ * @access  Private
+ */
+export const updateFarmingLog = async (req, res, next) => {
+  try {
+    const { cultivationAreaId, logId } = req.params;
+    const userId = req.user._id;
+
+    // 1. Verify cultivation area
+    const area = await verifyCultivationArea(res, cultivationAreaId, userId);
+    if (!area) return;
+
+    // 2. Find log
+    const log = await FarmingLog.findOne({
+      _id: logId,
+      cultivationArea: cultivationAreaId,
+      user: userId,
+      archivedAt: null,
+    });
+
+    if (!log) {
+      return res.status(404).json({ success: false, message: 'Nhật ký canh tác không tồn tại hoặc đã bị xóa.' });
+    }
+
+    // 3. Extract and validate body
+    const { activityType, activityDate, content, performer, note } = req.body;
+
+    if (activityType) {
+      if (!FARMING_LOG_ACTIVITY_TYPES.includes(activityType)) {
+        return res.status(400).json({
+          success: false,
+          message: `Loại hoạt động không hợp lệ. Các giá trị hợp lệ: ${FARMING_LOG_ACTIVITY_TYPES.join(', ')}.`,
+        });
+      }
+      log.activityType = activityType;
+    }
+
+    if (activityDate) {
+      const parsedDate = new Date(activityDate);
+      if (isNaN(parsedDate.getTime())) {
+        return res.status(400).json({ success: false, message: 'Ngày thực hiện không đúng định dạng.' });
+      }
+      log.activityDate = parsedDate;
+    }
+
+    if (content !== undefined) {
+      if (typeof content !== 'string' || content.trim().length < 2) {
+        return res.status(400).json({ success: false, message: 'Nội dung công việc phải có ít nhất 2 ký tự.' });
+      }
+      log.content = content.trim();
+    }
+
+    if (performer !== undefined) {
+      log.performer = String(performer).trim();
+    }
+
+    if (note !== undefined) {
+      log.note = String(note).trim();
+    }
+
+    await log.save();
+
+    return res.status(200).json({
+      success: true,
+      message: 'Cập nhật nhật ký canh tác thành công.',
+      data: log.toJSON(),
+    });
+  } catch (error) {
+    console.error('[FarmingLog] updateFarmingLog error:', error);
+    next(error);
+  }
+};
+
+/**
+ * @desc    Xóa mềm nhật ký canh tác
+ * @route   PATCH /api/cultivation-areas/:cultivationAreaId/farming-logs/:logId/archive
+ * @access  Private
+ */
+export const archiveFarmingLog = async (req, res, next) => {
+  try {
+    const { cultivationAreaId, logId } = req.params;
+    const userId = req.user._id;
+
+    // 1. Verify cultivation area
+    const area = await verifyCultivationArea(res, cultivationAreaId, userId);
+    if (!area) return;
+
+    // 2. Find log
+    const log = await FarmingLog.findOne({
+      _id: logId,
+      cultivationArea: cultivationAreaId,
+      user: userId,
+      archivedAt: null,
+    });
+
+    if (!log) {
+      return res.status(404).json({ success: false, message: 'Nhật ký canh tác không tồn tại hoặc đã bị xóa.' });
+    }
+
+    // 3. Soft delete
+    log.archivedAt = new Date();
+    await log.save();
+
+    return res.status(200).json({
+      success: true,
+      message: 'Xóa nhật ký canh tác thành công.',
+      data: {},
+    });
+  } catch (error) {
+    console.error('[FarmingLog] archiveFarmingLog error:', error);
     next(error);
   }
 };

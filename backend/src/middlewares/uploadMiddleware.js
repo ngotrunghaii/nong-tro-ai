@@ -37,3 +37,26 @@ export const uploadCultivationImage = (req, res, next) => {
     next();
   });
 };
+
+/**
+ * Upload tối đa 5 ảnh cho nhật ký canh tác.
+ * Field name: "images" (multipart/form-data).
+ */
+export const uploadFarmingLogImages = (req, res, next) => {
+  const uploadMultiple = upload.array('images', 5);
+
+  uploadMultiple(req, res, function (err) {
+    if (err instanceof multer.MulterError) {
+      if (err.code === 'LIMIT_FILE_SIZE') {
+        return res.status(400).json({ success: false, message: 'Mỗi ảnh không được vượt quá 5MB.' });
+      }
+      if (err.code === 'LIMIT_UNEXPECTED_FILE') {
+        return res.status(400).json({ success: false, message: 'Chỉ được upload tối đa 5 ảnh.' });
+      }
+      return res.status(400).json({ success: false, message: err.message });
+    } else if (err) {
+      return res.status(400).json({ success: false, message: err.message });
+    }
+    next();
+  });
+};

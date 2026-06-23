@@ -93,6 +93,7 @@ export default function FarmingLogsPage() {
 
   // ── UI state ──────────────────────────────────────────────────────────────
   const [showForm, setShowForm]         = useState(false);
+  const [editingLog, setEditingLog]     = useState(null);
   const [successMsg, setSuccessMsg]     = useState('');
 
   // ── Applied filters (sent to API) ─────────────────────────────────────────
@@ -193,24 +194,37 @@ export default function FarmingLogsPage() {
   const isFiltered = filterType || filterFrom || filterTo ||
     (areas.length > 0 && selectedAreaId !== (areas[0]?.id || areas[0]?._id));
 
-  // ── Handlers for table actions (API sẽ nối ở bước tiếp theo) ─────────────
+  // ── Handlers for table actions ───────────────────────────────────────────
   const handleEdit = (log) => {
-    console.log('[FarmingLogs] Sửa nhật ký (chưa nối API):', log);
-    showToast('Chức năng sửa sẽ được bổ sung ở bước tiếp theo.');
+    setEditingLog(log._raw);
+    setShowForm(true);
   };
 
-  const handleDelete = (log) => {
+  const handleDelete = async (log) => {
     if (!window.confirm(`Bạn có chắc muốn xóa nhật ký ngày ${log.date} (${log.activityType})?`)) return;
-    console.log('[FarmingLogs] Xóa nhật ký (chưa nối API):', log);
-    showToast('Chức năng xóa sẽ được bổ sung ở bước tiếp theo.');
+    try {
+      await apiClient.patch(`/cultivation-areas/${selectedAreaId}/farming-logs/${log.id}/archive`);
+      showToast('Xóa nhật ký canh tác thành công.');
+      fetchLogs(selectedAreaId, filterType, filterFrom, filterTo);
+    } catch (error) {
+      console.error('[FarmingLogs] archive error:', error);
+      const msg = error.response?.data?.message || 'Lỗi khi xóa nhật ký. Vui lòng thử lại.';
+      alert(msg);
+    }
   };
 
   // ── Form save handler — called by FarmingLogForm after successful API call ───
   const handleSave = () => {
-    showToast('Tạo nhật ký canh tác thành công.');
+    showToast(editingLog ? 'Cập nhật nhật ký canh tác thành công.' : 'Tạo nhật ký canh tác thành công.');
     setShowForm(false);
+    setEditingLog(null);
     // Reload bảng với filter đang áp dụng
     fetchLogs(selectedAreaId, filterType, filterFrom, filterTo);
+  };
+
+  const handleCancelForm = () => {
+    setShowForm(false);
+    setEditingLog(null);
   };
 
   // ─────────────────────────────────────────────────────────────────────────
@@ -238,7 +252,7 @@ export default function FarmingLogsPage() {
           </div>
           <button
             id="farming-log-add-btn"
-            onClick={() => setShowForm(true)}
+            onClick={() => { setEditingLog(null); setShowForm(true); }}
             className="flex items-center gap-2 px-5 py-2.5 bg-emerald-600 text-white hover:bg-emerald-700 rounded-xl text-sm font-bold transition-colors shadow-sm shrink-0 self-start sm:self-center"
           >
             <Plus size={16} />
@@ -418,7 +432,8 @@ export default function FarmingLogsPage() {
             <FarmingLogForm
               areas={areas}
               defaultAreaId={selectedAreaId}
-              onCancel={() => setShowForm(false)}
+              editingLog={editingLog}
+              onCancel={handleCancelForm}
               onSave={handleSave}
             />
           </div>

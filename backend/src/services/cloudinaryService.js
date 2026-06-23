@@ -1,4 +1,5 @@
 import cloudinary, { checkCloudinaryConfig } from '../config/cloudinary.js';
+import streamModule from 'stream';
 
 export const uploadImageBuffer = (buffer, options = {}) => {
   return new Promise((resolve, reject) => {
@@ -36,7 +37,13 @@ export const uploadImageBuffer = (buffer, options = {}) => {
       });
     });
 
-    stream.end(buffer);
+    const readable = new streamModule.Readable({
+      read() {
+        this.push(buffer);
+        this.push(null);
+      }
+    });
+    readable.pipe(stream);
   });
 };
 
