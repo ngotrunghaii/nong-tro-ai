@@ -107,6 +107,55 @@ Dùng khi liên quan đến bảo mật:
 
 ## 4. Changelog
 
+## [2026-06-23] - Nâng cấp giao diện Thời tiết: Thân thiện, sinh động và nghiệp vụ hơn.
+
+### Changed
+- Frontend: Tinh chỉnh lại trang `/weather` để giao diện có điểm nhấn, bớt khô cứng nhưng vẫn giữ nét chuyên nghiệp của phần mềm quản trị.
+- Frontend: Làm mềm các card bằng góc bo tròn mềm mại (`rounded-2xl`), shadow cực nhẹ, và nền pastel điểm xuyết.
+- Frontend: Cập nhật Header nhỏ gọn, thêm dropdown số ngày dự báo và icon trực quan.
+- Frontend: Trình bày "Dự báo 5 ngày" thành 5 card ngang (horizontal cards) với thiết kế hiện đại, làm nổi bật ngày hiện tại.
+- Frontend: Trình bày "Gợi ý canh tác hôm nay" trực quan hơn với icon to rõ (giọt nước, lá cây, con bọ) nằm gọn trong các vòng tròn trắng.
+- Frontend: Cảnh báo thời tiết thiết kế lại với card nền vàng nhạt `amber-50`, nội dung rõ ràng, dễ nhìn, không chói mắt.
+- Frontend: Nâng cấp biểu đồ "Diễn biến thời tiết" thành các thanh bar đôi (nhiệt độ & lượng mưa) nằm ngang xếp ngay bên cạnh thứ ngày, tối giản hóa việc xem xu hướng.
+- Frontend: Đồng bộ màu xanh dương nhạt (sky/blue) cho các thông số thời tiết và xanh lá (emerald) cho nông nghiệp.
+
+---
+
+## [2026-06-23] - Điều chỉnh trang Thời tiết theo hướng dashboard nông nghiệp thực tế.
+
+### Changed
+- Frontend: Chuyển đổi giao diện trang `/weather` để giảm cảm giác "AI-generated UI" và giống với phần mềm quản lý nông nghiệp thực tế hơn.
+- Frontend: Bỏ các card nổi/gradient trang trí, thay bằng header gọn gàng giống trang "Nhật ký canh tác".
+- Frontend: Cấu trúc lại khối Thời tiết hiện tại thành một card thông tin duy nhất với bảng chỉ số rõ ràng.
+- Frontend: Thêm nhãn mức độ ưu tiên (Cao/Trung bình/Thấp) cho danh sách "Khuyến nghị canh tác".
+- Frontend: Thay đổi "Dự báo 5 ngày" từ dạng card to sang bảng dữ liệu (table) gọn gàng có cột gợi ý đi kèm.
+- Frontend: Cập nhật cảnh báo thời tiết thành list gọn nhẹ, loại bỏ các màu nền quá chói.
+- Frontend: Thay thế biểu đồ cũ bằng bảng "Xu hướng nhiệt độ & lượng mưa" dạng thanh mảnh, mang tính dữ liệu quản lý.
+- Frontend: Cập nhật `weatherMockData.js` với các từ vựng nghiệp vụ nông nghiệp sát thực tế (phun thuốc, nấm lá, bón phân vãi,...).
+
+---
+
+## [2026-06-23] - Tinh chỉnh giao diện trang Thời tiết.
+
+### Changed
+- Frontend: Thiết kế lại trang `/weather` gọn gàng và giống dashboard chuyên nghiệp hơn.
+- Frontend: Thu nhỏ Hero header, di chuyển thanh lọc lên cùng dòng hoặc liền kề.
+- Frontend: Chia layout 2 cột chính (7-5 hoặc 8-4): Cột trái rộng hiển thị Thời tiết hôm nay và Dự báo 5 ngày dạng lưới 5 ô; Cột phải hẹp hiển thị Cảnh báo thời tiết (dạng danh sách) và Gợi ý canh tác (dạng timeline).
+- Frontend: Biểu đồ được thu gọn chiều cao xuống mức tối thiểu nhưng vẫn rõ ràng.
+- Frontend: Chuẩn hóa font chữ, icon nhỏ vừa phải, màu sắc dịu nhẹ, tránh rối mắt. Cập nhật `weatherMockData.js` với danh sách cảnh báo nhiều dòng.
+
+---
+
+## [2026-06-23] - Tạo giao diện trang Thời tiết với dữ liệu mẫu.
+
+### Added
+- Frontend: Tạo trang `/weather` (component `WeatherPage.jsx`) với các phần: Hero header, 4 thẻ chỉ số nhanh, Bộ lọc, Thời tiết hôm nay, Dự báo 5 ngày, Gợi ý canh tác, Cảnh báo thời tiết, Biểu đồ.
+- Frontend: Tạo file `weatherMockData.js` chứa dữ liệu tĩnh mẫu cho trang Thời tiết (chưa gọi API thật).
+- Frontend: Cập nhật route `/weather` trong `App.jsx`.
+- Frontend: Cập nhật `Sidebar.jsx` để nối liên kết "Thời tiết" tới trang `/weather`.
+
+---
+
 ## [2026-06-23] - Thêm sửa và xóa mềm Nhật ký canh tác.
 
 ### Added

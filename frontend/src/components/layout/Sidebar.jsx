@@ -18,7 +18,7 @@ const MENU_ITEMS = [
   { name: 'Khu canh tác', path: '/cultivation-areas', icon: Map },
   { name: 'Chi phí & Thu hoạch', path: '/costs-harvests', icon: Wallet },
   { name: 'Nhật ký canh tác', path: '/farming-logs', icon: BookOpen },
-  { name: 'Thời tiết', path: '#', icon: CloudSun },
+  { name: 'Thời tiết', path: '/weather', icon: CloudSun },
   { name: 'Chẩn đoán AI', path: '#', icon: Camera },
   { name: 'Báo cáo', path: '#', icon: FileText },
 ];

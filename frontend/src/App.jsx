@@ -10,6 +10,7 @@ import CultivationAreaDetailPage from './pages/CultivationAreaDetailPage'
 import CultivationAreaEditPage from './pages/CultivationAreaEditPage'
 import CostsHarvestsPage from './pages/CostsHarvestsPage'
 import FarmingLogsPage from './pages/FarmingLogsPage'
+import WeatherPage from './pages/WeatherPage'
 import { AuthProvider } from './contexts/AuthContext'
 import ProtectedRoute from './routes/ProtectedRoute'
 
@@ -30,6 +31,7 @@ function App() {
           <Route path="/cultivation-areas/:id/edit" element={<CultivationAreaEditPage />} />
           <Route path="/costs-harvests" element={<CostsHarvestsPage />} />
           <Route path="/farming-logs" element={<FarmingLogsPage />} />
+          <Route path="/weather" element={<WeatherPage />} />
         </Route>
       </Routes>
     </AuthProvider>
