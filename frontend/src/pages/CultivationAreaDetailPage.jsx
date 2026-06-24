@@ -232,11 +232,18 @@ export default function CultivationAreaDetailPage() {
               <span className="text-slate-500 font-medium flex items-center gap-1.5"><Sprout size={16} className="text-emerald-500"/> Phương pháp</span>
               <span className="text-slate-800 font-bold">{area.farmingMethod ? FARMING_METHOD_LABELS[area.farmingMethod] : '---'}</span>
             </div>
-            {area.coordinates && (area.coordinates.lat || area.coordinates.lng) && (
+            {((area.latitude != null && area.longitude != null) || (area.coordinates && (area.coordinates.lat != null || area.coordinates.lng != null))) ? (
               <div className="flex justify-between items-center py-3 border-b border-slate-100 last:border-0">
                 <span className="text-slate-500 font-medium">Tọa độ GPS</span>
                 <span className="text-slate-800 font-bold font-mono text-sm">
-                  {area.coordinates.lat}, {area.coordinates.lng}
+                  {area.latitude != null ? area.latitude : area.coordinates?.lat}, {area.longitude != null ? area.longitude : area.coordinates?.lng}
+                </span>
+              </div>
+            ) : (
+              <div className="flex justify-between items-center py-3 border-b border-slate-100 last:border-0">
+                <span className="text-slate-500 font-medium">Tọa độ GPS</span>
+                <span className="text-slate-400 italic text-sm">
+                  Chưa có tọa độ
                 </span>
               </div>
             )}

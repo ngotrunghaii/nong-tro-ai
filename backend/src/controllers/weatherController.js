@@ -1,10 +1,46 @@
+import mongoose from 'mongoose';
+import CultivationArea from '../models/CultivationArea.js';
 import { getWeatherData } from '../services/weatherService.js';
 
 export const getWeatherOverview = async (req, res) => {
   try {
-    const lat = req.query.lat || 11.31;
-    const lon = req.query.lon || 106.08;
-    const locationName = req.query.locationName || "Bến chò";
+    const { cultivationAreaId } = req.query;
+    let lat = req.query.lat ? parseFloat(req.query.lat) : undefined;
+    let lon = req.query.lon ? parseFloat(req.query.lon) : undefined;
+    let locationName = req.query.locationName || "Bến chò";
+    let warning = undefined;
+    let finalCultivationAreaId = undefined;
+
+    if (cultivationAreaId) {
+      if (!mongoose.Types.ObjectId.isValid(cultivationAreaId)) {
+        return res.status(400).json({ success: false, message: "ID khu canh tác không hợp lệ." });
+      }
+      
+      const area = await CultivationArea.findOne({ _id: cultivationAreaId, user: req.user._id });
+      if (!area) {
+        return res.status(404).json({ success: false, message: "Không tìm thấy khu canh tác." });
+      }
+
+      locationName = area.name;
+      finalCultivationAreaId = area._id.toString();
+
+      if (area.latitude != null && area.longitude != null) {
+        lat = area.latitude;
+        lon = area.longitude;
+      } else if (area.coordinates && area.coordinates.lat != null && area.coordinates.lng != null) {
+        lat = area.coordinates.lat;
+        lon = area.coordinates.lng;
+      } else {
+        lat = 11.31;
+        lon = 106.08;
+        warning = "Khu canh tác chưa có tọa độ, hệ thống đang dùng tọa độ mặc định.";
+      }
+    } else {
+      if (lat === undefined || lon === undefined) {
+        lat = 11.31;
+        lon = 106.08;
+      }
+    }
 
     const weatherData = await getWeatherData(lat, lon);
     const { current, forecast } = weatherData;
@@ -151,7 +187,9 @@ export const getWeatherOverview = async (req, res) => {
         location: {
           name: locationName,
           lat: parseFloat(lat),
-          lon: parseFloat(lon)
+          lon: parseFloat(lon),
+          ...(finalCultivationAreaId && { cultivationAreaId: finalCultivationAreaId }),
+          ...(warning && { warning })
         },
         current: {
           temperature: temp,

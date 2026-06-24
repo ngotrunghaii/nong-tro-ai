@@ -21,7 +21,6 @@ const INITIAL_FORM = {
   areaUnit: 'ha',
   plantCount: '',
   location: '',
-  coordinates: '',
   currentStage: '',
   startDate: '',
   expectedHarvestDate: '',
@@ -29,6 +28,8 @@ const INITIAL_FORM = {
   farmingMethod: '',
   note: '',
   imageFile: null,
+  latitude: '',
+  longitude: '',
 };
 
 /* ── Validation ── */
@@ -39,6 +40,16 @@ function validate(data) {
   if (!data.areaSize)            errs.areaSize      = 'Diện tích là bắt buộc';
   if (!data.location.trim())     errs.location      = 'Địa điểm là bắt buộc';
   if (!data.currentStage)        errs.currentStage  = 'Giai đoạn hiện tại là bắt buộc';
+  
+  if (data.latitude !== '' && data.latitude !== null && data.latitude !== undefined) {
+    const lat = Number(data.latitude);
+    if (isNaN(lat) || lat < -90 || lat > 90) errs.latitude = 'Vĩ độ phải từ -90 đến 90';
+  }
+  if (data.longitude !== '' && data.longitude !== null && data.longitude !== undefined) {
+    const lng = Number(data.longitude);
+    if (isNaN(lng) || lng < -180 || lng > 180) errs.longitude = 'Kinh độ phải từ -180 đến 180';
+  }
+
   return errs;
 }
 
@@ -83,14 +94,6 @@ export default function CultivationAreaCreatePage() {
     setIsSubmitting(true);
 
     try {
-      let parsedCoordinates = null;
-      if (formData.coordinates) {
-        const parts = formData.coordinates.split(',');
-        if (parts.length === 2) {
-          parsedCoordinates = JSON.stringify({ lat: Number(parts[0].trim()), lng: Number(parts[1].trim()) });
-        }
-      }
-
       const formPayload = new FormData();
       formPayload.append('name', formData.name);
       formPayload.append('cropType', formData.cropType);
@@ -98,7 +101,14 @@ export default function CultivationAreaCreatePage() {
       if (formData.areaUnit) formPayload.append('areaUnit', formData.areaUnit);
       if (formData.plantCount) formPayload.append('plantCount', formData.plantCount);
       formPayload.append('location', formData.location);
-      if (parsedCoordinates) formPayload.append('coordinates', parsedCoordinates);
+      
+      if (formData.latitude !== '' && formData.latitude !== null && formData.latitude !== undefined) {
+        formPayload.append('latitude', Number(formData.latitude));
+      }
+      if (formData.longitude !== '' && formData.longitude !== null && formData.longitude !== undefined) {
+        formPayload.append('longitude', Number(formData.longitude));
+      }
+
       formPayload.append('currentStage', formData.currentStage);
       if (formData.startDate) formPayload.append('startDate', formData.startDate);
       if (formData.expectedHarvestDate) formPayload.append('expectedHarvestDate', formData.expectedHarvestDate);

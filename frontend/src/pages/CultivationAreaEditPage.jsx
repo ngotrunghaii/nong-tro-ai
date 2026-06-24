@@ -21,6 +21,16 @@ function validate(data) {
   if (!data.areaSize || Number(data.areaSize) <= 0) errs.areaSize = 'Diện tích phải lớn hơn 0';
   if (!data.location || !String(data.location).trim()) errs.location = 'Địa điểm là bắt buộc';
   if (!data.currentStage) errs.currentStage = 'Giai đoạn hiện tại là bắt buộc';
+
+  if (data.latitude !== '' && data.latitude !== null && data.latitude !== undefined) {
+    const lat = Number(data.latitude);
+    if (isNaN(lat) || lat < -90 || lat > 90) errs.latitude = 'Vĩ độ phải từ -90 đến 90';
+  }
+  if (data.longitude !== '' && data.longitude !== null && data.longitude !== undefined) {
+    const lng = Number(data.longitude);
+    if (isNaN(lng) || lng < -180 || lng > 180) errs.longitude = 'Kinh độ phải từ -180 đến 180';
+  }
+
   return errs;
 }
 
@@ -54,11 +64,14 @@ export default function CultivationAreaEditPage() {
         const response = await apiClient.get(`/cultivation-areas/${id}`);
         const area = response.data.data;
         
-        let coords = '';
-        if (area.coordinates && area.coordinates.lat !== null && area.coordinates.lng !== null) {
-          coords = `${area.coordinates.lat}, ${area.coordinates.lng}`;
-        }
+        let lat = '';
+        let lng = '';
+        if (area.latitude != null) lat = area.latitude;
+        else if (area.coordinates && area.coordinates.lat != null) lat = area.coordinates.lat;
         
+        if (area.longitude != null) lng = area.longitude;
+        else if (area.coordinates && area.coordinates.lng != null) lng = area.coordinates.lng;
+
         setFormData({
           name: area.name || '',
           cropType: area.cropType || '',
@@ -66,7 +79,8 @@ export default function CultivationAreaEditPage() {
           areaUnit: area.areaUnit || 'ha',
           plantCount: area.plantCount || '',
           location: area.location || '',
-          coordinates: coords,
+          latitude: lat,
+          longitude: lng,
           currentStage: area.currentStage || '',
           startDate: area.startDate ? area.startDate.substring(0, 10) : '',
           expectedHarvestDate: area.expectedHarvestDate ? area.expectedHarvestDate.substring(0, 10) : '',
@@ -124,25 +138,12 @@ export default function CultivationAreaEditPage() {
     console.log('Sending PUT request for ID:', id);
 
     try {
-      let parsedCoordinates = null;
-      try {
-        if (formData.coordinates) {
-          const parts = formData.coordinates.split(',');
-          if (parts.length === 2) {
-            parsedCoordinates = JSON.stringify({ lat: Number(parts[0].trim()), lng: Number(parts[1].trim()) });
-          }
-        }
-      } catch (e) {
-        console.warn('Coordinates parsing failed:', e);
-      }
-
       const formPayload = new FormData();
       formPayload.append('name', formData.name);
       formPayload.append('cropType', formData.cropType);
       formPayload.append('areaSize', formData.areaSize);
       if (formData.areaUnit) formPayload.append('areaUnit', formData.areaUnit);
       
-      // Send empty string or null if clear, otherwise the number
       if (formData.plantCount) {
         formPayload.append('plantCount', formData.plantCount);
       } else {
@@ -150,11 +151,17 @@ export default function CultivationAreaEditPage() {
       }
       
       formPayload.append('location', formData.location);
-      if (parsedCoordinates) {
-        formPayload.append('coordinates', parsedCoordinates);
-      } else if (formData.coordinates === '') {
-        // user cleared coordinates
-        formPayload.append('coordinates', JSON.stringify({lat: null, lng: null}));
+
+      if (formData.latitude !== '' && formData.latitude !== null && formData.latitude !== undefined) {
+        formPayload.append('latitude', Number(formData.latitude));
+      } else {
+        formPayload.append('latitude', ''); // to clear it
+      }
+      
+      if (formData.longitude !== '' && formData.longitude !== null && formData.longitude !== undefined) {
+        formPayload.append('longitude', Number(formData.longitude));
+      } else {
+        formPayload.append('longitude', ''); // to clear it
       }
 
       formPayload.append('currentStage', formData.currentStage);

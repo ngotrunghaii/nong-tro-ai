@@ -158,21 +158,40 @@ export default function CultivationAreaForm({ formData, onChange, errors }) {
           </div>
 
           <div>
-            <Label>Tọa độ (nếu có)</Label>
-            <div className="flex gap-2">
-              <FormInput
-                id="field-coordinates"
-                value={formData.coordinates}
-                onChange={handle('coordinates')}
-                placeholder="Ví dụ: 10.123456, 106.123456"
-              />
-              <button
-                type="button"
-                title="Lấy vị trí hiện tại (chỉ UI)"
-                className="shrink-0 w-10 h-10 flex items-center justify-center border border-slate-200 rounded-lg text-slate-500 hover:bg-slate-50 hover:text-emerald-600 transition"
-              >
-                <Navigation size={16} />
-              </button>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <Label>Vĩ độ</Label>
+                <FormInput
+                  id="field-latitude"
+                  type="number"
+                  step="any"
+                  value={formData.latitude !== undefined && formData.latitude !== null ? formData.latitude : ''}
+                  onChange={handle('latitude')}
+                  placeholder="Ví dụ: 11.31"
+                />
+                <ErrorMsg msg={errors.latitude} />
+              </div>
+              <div>
+                <Label>Kinh độ</Label>
+                <div className="flex gap-2">
+                  <FormInput
+                    id="field-longitude"
+                    type="number"
+                    step="any"
+                    value={formData.longitude !== undefined && formData.longitude !== null ? formData.longitude : ''}
+                    onChange={handle('longitude')}
+                    placeholder="Ví dụ: 106.08"
+                  />
+                  <button
+                    type="button"
+                    title="Lấy vị trí hiện tại (chỉ UI)"
+                    className="shrink-0 w-10 h-10 flex items-center justify-center border border-slate-200 rounded-lg text-slate-500 hover:bg-slate-50 hover:text-emerald-600 transition"
+                  >
+                    <Navigation size={16} />
+                  </button>
+                </div>
+                <ErrorMsg msg={errors.longitude} />
+              </div>
             </div>
           </div>
         </div>

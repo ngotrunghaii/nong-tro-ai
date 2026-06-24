@@ -93,6 +93,18 @@ const cultivationAreaSchema = new mongoose.Schema(
         max: 180,
       },
     },
+    latitude: {
+      type: Number,
+      default: null,
+      min: -90,
+      max: 90,
+    },
+    longitude: {
+      type: Number,
+      default: null,
+      min: -180,
+      max: 180,
+    },
     currentStage: {
       type: String,
       required: true,

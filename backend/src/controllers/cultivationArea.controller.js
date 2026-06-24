@@ -21,6 +21,8 @@ export const createCultivationArea = async (req, res) => {
       waterSource,
       farmingMethod,
       note,
+      latitude,
+      longitude,
     } = req.body;
 
     // Basic required field checks handled mostly by Mongoose, but we can do quick validation
@@ -83,6 +85,8 @@ export const createCultivationArea = async (req, res) => {
       waterSource: waterSource || null,
       farmingMethod: farmingMethod || null,
       note: note || '',
+      latitude: latitude !== undefined && latitude !== '' ? Number(latitude) : null,
+      longitude: longitude !== undefined && longitude !== '' ? Number(longitude) : null,
       status: 'active', // ignore req.body.status
     };
 
@@ -266,6 +270,8 @@ export const updateCultivationArea = async (req, res) => {
       waterSource,
       farmingMethod,
       note,
+      latitude,
+      longitude,
     } = req.body;
 
     if (areaSize !== undefined && Number(areaSize) <= 0) {
@@ -325,6 +331,8 @@ export const updateCultivationArea = async (req, res) => {
     if (waterSource !== undefined) area.waterSource = waterSource || null;
     if (farmingMethod !== undefined) area.farmingMethod = farmingMethod || null;
     if (note !== undefined) area.note = note;
+    if (latitude !== undefined) area.latitude = latitude === '' || latitude === null ? null : Number(latitude);
+    if (longitude !== undefined) area.longitude = longitude === '' || longitude === null ? null : Number(longitude);
 
     const oldImage = area.image;
 

@@ -107,6 +107,26 @@ Dùng khi liên quan đến bảo mật:
 
 ## 4. Changelog
 
+## [2026-06-24] - Thêm quản lý tọa độ vĩ độ/kinh độ cho khu canh tác phục vụ xem thời tiết theo khu.
+
+### Changed
+- Frontend: Cập nhật form tạo và sửa khu canh tác (`CultivationAreaForm`), thay thế trường tọa độ chuỗi thành 2 input Vĩ độ (latitude) và Kinh độ (longitude) riêng biệt.
+- Frontend: Cập nhật `CultivationAreaCreatePage` và `CultivationAreaEditPage` để thêm validation giá trị tọa độ (-90 đến 90 cho vĩ độ, -180 đến 180 cho kinh độ) và tự động trích xuất / append tọa độ vào `FormData` gửi lên API.
+- Frontend: Cập nhật `CultivationAreaDetailPage` để hiển thị tọa độ Vĩ độ, Kinh độ rõ ràng. Nếu chưa có tọa độ sẽ hiển thị "Chưa có tọa độ".
+
+---
+
+## [2026-06-24] - Liên kết trang Thời tiết với khu canh tác thật và hỗ trợ tọa độ.
+
+### Changed
+- Backend: Cập nhật model `CultivationArea` thêm `latitude` và `longitude`.
+- Backend: Cập nhật API tạo/sửa khu canh tác cho phép lưu tọa độ.
+- Backend: Cập nhật API `GET /api/weather/overview` lấy tọa độ thật theo `cultivationAreaId`, kiểm tra quyền sở hữu, hỗ trợ fallback mặc định nếu khu chưa có tọa độ kèm thông báo warning. Bổ sung `protect` middleware cho route.
+- Frontend: Cập nhật trang `WeatherPage` load danh sách khu canh tác thật từ API.
+- Frontend: Gửi `cultivationAreaId` khi fetch thời tiết và hiển thị warning nếu dùng tọa độ mặc định.
+
+---
+
 ## [2026-06-24] - Cập nhật hiển thị Nguy cơ mưa hôm nay trên trang Thời tiết.
 
 ### Changed

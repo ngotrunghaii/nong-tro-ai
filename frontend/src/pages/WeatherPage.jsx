@@ -4,16 +4,38 @@ import {
 } from 'lucide-react';
 import { mockWeatherData } from './weatherMockData';
 import { getWeatherOverview } from '../services/weatherService';
+import apiClient from '../services/apiClient';
 
 export default function WeatherPage() {
-  const [selectedArea, setSelectedArea] = useState('b');
+  const [areas, setAreas] = useState([]);
+  const [selectedArea, setSelectedArea] = useState('');
   const [forecastDaysSelect, setForecastDaysSelect] = useState('5');
   const [weatherData, setWeatherData] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isUpdating, setIsUpdating] = useState(false);
   const [error, setError] = useState(null);
   
-  const areas = mockWeatherData.areas;
+  useEffect(() => {
+    const fetchAreas = async () => {
+      try {
+        const response = await apiClient.get('/cultivation-areas');
+        if (response.data?.data?.items && response.data.data.items.length > 0) {
+          setAreas(response.data.data.items);
+          setSelectedArea(response.data.data.items[0].id);
+        } else {
+          setAreas([]);
+          // Fetch default weather if no areas
+          fetchWeather();
+        }
+      } catch (err) {
+        console.error('Failed to fetch areas:', err);
+        setAreas([]);
+        fetchWeather();
+      }
+    };
+    fetchAreas();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const fetchWeather = async (showUpdating = false) => {
     if (showUpdating) {
@@ -24,8 +46,11 @@ export default function WeatherPage() {
     setError(null);
 
     try {
-      const selectedAreaName = areas.find(a => a.id === selectedArea)?.name || 'Bến chò';
-      const response = await getWeatherOverview({ locationName: selectedAreaName });
+      const params = {};
+      if (selectedArea) {
+        params.cultivationAreaId = selectedArea;
+      }
+      const response = await getWeatherOverview(params);
       if (response.success) {
         setWeatherData(response.data);
       } else {
@@ -41,7 +66,9 @@ export default function WeatherPage() {
   };
 
   useEffect(() => {
-    fetchWeather();
+    if (selectedArea) {
+      fetchWeather();
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedArea]);
 
@@ -145,6 +172,13 @@ export default function WeatherPage() {
         </div>
       )}
 
+      {weatherData?.location?.warning && !error && (
+        <div className="bg-amber-50 border border-amber-200 text-amber-700 px-4 py-3 rounded-xl flex items-start gap-3">
+          <MapPin className="w-5 h-5 shrink-0 mt-0.5 text-amber-500" />
+          <div className="text-sm font-medium">{weatherData.location.warning}</div>
+        </div>
+      )}
+
       {/* ── HEADER ───────────────────────────────────────────────────────────── */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white/50 p-1">
         <div className="flex items-start gap-4">
@@ -172,9 +206,13 @@ export default function WeatherPage() {
               onChange={(e) => setSelectedArea(e.target.value)}
               className="bg-transparent border-none text-sm font-medium text-slate-700 focus:ring-0 cursor-pointer p-0 pr-6"
             >
-              {areas.map(area => (
-                <option key={area.id} value={area.id}>{area.name}</option>
-              ))}
+              {areas.length > 0 ? (
+                areas.map(area => (
+                  <option key={area.id} value={area.id}>{area.name}</option>
+                ))
+              ) : (
+                <option value="">Bến chò (Mặc định)</option>
+              )}
             </select>
           </div>
           <div className="flex items-center bg-white border border-slate-200 rounded-xl shadow-sm px-3 py-1.5 h-10">
