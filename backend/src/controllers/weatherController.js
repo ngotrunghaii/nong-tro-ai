@@ -1,0 +1,168 @@
+import { getWeatherData } from '../services/weatherService.js';
+
+export const getWeatherOverview = async (req, res) => {
+  try {
+    const lat = req.query.lat || 11.31;
+    const lon = req.query.lon || 106.08;
+    const locationName = req.query.locationName || "Bến chò";
+
+    const weatherData = await getWeatherData(lat, lon);
+    const { current, forecast } = weatherData;
+
+    // --- Parse Current Weather ---
+    const temp = Math.round(current.main?.temp ?? 0);
+    const feelsLike = Math.round(current.main?.feels_like ?? 0);
+    const humidity = current.main?.humidity ?? 0;
+    const pressure = current.main?.pressure ?? 0;
+    const windSpeed = Math.round((current.wind?.speed || 0) * 3.6); // m/s to km/h
+    
+    // OpenWeatherMap 'current' doesn't explicitly return rain chance. Use 'pop' from the first forecast item, or default to 0.
+    const rainChance = forecast?.list && forecast.list.length > 0 ? Math.round((forecast.list[0].pop || 0) * 100) : 0;
+    
+    const description = current.weather?.[0]?.description || "Không rõ";
+    const icon = current.weather?.[0]?.icon || null;
+    const sunrise = current.sys?.sunrise;
+    const sunset = current.sys?.sunset;
+
+    // --- Generate Recommendations & Alerts based on rules ---
+    const recommendations = [];
+    const alerts = [];
+
+    if (rainChance >= 60) {
+      recommendations.push({
+        level: "high",
+        title: "Tránh phun thuốc trong 6 giờ tới",
+        description: "Khả năng mưa cao, phun thuốc sau 14:00 sẽ hiệu quả hơn."
+      });
+      alerts.push({
+        level: "high",
+        title: "Mưa lớn",
+        description: "Khả năng mưa cao, chú ý ngập úng hoặc rửa trôi phân bón."
+      });
+    }
+
+    if (humidity >= 75) {
+      recommendations.push({
+        level: "medium",
+        title: "Theo dõi sâu bệnh",
+        description: "Độ ẩm cao dễ phát sinh nấm bệnh, sâu cuốn lá."
+      });
+    }
+
+    if (temp >= 34) {
+      recommendations.push({
+        level: "medium",
+        title: "Tránh tưới giữa trưa",
+        description: "Nhiệt độ cao, tưới giữa trưa dễ làm cây bị sốc nhiệt."
+      });
+    }
+
+    if (windSpeed >= 20) {
+      recommendations.push({
+        level: "high",
+        title: "Không phun thuốc",
+        description: "Gió mạnh dễ làm thuốc bay xa, giảm hiệu quả và ảnh hưởng môi trường."
+      });
+    }
+
+    if (rainChance < 40 && temp < 34) {
+      recommendations.push({
+        level: "low",
+        title: "Có thể bón phân hoặc làm cỏ",
+        description: "Thời tiết thuận lợi cho các hoạt động chăm sóc cây trồng."
+      });
+    }
+
+    // --- Parse Forecast (group by day) ---
+    const dailyForecastMap = new Map();
+    const todayStr = new Date().toISOString().split('T')[0];
+
+    if (forecast && Array.isArray(forecast.list)) {
+      forecast.list.forEach(item => {
+        const dateStr = item.dt_txt?.split(' ')[0]; // YYYY-MM-DD
+        if (!dateStr) return;
+        
+        if (!dailyForecastMap.has(dateStr)) {
+          dailyForecastMap.set(dateStr, {
+            date: dateStr,
+            label: dateStr === todayStr ? "Hôm nay" : dateStr.split('-').slice(1).reverse().join('/'), // DD/MM
+            description: item.weather?.[0]?.description || "Không rõ",
+            tempMin: item.main?.temp_min ?? temp,
+            tempMax: item.main?.temp_max ?? temp,
+            rainChance: item.pop || 0
+          });
+        } else {
+          const dayData = dailyForecastMap.get(dateStr);
+          dayData.tempMin = Math.min(dayData.tempMin, item.main?.temp_min ?? dayData.tempMin);
+          dayData.tempMax = Math.max(dayData.tempMax, item.main?.temp_max ?? dayData.tempMax);
+          dayData.rainChance = Math.max(dayData.rainChance, item.pop || 0);
+        }
+      });
+    }
+
+    // Convert map to array and limit to 5 days
+    const forecastDays = Array.from(dailyForecastMap.values()).slice(0, 5).map(day => {
+      // Add suggestion for each day
+      let suggestion = "Thời tiết ổn định";
+      const rc = Math.round((day.rainChance || 0) * 100);
+      if (rc >= 60) suggestion = "Tránh phun thuốc";
+      else if (rc >= 40) suggestion = "Theo dõi độ ẩm đất";
+      else if (day.tempMax >= 34) suggestion = "Tưới nước bổ sung";
+      else suggestion = "Thích hợp chăm sóc cây";
+
+      return {
+        ...day,
+        tempMin: Math.round(day.tempMin),
+        tempMax: Math.round(day.tempMax),
+        rainChance: rc,
+        suggestion
+      };
+    });
+
+    const now = new Date();
+    const formattedDate = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}, ${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth()+1).padStart(2, '0')}/${now.getFullYear()}`;
+
+    // --- Format Response ---
+    res.json({
+      success: true,
+      message: "Lấy dữ liệu thời tiết thành công.",
+      data: {
+        location: {
+          name: locationName,
+          lat: parseFloat(lat),
+          lon: parseFloat(lon)
+        },
+        current: {
+          temperature: temp,
+          feelsLike: feelsLike,
+          humidity: humidity,
+          pressure: pressure,
+          windSpeed: windSpeed,
+          rainChance: rainChance,
+          description: description,
+          icon: icon,
+          sunrise: sunrise,
+          sunset: sunset
+        },
+        forecastDays: forecastDays,
+        recommendations: recommendations,
+        alerts: alerts,
+        updatedAt: formattedDate
+      }
+    });
+
+  } catch (error) {
+    console.error("[WeatherController] Error:", error.message);
+    if (error.message === 'MISSING_API_KEY') {
+      return res.status(500).json({
+        success: false,
+        message: "Thiếu cấu hình OPENWEATHER_API_KEY."
+      });
+    }
+    
+    res.status(500).json({
+      success: false,
+      message: "Không thể lấy dữ liệu thời tiết, vui lòng thử lại sau."
+    });
+  }
+};

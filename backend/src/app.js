@@ -8,6 +8,7 @@ import seasonRoutes from './routes/season.routes.js';
 import expenseRoutes from './routes/expense.routes.js';
 import harvestRoutes from './routes/harvest.routes.js';
 import farmingLogRoutes from './routes/farmingLog.routes.js';
+import weatherRoutes from './routes/weatherRoutes.js';
 import { notFound, errorMiddleware } from './middleware/errorMiddleware.js';
 
 const app = express();
@@ -26,6 +27,7 @@ app.use('/api/cultivation-areas/:cultivationAreaId/seasons', seasonRoutes);
 app.use('/api/cultivation-areas', expenseRoutes);
 app.use('/api/cultivation-areas', harvestRoutes);
 app.use('/api/cultivation-areas', farmingLogRoutes);
+app.use('/api/weather', weatherRoutes);
 
 // Error Handling
 app.use(notFound);

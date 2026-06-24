@@ -107,6 +107,26 @@ Dùng khi liên quan đến bảo mật:
 
 ## 4. Changelog
 
+## [2026-06-24] - Sửa lỗi backend weather API và xử lý dữ liệu OpenWeather an toàn hơn.
+
+### Fixed
+- Backend: Sửa `weatherService.js` để xử lý lỗi API forecast một cách an toàn mà không làm sập API current weather, thêm log lỗi chi tiết không chứa API key.
+- Backend: Cập nhật `weatherController.js` với logic parse dữ liệu chặt chẽ hơn cho các thuộc tính `current` và `forecast` để tránh lỗi sập server khi OpenWeather trả thiếu dữ liệu.
+- Backend: API `GET /api/weather/overview` giờ đây trả về thành công kèm theo current weather ngay cả khi forecast gặp lỗi.
+
+---
+
+## [2026-06-23] - Thêm backend API thời tiết tích hợp OpenWeatherMap.
+
+### Added
+- Backend: Thêm `weatherService.js` để gọi API lấy thời tiết hiện tại và dự báo 5 ngày từ OpenWeatherMap.
+- Backend: Thêm `weatherController.js` với logic phân tích dữ liệu, tự động tạo khuyến nghị canh tác (dựa trên mưa, độ ẩm, nhiệt độ, gió) và cảnh báo.
+- Backend: Thêm API `GET /api/weather/overview` lấy thông tin tổng quan, hỗ trợ param `lat`, `lon`, `locationName` (fallback mặc định Bến chò).
+- Backend: Cập nhật `.env.example` với biến `OPENWEATHER_API_KEY`.
+- Backend: Mount route `/api/weather` vào `app.js`.
+
+---
+
 ## [2026-06-23] - Nâng cấp giao diện Thời tiết: Thân thiện, sinh động và nghiệp vụ hơn.
 
 ### Changed
