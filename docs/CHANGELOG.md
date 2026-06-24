@@ -107,6 +107,34 @@ Dùng khi liên quan đến bảo mật:
 
 ## 4. Changelog
 
+## [2026-06-24] - Cập nhật hiển thị Nguy cơ mưa hôm nay trên trang Thời tiết.
+
+### Changed
+- Frontend: Cập nhật biến `rainChanceToday` lấy giá trị lớn nhất giữa xác suất mưa hiện tại và dự báo mưa lớn nhất trong ngày để hiển thị thông tin chính xác.
+- Frontend: Đổi label card chỉ số từ "Khả năng mưa" thành "Nguy cơ mưa hôm nay" để người nông dân dễ hiểu và không thấy mâu thuẫn với thông số dự báo mưa.
+
+---
+
+## [2026-06-24] - Cập nhật logic khuyến nghị và cảnh báo thời tiết.
+
+### Changed
+- Backend: Sửa logic khuyến nghị thời tiết để xét cả dự báo mưa trong ngày (lấy giá trị lớn nhất giữa hiện tại và dự báo lượng mưa cao nhất trong ngày).
+- Backend: Cập nhật các mức cảnh báo và gợi ý canh tác chi tiết hơn dựa trên rủi ro mưa, độ ẩm, nhiệt độ và sức gió theo đúng nghiệp vụ nông nghiệp (tránh phun thuốc, theo dõi nấm bệnh, tưới đúng giờ, v.v.).
+- Backend: Parse dữ liệu dự báo 5 ngày trước khi tạo khuyến nghị để lấy được thông tin bao quát hơn về ngày hôm nay.
+
+---
+
+## [2026-06-24] - Nối giao diện trang Thời tiết với API backend thật.
+
+### Changed
+- Frontend: Tạo `weatherService.js` để gọi API lấy thời tiết.
+- Frontend: Cập nhật `WeatherPage.jsx` để gọi API `GET /api/weather/overview` thông qua `weatherService` thay vì dùng dữ liệu mock.
+- Frontend: Thay thế dữ liệu mẫu bằng dữ liệu thật từ API OpenWeather, bao gồm thời tiết hiện tại, dự báo 5 ngày, cảnh báo và gợi ý canh tác.
+- Frontend: Hiển thị trạng thái loading khi đang lấy dữ liệu và trạng thái lỗi (kèm dữ liệu mẫu fallback) nếu API gọi thất bại.
+- Frontend: Gắn sự kiện `Cập nhật` để tải lại dữ liệu thời tiết thực tế.
+
+---
+
 ## [2026-06-24] - Sửa lỗi backend weather API và xử lý dữ liệu OpenWeather an toàn hơn.
 
 ### Fixed
