@@ -220,8 +220,8 @@ export default function AIDiagnosisPage() {
     setDiagnosisResult(null);
     setDiagnosisSource(null);
 
-    // Sau 8 giây hiển thị cảnh báo hơi lâu
-    slowTimerRef.current = setTimeout(() => setAnalyzingTooLong(true), 8000);
+    // Sau 10 giây hiển thị cảnh báo hơi lâu
+    slowTimerRef.current = setTimeout(() => setAnalyzingTooLong(true), 10000);
 
     try {
       const res = await createAiDiagnosis(formData);
@@ -484,8 +484,17 @@ export default function AIDiagnosisPage() {
                   placeholder="Ví dụ: Lá bị vàng, có đốm nâu, cây phát triển chậm..."
                   className="w-full px-3 py-2.5 bg-white border border-slate-200 rounded-xl text-sm text-slate-700 placeholder-slate-400 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100 outline-none transition-all resize-none disabled:opacity-60"
                 />
-                <div className="text-right text-xs text-slate-400 mt-1">
-                  {symptoms.length}/300
+                <div className="flex justify-between items-start mt-1">
+                  <div className="flex-1">
+                    {!symptoms.trim() && (
+                      <p className="text-[11px] text-amber-600 font-medium italic">
+                        * Bạn nên mô tả thêm triệu chứng để AI chẩn đoán chính xác hơn.
+                      </p>
+                    )}
+                  </div>
+                  <div className="text-right text-xs text-slate-400 ml-4 shrink-0">
+                    {symptoms.length}/300
+                  </div>
                 </div>
               </div>
 
@@ -515,6 +524,13 @@ export default function AIDiagnosisPage() {
                   </>
                 )}
               </button>
+
+              {/* Gợi ý thêm */}
+              <div className="pt-2 text-center">
+                <p className="text-xs text-slate-500 italic">
+                  Để kết quả chính xác hơn, nên tải 2–3 ảnh rõ: toàn cây, cận cảnh vùng bệnh và mặt dưới lá.
+                </p>
+              </div>
             </div>
           </div>
         </div>
@@ -531,9 +547,9 @@ export default function AIDiagnosisPage() {
                 <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold tracking-wider
                   ${diagnosisSource === 'ai-vision'
                     ? 'bg-emerald-100 text-emerald-700'
-                    : 'bg-amber-100 text-amber-700'}`}
+                    : 'bg-slate-100 text-slate-600'}`}
                 >
-                  {diagnosisSource === 'ai-vision' ? '✦ AI Vision' : '⚡ Dự phòng'}
+                  {diagnosisSource === 'ai-vision' ? '✦ AI Vision' : '⚡ AI tạm thời không khả dụng'}
                 </span>
               )}
             </div>
@@ -573,36 +589,37 @@ export default function AIDiagnosisPage() {
               {diagnosisResult && !isAnalyzing && (
                 <>
                   {/* Cảnh báo fallback */}
-                  {diagnosisSource === 'rule-based-fallback' && (
-                    <div className="flex items-start gap-2.5 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3.5">
+                  {diagnosisSource === 'ai-unavailable' && (
+                    <div className="flex items-start gap-2.5 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3.5 mb-5">
                       <AlertTriangle size={16} className="text-amber-500 shrink-0 mt-0.5" />
                       <div>
                         <p className="text-xs font-bold text-amber-800 mb-0.5">
-                          Chẩn đoán dự phòng
+                          Hệ thống chưa thể chẩn đoán
                         </p>
                         <p className="text-xs text-amber-700 leading-relaxed">
-                          Gemini AI đang quá tải hoặc tạm thời không khả dụng. Hệ thống đang dùng chẩn đoán dự phòng dựa trên mô tả triệu chứng — kết quả có thể kém chính xác hơn. Hãy thử lại sau vài phút để nhận kết quả AI Vision chính xác hơn.
+                          AI Vision đang quá tải hoặc không phản hồi nên hệ thống chưa thể chẩn đoán chính xác từ ảnh này.
                         </p>
                       </div>
                     </div>
                   )}
 
                   {/* Summary Box */}
-                  <div className="bg-amber-50/70 border border-amber-200/60 rounded-xl p-5">
+                  <div className={`border rounded-xl p-5 ${diagnosisSource === 'ai-unavailable' ? 'bg-slate-50/70 border-slate-200' : 'bg-amber-50/70 border-amber-200/60'}`}>
                     <div className="flex items-start gap-3 mb-4">
-                      <div className="w-9 h-9 rounded-full bg-amber-100 flex items-center justify-center shrink-0">
-                        <AlertTriangle size={18} className="text-amber-600" />
+                      <div className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${diagnosisSource === 'ai-unavailable' ? 'bg-slate-200' : 'bg-amber-100'}`}>
+                        <AlertTriangle size={18} className={diagnosisSource === 'ai-unavailable' ? 'text-slate-500' : 'text-amber-600'} />
                       </div>
                       <div className="flex-1">
-                        <p className="text-sm font-bold text-amber-900 mb-0.5">
+                        <p className={`text-sm font-bold mb-0.5 ${diagnosisSource === 'ai-unavailable' ? 'text-slate-800' : 'text-amber-900'}`}>
                           {diagnosisResult.status}
                         </p>
-                        <p className="text-xs text-amber-700/80">
+                        <p className={`text-xs ${diagnosisSource === 'ai-unavailable' ? 'text-slate-600' : 'text-amber-700/80'}`}>
                           {diagnosisResult.mainDiagnosis}
                         </p>
                       </div>
                     </div>
 
+                    {diagnosisSource !== 'ai-unavailable' && (
                     <div className="grid grid-cols-3 gap-3">
                       <div className="bg-white/60 rounded-lg p-3 text-center border border-amber-100/80">
                         <p className="text-[10px] font-medium text-slate-500 uppercase tracking-wider mb-1">Nguyên nhân</p>
@@ -619,10 +636,11 @@ export default function AIDiagnosisPage() {
                         <p className="text-lg font-black text-emerald-700">{diagnosisResult.confidence}%</p>
                       </div>
                     </div>
+                    )}
                   </div>
 
                   {/* 3 Khả năng nghi ngờ */}
-                  {diagnosisResult.diseaseCandidates?.length > 0 && (
+                  {diagnosisResult.diseaseCandidates?.length > 0 && diagnosisSource !== 'ai-unavailable' && (
                     <div className="bg-slate-50/50 border border-slate-100 rounded-xl p-5">
                       <h3 className="text-sm font-bold text-slate-800 mb-3 flex items-center">
                         <Bug size={15} className="mr-2 text-rose-400" />
@@ -806,14 +824,22 @@ export default function AIDiagnosisPage() {
                       {item.cropType}
                     </td>
                     <td className="px-6 py-4 text-slate-700 font-medium max-w-[180px]">
-                      <span className="line-clamp-2">{item.result?.mainDiagnosis || '—'}</span>
+                      <span className="line-clamp-2">
+                        {item.source === 'ai-unavailable' ? 'AI chưa khả dụng' : (item.result?.mainDiagnosis || '—')}
+                      </span>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
-                      <SeverityBadge severity={item.result?.severity} />
+                      {item.source === 'ai-unavailable' ? (
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold tracking-wider bg-slate-100 text-slate-500 border border-slate-200">
+                          Chưa chẩn đoán
+                        </span>
+                      ) : (
+                        <SeverityBadge severity={item.result?.severity} />
+                      )}
                     </td>
                     <td className="px-6 py-4 text-center">
                       <span className="text-sm font-bold text-slate-700">
-                        {item.result?.confidence != null ? `${item.result.confidence}%` : '—'}
+                        {item.source === 'ai-unavailable' ? '—' : (item.result?.confidence != null ? `${item.result.confidence}%` : '—')}
                       </span>
                     </td>
                     <td className="px-6 py-4 text-center">

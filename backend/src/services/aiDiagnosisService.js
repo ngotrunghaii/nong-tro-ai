@@ -9,104 +9,27 @@ const OVERLOAD_CODES = [429, 500, 503, 504];
 // Timeout tổng cho toàn bộ AI Vision (ms)
 const AI_TOTAL_TIMEOUT_MS = 12000;
 
-// ─── Rule-Based Fallback ───────────────────────────────────────────────────────
+// ─── AI Unavailable Fallback ───────────────────────────────────────────────────
 
-const ruleBasedFallback = (cropType, symptomDescription) => {
-  const desc = (symptomDescription || '').toLowerCase().trim();
-
-  const highKeywords = ['sâu', 'cuốn lá', 'đục thân'];
-  const mediumKeywords = ['vàng', 'đốm', 'nâu', 'nấm'];
-
-  if (!desc) {
-    return {
-      status: 'Cần kiểm tra thêm',
-      severity: 'low',
-      mainDiagnosis: 'Chưa đủ dữ liệu để kết luận chính xác',
-      possibleCause:
-        'AI Vision tạm thời chưa khả dụng, hệ thống chỉ có thể đưa ra nhận định dự phòng.',
-      confidence: 40,
-      diseaseCandidates: [],
-      observations: [
-        'Không có mô tả triệu chứng đi kèm.',
-        'Hệ thống AI Vision đang tạm thời quá tải.',
-      ],
-      recommendations: [
-        'Thử lại sau vài phút để AI Vision phân tích ảnh chính xác hơn.',
-        'Bổ sung mô tả triệu chứng cụ thể để nhận kết quả dự phòng tốt hơn.',
-        'Theo dõi cây thêm vài ngày và ghi lại các thay đổi.',
-      ],
-      preventionTips: ['Kiểm tra cây định kỳ mỗi tuần'],
-      whenToAskExpert: 'Nếu cây có dấu hiệu suy yếu rõ rệt hoặc bệnh lan nhanh.',
-      disclaimer: DISCLAIMER,
-    };
-  }
-
-  if (highKeywords.some((kw) => desc.includes(kw))) {
-    return {
-      status: 'Có dấu hiệu sâu hại',
-      severity: 'high',
-      mainDiagnosis: 'Sâu hại cây trồng',
-      possibleCause: 'Sâu hại tấn công cây trồng',
-      confidence: 58,
-      diseaseCandidates: [
-        {
-          name: 'Sâu cuốn lá / đục thân',
-          confidence: 58,
-          reason: 'Mô tả triệu chứng có dấu hiệu sâu hại điển hình',
-        },
-      ],
-      observations: ['Triệu chứng phù hợp với dấu hiệu sâu hại'],
-      recommendations: [
-        'Kiểm tra cây ngay để phát hiện sâu',
-        'Cân nhắc dùng thuốc trừ sâu sinh học',
-        'Cắt tỉa phần cây bị hại',
-        'Tham khảo kỹ thuật viên nông nghiệp',
-      ],
-      preventionTips: ['Vệ sinh vườn thường xuyên', 'Theo dõi dấu hiệu sâu bệnh định kỳ'],
-      whenToAskExpert: 'Ngay khi phát hiện sâu, hoặc bệnh lan nhanh.',
-      disclaimer: DISCLAIMER,
-    };
-  }
-
-  if (mediumKeywords.some((kw) => desc.includes(kw))) {
-    return {
-      status: 'Có dấu hiệu cần chú ý',
-      severity: 'medium',
-      mainDiagnosis: 'Nấm lá / bệnh đốm lá',
-      possibleCause: 'Độ ẩm cao hoặc nấm bệnh trên lá',
-      confidence: 60,
-      diseaseCandidates: [
-        { name: 'Nấm lá', confidence: 60, reason: 'Triệu chứng vàng/đốm/nâu phù hợp với bệnh nấm' },
-        { name: 'Thiếu dinh dưỡng', confidence: 35, reason: 'Lá vàng có thể do thiếu chất' },
-      ],
-      observations: ['Lá có dấu hiệu đổi màu', 'Có thể có vùng đốm bất thường'],
-      recommendations: [
-        'Tạm giảm tưới nước',
-        'Cắt bỏ lá bệnh nếu lan rộng',
-        'Theo dõi thêm 2-3 ngày',
-        'Cân nhắc phun thuốc nấm nếu cần',
-      ],
-      preventionTips: ['Giữ vườn thông thoáng', 'Không tưới lên lá vào chiều tối'],
-      whenToAskExpert: 'Nếu bệnh lan rộng hoặc không cải thiện sau 3-5 ngày.',
-      disclaimer: DISCLAIMER,
-    };
-  }
-
+const aiUnavailableFallback = () => {
   return {
-    status: 'Cần thêm thông tin',
+    status: 'AI Vision tạm thời không khả dụng',
     severity: 'low',
-    mainDiagnosis: 'Chưa đủ dữ liệu để kết luận',
-    possibleCause: 'Chưa xác định được nguyên nhân rõ ràng',
-    confidence: 40,
+    mainDiagnosis: 'Chưa thể chẩn đoán từ ảnh',
+    possibleCause:
+      'Hệ thống AI Vision đang quá tải hoặc không phản hồi, không nên đưa ra kết luận dựa trên dự phòng.',
+    confidence: 0,
     diseaseCandidates: [],
-    observations: ['Không đủ thông tin để phân tích chính xác'],
+    observations: ['Chưa có kết quả phân tích hình ảnh từ AI Vision.'],
     recommendations: [
-      'Cung cấp thêm ảnh rõ nét của lá / thân / quả bị bệnh',
-      'Mô tả chi tiết hơn triệu chứng quan sát được',
-      'Theo dõi cây thêm vài ngày',
+      'Thử phân tích lại sau vài phút.',
+      'Chụp ảnh rõ hơn ở vùng lá/thân/quả bị bệnh.',
+      'Bổ sung mô tả triệu chứng như màu lá, đốm bệnh, sâu hại, thời gian xuất hiện.',
+      'Liên hệ kỹ thuật viên nếu cây bệnh lan nhanh.',
     ],
-    preventionTips: ['Kiểm tra cây định kỳ mỗi tuần'],
-    whenToAskExpert: 'Nếu thấy cây có dấu hiệu suy yếu rõ rệt.',
+    preventionTips: [],
+    whenToAskExpert:
+      'Nếu cây héo nhanh, bệnh lan rộng hoặc ảnh hưởng năng suất, nên hỏi kỹ thuật viên nông nghiệp.',
     disclaimer: DISCLAIMER,
   };
 };
@@ -129,37 +52,41 @@ const extractJsonFromText = (text) => {
   }
 };
 
-// ─── Build Gemini Prompt (compact, limits output length) ──────────────────────
+// ─── Build Gemini Prompt (strict precision) ───────────────────────────────────
 
-const buildPrompt = (cropType, symptomDescription, weatherContext) => {
-  const weatherInfo = weatherContext
-    ? `\nThời tiết: ${JSON.stringify(weatherContext)}`
+const buildPrompt = (cropType, symptomDescription, weatherContext, areaContext) => {
+  const weatherInfo = weatherContext ? `\nThời tiết: ${JSON.stringify(weatherContext)}` : '';
+  const areaInfo = areaContext ? `\nKhu canh tác: ${areaContext}` : '';
+  const symptomWarning = !symptomDescription 
+    ? `\nLƯU Ý: Người dùng không cung cấp mô tả triệu chứng, hãy cực kỳ cẩn trọng khi phân tích ảnh.` 
     : '';
 
-  return `Bạn là trợ lý AI chẩn đoán sâu bệnh cây trồng cho nông dân Việt Nam.
+  return `Bạn là trợ lý AI hỗ trợ nông nghiệp cho nông dân Việt Nam. Hãy phân tích ảnh cây trồng một cách thận trọng.
 
-Phân tích ảnh cây (${cropType})${
-    symptomDescription ? `, triệu chứng: "${symptomDescription}"` : ''
-  }.${weatherInfo}
+Dữ liệu đầu vào:
+- Cây trồng: ${cropType}${areaInfo}${
+    symptomDescription ? `\n- Triệu chứng: "${symptomDescription}"` : ''
+  }${weatherInfo}${symptomWarning}
 
-Quy tắc:
-- Không khẳng định tuyệt đối.
-- Tối đa 3 khả năng bệnh, theo xác suất giảm dần.
-- Giải pháp ban đầu an toàn, ngắn gọn.
-- Kết quả chỉ mang tính tham khảo.
+Quy tắc bắt buộc:
+1. KHÔNG đoán bừa. Nếu ảnh mờ, không thấy rõ bệnh, hoặc không đủ dữ liệu, hãy trả về mainDiagnosis = "Không đủ dữ liệu để kết luận" và confidence <= 40.
+2. KHÔNG khẳng định tuyệt đối. Chỉ đưa ra nhận định có cơ sở.
+3. Nếu có đủ dữ liệu, BẮT BUỘC đưa ra 3 khả năng bệnh nghi ngờ (diseaseCandidates) và nêu lý do vì sao nghi bệnh đó.
+4. Ưu tiên an toàn, đưa ra giải pháp xử lý ban đầu. KHÔNG khuyến cáo thuốc hóa học cụ thể nếu không chắc chắn.
+5. Nếu cần thêm dữ liệu, yêu cầu rõ trong recommendations.
 
-Trả về DUY NHẤT JSON (không markdown, không text ngoài JSON):
+Trả về DUY NHẤT JSON thuần (không markdown, không text ngoài JSON):
 {
-  "status": "chuỗi ngắn",
+  "status": "Mô tả ngắn gọn trạng thái",
   "severity": "low|medium|high",
-  "mainDiagnosis": "chuỗi ngắn",
-  "possibleCause": "chuỗi ngắn",
+  "mainDiagnosis": "Chẩn đoán chính hoặc 'Không đủ dữ liệu để kết luận'",
+  "possibleCause": "Nguyên nhân có thể",
   "confidence": 0-100,
-  "diseaseCandidates": [{"name":"","confidence":0,"reason":"ngắn"}],
-  "observations": ["tối đa 4 dòng"],
-  "recommendations": ["tối đa 4 dòng"],
-  "preventionTips": ["tối đa 3 dòng"],
-  "whenToAskExpert": "chuỗi ngắn",
+  "diseaseCandidates": [{"name":"Tên bệnh","confidence":0,"reason":"Lý do ngắn"}],
+  "observations": ["Các quan sát thực tế (tối đa 4)"],
+  "recommendations": ["Khuyến nghị xử lý (tối đa 4)"],
+  "preventionTips": ["Mẹo phòng ngừa (tối đa 3)"],
+  "whenToAskExpert": "Khi nào cần gọi chuyên gia",
   "disclaimer": "Kết quả chỉ mang tính tham khảo, không thay thế tư vấn chuyên gia nông nghiệp."
 }`;
 };
@@ -182,7 +109,7 @@ const isOverloadError = (err) => {
   );
 };
 
-// ─── Call one Gemini model (single attempt, no retry) ─────────────────────────
+// ─── Call one Gemini model (single attempt) ───────────────────────────────────
 
 const callGeminiOnce = async (ai, modelName, prompt, base64Image, mimeType) => {
   console.log(`[aiDiagnosis] Calling: ${modelName}`);
@@ -209,7 +136,7 @@ const callGeminiOnce = async (ai, modelName, prompt, base64Image, mimeType) => {
   if (!parsed.disclaimer) parsed.disclaimer = DISCLAIMER;
   if (!['low', 'medium', 'high'].includes(parsed.severity)) parsed.severity = 'medium';
 
-  // Giới hạn độ dài mảng để nhẹ response
+  // Giới hạn độ dài mảng
   if (Array.isArray(parsed.recommendations)) parsed.recommendations = parsed.recommendations.slice(0, 4);
   if (Array.isArray(parsed.diseaseCandidates)) parsed.diseaseCandidates = parsed.diseaseCandidates.slice(0, 3);
   if (Array.isArray(parsed.observations)) parsed.observations = parsed.observations.slice(0, 4);
@@ -222,7 +149,6 @@ const callGeminiOnce = async (ai, modelName, prompt, base64Image, mimeType) => {
 
 const tryModelsWithTimeout = (ai, models, prompt, base64Image, mimeType) => {
   return new Promise((resolve, reject) => {
-    // Hard timeout cho toàn bộ quá trình AI
     const timeoutHandle = setTimeout(() => {
       reject(new Error('AI_TIMEOUT'));
     }, AI_TOTAL_TIMEOUT_MS);
@@ -243,9 +169,8 @@ const tryModelsWithTimeout = (ai, models, prompt, base64Image, mimeType) => {
         const overloaded = isOverloadError(err);
         const errCode = err.status ?? err.statusCode ?? 'unknown';
         console.warn(
-          `[aiDiagnosis] ${modelName} failed [${errCode}]${overloaded ? ' (overloaded)' : ''}.${index + 1 < models.length ? ` Switching to next model...` : ' No more models.'}`
+          `[aiDiagnosis] ${modelName} failed [${errCode}]${overloaded ? ' (overloaded)' : ''}.${index + 1 < models.length ? ' Switching to next model...' : ' No more models.'}`
         );
-        // Chuyển model tiếp theo ngay, không delay
         await tryNext(index + 1);
       }
     };
@@ -256,18 +181,12 @@ const tryModelsWithTimeout = (ai, models, prompt, base64Image, mimeType) => {
 
 // ─── Main Service Function ─────────────────────────────────────────────────────
 
-/**
- * Phân tích bệnh cây trồng qua ảnh Cloudinary bằng Gemini Vision.
- * - Model chính thử trước (1 lần).
- * - Nếu lỗi → chuyển model dự phòng ngay (không delay, không retry).
- * - Timeout tổng 12s.
- * - Nếu hết model hoặc timeout → rule-based fallback.
- */
 export const analyzePlantDiseaseWithGemini = async ({
   imageUrl,
   cropType,
   symptomDescription,
   weatherContext,
+  cultivationAreaName, // Thêm area context
 }) => {
   const apiKey = process.env.GEMINI_API_KEY;
 
@@ -275,8 +194,8 @@ export const analyzePlantDiseaseWithGemini = async ({
     const reason = !apiKey ? 'GEMINI_API_KEY not set' : 'No image URL';
     console.warn(`[aiDiagnosis] Skipping Gemini: ${reason}`);
     return {
-      result: ruleBasedFallback(cropType, symptomDescription),
-      source: 'rule-based-fallback',
+      result: aiUnavailableFallback(),
+      source: 'ai-unavailable',
       aiModel: null,
       rawAiResponse: null,
     };
@@ -284,16 +203,14 @@ export const analyzePlantDiseaseWithGemini = async ({
 
   const primaryModel = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
   const fallbackModel = process.env.GEMINI_FALLBACK_MODEL || 'gemini-2.0-flash';
-
-  // Danh sách model thử theo thứ tự, loại trùng
   const modelsToTry = [...new Set([primaryModel, fallbackModel])];
 
-  // Tải ảnh một lần
-  let base64Image, mimeType;
+  let base64Image, mimeType, contentLength = 0;
   try {
     const imageResponse = await fetch(imageUrl);
     if (!imageResponse.ok) throw new Error(`Image fetch HTTP ${imageResponse.status}`);
-
+    
+    contentLength = Number(imageResponse.headers.get('content-length') || 0);
     const imageBuffer = await imageResponse.arrayBuffer();
     base64Image = Buffer.from(imageBuffer).toString('base64');
 
@@ -304,38 +221,58 @@ export const analyzePlantDiseaseWithGemini = async ({
   } catch (fetchErr) {
     console.error(`[aiDiagnosis] Image fetch failed: ${fetchErr.message}`);
     return {
-      result: ruleBasedFallback(cropType, symptomDescription),
-      source: 'rule-based-fallback',
+      result: aiUnavailableFallback(),
+      source: 'ai-unavailable',
       aiModel: null,
       rawAiResponse: null,
     };
   }
 
   const ai = new GoogleGenAI({ apiKey });
-  const prompt = buildPrompt(cropType, symptomDescription, weatherContext);
+  const prompt = buildPrompt(cropType, symptomDescription, weatherContext, cultivationAreaName);
 
   try {
     const { parsed, rawText, modelName } = await tryModelsWithTimeout(
       ai, modelsToTry, prompt, base64Image, mimeType
     );
 
-    console.log(`[aiDiagnosis] Success with model: ${modelName}`);
-    return {
-      result: parsed,
-      source: 'ai-vision',
-      aiModel: modelName,
-      rawAiResponse: { rawText },
-    };
+    // Validate the AI response strictness
+    // Nếu ảnh quá nhẹ, confidence cũng có thể bị giảm
+    if (contentLength > 0 && contentLength < 10240) { // < 10KB
+      parsed.confidence = Math.min(parsed.confidence, 40);
+      parsed.mainDiagnosis = parsed.mainDiagnosis || "Không đủ dữ liệu để kết luận";
+    }
+
+    const hasCandidates = parsed.diseaseCandidates && parsed.diseaseCandidates.length > 0;
+    const hasObservations = parsed.observations && parsed.observations.length > 0;
+
+    if (parsed.confidence > 0 && parsed.mainDiagnosis && (hasCandidates || hasObservations)) {
+      console.log(`[aiDiagnosis] Success with model: ${modelName}`);
+      return {
+        result: parsed,
+        source: 'ai-vision',
+        aiModel: modelName,
+        rawAiResponse: { rawText },
+      };
+    } else {
+      console.warn(`[aiDiagnosis] Model returned vague data. Marking as unavailable.`);
+      return {
+        result: aiUnavailableFallback(),
+        source: 'ai-unavailable',
+        aiModel: modelName,
+        rawAiResponse: { rawText },
+      };
+    }
   } catch (err) {
     const reason = err.message === 'AI_TIMEOUT' ? 'timeout (12s)' : 'all models failed';
-    console.error(`[aiDiagnosis] AI Vision unavailable (${reason}). Using rule-based fallback.`);
+    console.error(`[aiDiagnosis] AI Vision unavailable (${reason}). Returning ai-unavailable fallback.`);
     return {
-      result: ruleBasedFallback(cropType, symptomDescription),
-      source: 'rule-based-fallback',
+      result: aiUnavailableFallback(),
+      source: 'ai-unavailable',
       aiModel: null,
       rawAiResponse: null,
     };
   }
 };
 
-export { ruleBasedFallback };
+export { aiUnavailableFallback as ruleBasedFallback }; // Export alias in case it's used elsewhere, but ideally just remove it

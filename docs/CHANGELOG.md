@@ -107,6 +107,19 @@ Dùng khi liên quan đến bảo mật:
 
 ## 4. Changelog
 
+## [2026-06-28] - Nâng cấp độ tin cậy Chẩn đoán AI, xử lý minh bạch khi AI Vision không khả dụng.
+
+### Changed
+- Backend: Hủy bỏ `ruleBasedFallback`, thay bằng `aiUnavailableFallback`. Trả về `source = "ai-unavailable"`, `confidence = 0` thay vì cố tình đoán bừa.
+- Backend: Cải tiến Prompt nghiêm ngặt hơn — yêu cầu AI trả về "Không đủ dữ liệu để kết luận" nếu ảnh mờ/không rõ, không đoán bệnh bừa bãi.
+- Backend: Bắt buộc `diseaseCandidates` và `observations` phải có nội dung nếu AI trả kết quả thành công, nếu không sẽ chuyển sang fallback không khả dụng.
+- Backend: Giảm `confidence` xuống tối đa 40% nếu kích thước file ảnh quá nhỏ (< 10KB).
+- Frontend: Thay đổi giao diện khi `source === 'ai-unavailable'` — hiển thị badge "AI tạm thời không khả dụng", không hiển thị Confidence Ring, đổi nội dung History thành "Chưa chẩn đoán".
+- Frontend: Thêm nhắc nhở nhẹ nếu người dùng không nhập Mô tả triệu chứng, và thêm lời khuyên "Để kết quả chính xác hơn, nên tải 2-3 ảnh rõ" dưới nút Phân tích.
+- Frontend: Tăng thời gian chờ cảnh báo chậm lên 10 giây.
+
+---
+
 ## [2026-06-28] - Tối ưu tốc độ Chẩn đoán AI, chuyển model nhanh khi Gemini quá tải.
 
 ### Changed
