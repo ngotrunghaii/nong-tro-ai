@@ -3,11 +3,11 @@ import { GoogleGenAI } from '@google/genai';
 const DISCLAIMER =
   'Kết quả chỉ mang tính tham khảo, không thay thế tư vấn chuyên gia nông nghiệp.';
 
-// ─── Retry-able HTTP error codes from Gemini ──────────────────────────────────
-const RETRYABLE_CODES = [429, 500, 503];
+// Lỗi từ Gemini báo model bị quá tải — chuyển sang model khác ngay
+const OVERLOAD_CODES = [429, 500, 503, 504];
 
-// ─── Sleep helper ─────────────────────────────────────────────────────────────
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+// Timeout tổng cho toàn bộ AI Vision (ms)
+const AI_TOTAL_TIMEOUT_MS = 12000;
 
 // ─── Rule-Based Fallback ───────────────────────────────────────────────────────
 
@@ -17,7 +17,6 @@ const ruleBasedFallback = (cropType, symptomDescription) => {
   const highKeywords = ['sâu', 'cuốn lá', 'đục thân'];
   const mediumKeywords = ['vàng', 'đốm', 'nâu', 'nấm'];
 
-  // Không có mô tả triệu chứng
   if (!desc) {
     return {
       status: 'Cần kiểm tra thêm',
@@ -42,7 +41,6 @@ const ruleBasedFallback = (cropType, symptomDescription) => {
     };
   }
 
-  // Có mô tả — xử lý theo keyword
   if (highKeywords.some((kw) => desc.includes(kw))) {
     return {
       status: 'Có dấu hiệu sâu hại',
@@ -64,10 +62,7 @@ const ruleBasedFallback = (cropType, symptomDescription) => {
         'Cắt tỉa phần cây bị hại',
         'Tham khảo kỹ thuật viên nông nghiệp',
       ],
-      preventionTips: [
-        'Vệ sinh vườn thường xuyên',
-        'Theo dõi dấu hiệu sâu bệnh định kỳ',
-      ],
+      preventionTips: ['Vệ sinh vườn thường xuyên', 'Theo dõi dấu hiệu sâu bệnh định kỳ'],
       whenToAskExpert: 'Ngay khi phát hiện sâu, hoặc bệnh lan nhanh.',
       disclaimer: DISCLAIMER,
     };
@@ -81,16 +76,8 @@ const ruleBasedFallback = (cropType, symptomDescription) => {
       possibleCause: 'Độ ẩm cao hoặc nấm bệnh trên lá',
       confidence: 60,
       diseaseCandidates: [
-        {
-          name: 'Nấm lá',
-          confidence: 60,
-          reason: 'Triệu chứng vàng/đốm/nâu phù hợp với bệnh nấm',
-        },
-        {
-          name: 'Thiếu dinh dưỡng',
-          confidence: 35,
-          reason: 'Lá vàng có thể do thiếu chất',
-        },
+        { name: 'Nấm lá', confidence: 60, reason: 'Triệu chứng vàng/đốm/nâu phù hợp với bệnh nấm' },
+        { name: 'Thiếu dinh dưỡng', confidence: 35, reason: 'Lá vàng có thể do thiếu chất' },
       ],
       observations: ['Lá có dấu hiệu đổi màu', 'Có thể có vùng đốm bất thường'],
       recommendations: [
@@ -99,10 +86,7 @@ const ruleBasedFallback = (cropType, symptomDescription) => {
         'Theo dõi thêm 2-3 ngày',
         'Cân nhắc phun thuốc nấm nếu cần',
       ],
-      preventionTips: [
-        'Giữ vườn thông thoáng',
-        'Không tưới lên lá vào chiều tối',
-      ],
+      preventionTips: ['Giữ vườn thông thoáng', 'Không tưới lên lá vào chiều tối'],
       whenToAskExpert: 'Nếu bệnh lan rộng hoặc không cải thiện sau 3-5 ngày.',
       disclaimer: DISCLAIMER,
     };
@@ -134,63 +118,74 @@ const extractJsonFromText = (text) => {
     return JSON.parse(text);
   } catch (_) {
     const fenceMatch = text.match(/```(?:json)?\s*([\s\S]*?)```/);
-    if (fenceMatch) {
-      return JSON.parse(fenceMatch[1].trim());
-    }
+    if (fenceMatch) return JSON.parse(fenceMatch[1].trim());
+
     const braceStart = text.indexOf('{');
     const braceEnd = text.lastIndexOf('}');
-    if (braceStart !== -1 && braceEnd !== -1 && braceEnd > braceStart) {
+    if (braceStart !== -1 && braceEnd > braceStart) {
       return JSON.parse(text.slice(braceStart, braceEnd + 1));
     }
     throw new Error('No valid JSON found in Gemini response');
   }
 };
 
-// ─── Build Gemini Prompt ───────────────────────────────────────────────────────
+// ─── Build Gemini Prompt (compact, limits output length) ──────────────────────
 
 const buildPrompt = (cropType, symptomDescription, weatherContext) => {
   const weatherInfo = weatherContext
-    ? `\nThông tin thời tiết hiện tại: ${JSON.stringify(weatherContext)}`
+    ? `\nThời tiết: ${JSON.stringify(weatherContext)}`
     : '';
 
-  return `Bạn là trợ lý AI hỗ trợ chẩn đoán sâu bệnh cho nông dân Việt Nam.
+  return `Bạn là trợ lý AI chẩn đoán sâu bệnh cây trồng cho nông dân Việt Nam.
 
-Nhiệm vụ: Phân tích ảnh cây trồng (${cropType}) để nhận diện dấu hiệu sâu bệnh hoặc bất thường.${
-    symptomDescription
-      ? `\nNông dân mô tả triệu chứng: "${symptomDescription}"`
-      : ''
-  }${weatherInfo}
+Phân tích ảnh cây (${cropType})${
+    symptomDescription ? `, triệu chứng: "${symptomDescription}"` : ''
+  }.${weatherInfo}
 
-Nguyên tắc phân tích:
-- Không khẳng định tuyệt đối, chỉ đưa ra đánh giá có cơ sở.
-- Nếu không đủ dữ liệu, phải nói rõ cần thêm ảnh hoặc thông tin.
-- Đưa ra tối đa 3 khả năng bệnh/nguyên nhân có thể xảy ra, theo thứ tự xác suất giảm dần.
-- Đề xuất giải pháp xử lý ban đầu an toàn, ưu tiên biện pháp không hóa chất nếu có thể.
-- Kết quả chỉ mang tính tham khảo, không thay thế tư vấn chuyên gia nông nghiệp.
+Quy tắc:
+- Không khẳng định tuyệt đối.
+- Tối đa 3 khả năng bệnh, theo xác suất giảm dần.
+- Giải pháp ban đầu an toàn, ngắn gọn.
+- Kết quả chỉ mang tính tham khảo.
 
-Trả về DUY NHẤT một JSON object theo đúng schema sau, KHÔNG có markdown, KHÔNG có text bên ngoài JSON:
-
+Trả về DUY NHẤT JSON (không markdown, không text ngoài JSON):
 {
-  "status": "mô tả ngắn tình trạng cây",
-  "severity": "low | medium | high",
-  "mainDiagnosis": "chẩn đoán chính",
-  "possibleCause": "nguyên nhân có thể",
+  "status": "chuỗi ngắn",
+  "severity": "low|medium|high",
+  "mainDiagnosis": "chuỗi ngắn",
+  "possibleCause": "chuỗi ngắn",
   "confidence": 0-100,
-  "diseaseCandidates": [
-    { "name": "tên bệnh/nguyên nhân", "confidence": 0-100, "reason": "lý do" }
-  ],
-  "observations": ["quan sát 1", "quan sát 2"],
-  "recommendations": ["khuyến nghị 1", "khuyến nghị 2"],
-  "preventionTips": ["mẹo phòng bệnh 1", "mẹo phòng bệnh 2"],
-  "whenToAskExpert": "mô tả khi nào cần gọi chuyên gia",
+  "diseaseCandidates": [{"name":"","confidence":0,"reason":"ngắn"}],
+  "observations": ["tối đa 4 dòng"],
+  "recommendations": ["tối đa 4 dòng"],
+  "preventionTips": ["tối đa 3 dòng"],
+  "whenToAskExpert": "chuỗi ngắn",
   "disclaimer": "Kết quả chỉ mang tính tham khảo, không thay thế tư vấn chuyên gia nông nghiệp."
 }`;
 };
 
-// ─── Call one Gemini model (no retry) ─────────────────────────────────────────
+// ─── Detect overload errors ────────────────────────────────────────────────────
 
-const callGeminiModel = async (ai, modelName, prompt, base64Image, mimeType) => {
-  console.log(`[aiDiagnosisService] Calling model: ${modelName}`);
+const isOverloadError = (err) => {
+  const code = err.status ?? err.code ?? err.httpStatus ?? err.statusCode;
+  if (OVERLOAD_CODES.some((c) => Number(code) === c)) return true;
+  const msg = (err.message || '').toLowerCase();
+  return (
+    msg.includes('503') ||
+    msg.includes('429') ||
+    msg.includes('500') ||
+    msg.includes('504') ||
+    msg.includes('overloaded') ||
+    msg.includes('high demand') ||
+    msg.includes('quota') ||
+    msg.includes('unavailable')
+  );
+};
+
+// ─── Call one Gemini model (single attempt, no retry) ─────────────────────────
+
+const callGeminiOnce = async (ai, modelName, prompt, base64Image, mimeType) => {
+  console.log(`[aiDiagnosis] Calling: ${modelName}`);
 
   const response = await ai.models.generateContent({
     model: modelName,
@@ -202,6 +197,10 @@ const callGeminiModel = async (ai, modelName, prompt, base64Image, mimeType) => 
         ],
       },
     ],
+    // Tắt thinking để giảm latency cho flash models
+    config: {
+      thinkingConfig: { thinkingBudget: 0 },
+    },
   });
 
   const rawText = response.text ?? '';
@@ -210,55 +209,59 @@ const callGeminiModel = async (ai, modelName, prompt, base64Image, mimeType) => 
   if (!parsed.disclaimer) parsed.disclaimer = DISCLAIMER;
   if (!['low', 'medium', 'high'].includes(parsed.severity)) parsed.severity = 'medium';
 
+  // Giới hạn độ dài mảng để nhẹ response
+  if (Array.isArray(parsed.recommendations)) parsed.recommendations = parsed.recommendations.slice(0, 4);
+  if (Array.isArray(parsed.diseaseCandidates)) parsed.diseaseCandidates = parsed.diseaseCandidates.slice(0, 3);
+  if (Array.isArray(parsed.observations)) parsed.observations = parsed.observations.slice(0, 4);
+  if (Array.isArray(parsed.preventionTips)) parsed.preventionTips = parsed.preventionTips.slice(0, 3);
+
   return { parsed, rawText };
 };
 
-// ─── Call with retry ──────────────────────────────────────────────────────────
+// ─── Try models with total timeout ────────────────────────────────────────────
 
-const callWithRetry = async (
-  ai,
-  modelName,
-  prompt,
-  base64Image,
-  mimeType,
-  maxRetries = 2,
-  delayMs = 1800
-) => {
-  let lastError;
+const tryModelsWithTimeout = (ai, models, prompt, base64Image, mimeType) => {
+  return new Promise((resolve, reject) => {
+    // Hard timeout cho toàn bộ quá trình AI
+    const timeoutHandle = setTimeout(() => {
+      reject(new Error('AI_TIMEOUT'));
+    }, AI_TOTAL_TIMEOUT_MS);
 
-  for (let attempt = 1; attempt <= maxRetries + 1; attempt++) {
-    try {
-      const result = await callGeminiModel(ai, modelName, prompt, base64Image, mimeType);
-      return result;
-    } catch (err) {
-      lastError = err;
-      const code = err.status ?? err.code ?? err.httpStatus;
-      const isRetryable = RETRYABLE_CODES.some(
-        (c) => String(code) === String(c) || (err.message && err.message.includes(String(c)))
-      );
-
-      if (isRetryable && attempt <= maxRetries) {
-        console.warn(
-          `[aiDiagnosisService] Model ${modelName} error (attempt ${attempt}/${maxRetries + 1}), retrying in ${delayMs}ms... [${String(code || err.message).slice(0, 60)}]`
-        );
-        await sleep(delayMs);
-      } else {
-        // Non-retryable or last attempt — break immediately
-        break;
+    const tryNext = async (index) => {
+      if (index >= models.length) {
+        clearTimeout(timeoutHandle);
+        reject(new Error('ALL_MODELS_FAILED'));
+        return;
       }
-    }
-  }
 
-  throw lastError;
+      const modelName = models[index];
+      try {
+        const result = await callGeminiOnce(ai, modelName, prompt, base64Image, mimeType);
+        clearTimeout(timeoutHandle);
+        resolve({ ...result, modelName });
+      } catch (err) {
+        const overloaded = isOverloadError(err);
+        const errCode = err.status ?? err.statusCode ?? 'unknown';
+        console.warn(
+          `[aiDiagnosis] ${modelName} failed [${errCode}]${overloaded ? ' (overloaded)' : ''}.${index + 1 < models.length ? ` Switching to next model...` : ' No more models.'}`
+        );
+        // Chuyển model tiếp theo ngay, không delay
+        await tryNext(index + 1);
+      }
+    };
+
+    tryNext(0);
+  });
 };
 
 // ─── Main Service Function ─────────────────────────────────────────────────────
 
 /**
  * Phân tích bệnh cây trồng qua ảnh Cloudinary bằng Gemini Vision.
- * - Retry tối đa 2 lần với model chính.
- * - Nếu vẫn lỗi, thử model dự phòng 1 lần.
- * - Nếu cả hai đều lỗi, fallback sang rule-based.
+ * - Model chính thử trước (1 lần).
+ * - Nếu lỗi → chuyển model dự phòng ngay (không delay, không retry).
+ * - Timeout tổng 12s.
+ * - Nếu hết model hoặc timeout → rule-based fallback.
  */
 export const analyzePlantDiseaseWithGemini = async ({
   imageUrl,
@@ -269,8 +272,8 @@ export const analyzePlantDiseaseWithGemini = async ({
   const apiKey = process.env.GEMINI_API_KEY;
 
   if (!apiKey || !imageUrl) {
-    const reason = !apiKey ? 'GEMINI_API_KEY not set' : 'No image URL provided';
-    console.warn(`[aiDiagnosisService] Skipping Gemini: ${reason}`);
+    const reason = !apiKey ? 'GEMINI_API_KEY not set' : 'No image URL';
+    console.warn(`[aiDiagnosis] Skipping Gemini: ${reason}`);
     return {
       result: ruleBasedFallback(cropType, symptomDescription),
       source: 'rule-based-fallback',
@@ -282,13 +285,15 @@ export const analyzePlantDiseaseWithGemini = async ({
   const primaryModel = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
   const fallbackModel = process.env.GEMINI_FALLBACK_MODEL || 'gemini-2.0-flash';
 
-  // Tải ảnh một lần, dùng chung cho cả primary & fallback
+  // Danh sách model thử theo thứ tự, loại trùng
+  const modelsToTry = [...new Set([primaryModel, fallbackModel])];
+
+  // Tải ảnh một lần
   let base64Image, mimeType;
   try {
     const imageResponse = await fetch(imageUrl);
-    if (!imageResponse.ok) {
-      throw new Error(`Cannot fetch image: HTTP ${imageResponse.status}`);
-    }
+    if (!imageResponse.ok) throw new Error(`Image fetch HTTP ${imageResponse.status}`);
+
     const imageBuffer = await imageResponse.arrayBuffer();
     base64Image = Buffer.from(imageBuffer).toString('base64');
 
@@ -297,7 +302,7 @@ export const analyzePlantDiseaseWithGemini = async ({
     if (urlLower.includes('.png')) mimeType = 'image/png';
     else if (urlLower.includes('.webp')) mimeType = 'image/webp';
   } catch (fetchErr) {
-    console.error(`[aiDiagnosisService] Image fetch failed: ${fetchErr.message}`);
+    console.error(`[aiDiagnosis] Image fetch failed: ${fetchErr.message}`);
     return {
       result: ruleBasedFallback(cropType, symptomDescription),
       source: 'rule-based-fallback',
@@ -309,52 +314,28 @@ export const analyzePlantDiseaseWithGemini = async ({
   const ai = new GoogleGenAI({ apiKey });
   const prompt = buildPrompt(cropType, symptomDescription, weatherContext);
 
-  // ── Thử model chính (với retry) ────────────────────────────────────────────
   try {
-    const { parsed, rawText } = await callWithRetry(
-      ai, primaryModel, prompt, base64Image, mimeType, 2, 1800
+    const { parsed, rawText, modelName } = await tryModelsWithTimeout(
+      ai, modelsToTry, prompt, base64Image, mimeType
     );
-    console.log(`[aiDiagnosisService] Success with primary model: ${primaryModel}`);
+
+    console.log(`[aiDiagnosis] Success with model: ${modelName}`);
     return {
       result: parsed,
       source: 'ai-vision',
-      aiModel: primaryModel,
+      aiModel: modelName,
       rawAiResponse: { rawText },
     };
-  } catch (primaryErr) {
-    console.warn(
-      `[aiDiagnosisService] Primary model (${primaryModel}) exhausted all retries. Trying fallback model (${fallbackModel})...`
-    );
+  } catch (err) {
+    const reason = err.message === 'AI_TIMEOUT' ? 'timeout (12s)' : 'all models failed';
+    console.error(`[aiDiagnosis] AI Vision unavailable (${reason}). Using rule-based fallback.`);
+    return {
+      result: ruleBasedFallback(cropType, symptomDescription),
+      source: 'rule-based-fallback',
+      aiModel: null,
+      rawAiResponse: null,
+    };
   }
-
-  // ── Thử model dự phòng (1 lần, không retry) ───────────────────────────────
-  if (fallbackModel !== primaryModel) {
-    try {
-      const { parsed, rawText } = await callWithRetry(
-        ai, fallbackModel, prompt, base64Image, mimeType, 1, 1500
-      );
-      console.log(`[aiDiagnosisService] Success with fallback model: ${fallbackModel}`);
-      return {
-        result: parsed,
-        source: 'ai-vision',
-        aiModel: fallbackModel,
-        rawAiResponse: { rawText },
-      };
-    } catch (fallbackErr) {
-      console.warn(
-        `[aiDiagnosisService] Fallback model (${fallbackModel}) also failed. Using rule-based fallback.`
-      );
-    }
-  }
-
-  // ── Cả hai model đều thất bại → rule-based ────────────────────────────────
-  console.error('[aiDiagnosisService] All Gemini models failed. Returning rule-based result.');
-  return {
-    result: ruleBasedFallback(cropType, symptomDescription),
-    source: 'rule-based-fallback',
-    aiModel: null,
-    rawAiResponse: null,
-  };
 };
 
 export { ruleBasedFallback };

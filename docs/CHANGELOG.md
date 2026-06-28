@@ -107,7 +107,21 @@ Dùng khi liên quan đến bảo mật:
 
 ## 4. Changelog
 
+## [2026-06-28] - Tối ưu tốc độ Chẩn đoán AI, chuyển model nhanh khi Gemini quá tải.
+
+### Changed
+- Backend: Đổi chiến lược retry — mỗi model chỉ thử **1 lần**, chuyển model tiếp theo ngay khi gặp lỗi 429/500/503/504 (không delay, không retry cùng model).
+- Backend: Thêm **timeout tổng 12 giây** — nếu quá 12s tự động fallback mà không treo server.
+- Backend: Tối ưu prompt — gọn hơn, giới hạn output: recommendations≤4, diseaseCandidates≤3, observations≤4, preventionTips≤3.
+- Backend: Bật `thinkingBudget: 0` để tắt thinking cho flash models, giảm latency.
+- Backend: Log ngắn gọn: ghi model đang gọi, model nào lỗi, chuyển model nào, khi nào fallback.
+- Frontend: Timer 8s — nếu API chưa trả sau 8s, đổi text phụ thành cảnh báo "AI đang xử lý hơi lâu...".
+- Frontend: `finally` dọn timer, tắt loading và `analyzingTooLong` chắc chắn.
+
+---
+
 ## [2026-06-28] - Sửa loading Chẩn đoán AI, thêm retry Gemini và hiển thị fallback rõ ràng.
+
 
 ### Fixed
 - Frontend: Sửa lỗi loading quay hoài sau khi API trả kết quả — nguyên nhân do đọc sai cấu trúc response (`res.data.data` thay vì `res.data`).

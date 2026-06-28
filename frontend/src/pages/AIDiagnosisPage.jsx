@@ -109,8 +109,10 @@ export default function AIDiagnosisPage() {
   const [diagnosisResult, setDiagnosisResult] = useState(null);
   const [diagnosisSource, setDiagnosisSource] = useState(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [analyzingTooLong, setAnalyzingTooLong] = useState(false);
   const [analyzeError, setAnalyzeError] = useState('');
   const [formErrors, setFormErrors] = useState({});
+  const slowTimerRef = useRef(null);
 
   // ─── Load khu canh tác ────────────────────────────────────────────────────
 
@@ -214,8 +216,12 @@ export default function AIDiagnosisPage() {
     if (symptoms.trim()) formData.append('symptomDescription', symptoms.trim());
 
     setIsAnalyzing(true);
+    setAnalyzingTooLong(false);
     setDiagnosisResult(null);
     setDiagnosisSource(null);
+
+    // Sau 8 giây hiển thị cảnh báo hơi lâu
+    slowTimerRef.current = setTimeout(() => setAnalyzingTooLong(true), 8000);
 
     try {
       const res = await createAiDiagnosis(formData);
@@ -238,7 +244,9 @@ export default function AIDiagnosisPage() {
       setAnalyzeError(msg);
     } finally {
       // Luôn tắt loading dù thành công hay lỗi
+      clearTimeout(slowTimerRef.current);
       setIsAnalyzing(false);
+      setAnalyzingTooLong(false);
     }
   };
 
@@ -550,8 +558,14 @@ export default function AIDiagnosisPage() {
                   <div className="w-16 h-16 rounded-full bg-emerald-50 border border-emerald-100 flex items-center justify-center mb-4">
                     <Loader2 size={28} className="text-emerald-500 animate-spin" />
                   </div>
-                  <p className="text-sm font-semibold text-slate-700">Đang phân tích ảnh...</p>
-                  <p className="text-xs text-slate-400 mt-1">AI đang xem xét hình ảnh cây trồng của bạn</p>
+                  <p className="text-sm font-semibold text-slate-700">AI đang phân tích ảnh, vui lòng chờ trong giây lát...</p>
+                  {!analyzingTooLong ? (
+                    <p className="text-xs text-slate-400 mt-1">Gemini Vision đang xem xét hình ảnh cây trồng của bạn</p>
+                  ) : (
+                    <p className="text-xs text-amber-600 mt-1 max-w-xs leading-relaxed">
+                      AI đang xử lý hơi lâu, hệ thống sẽ tự chuyển sang phương án dự phòng nếu cần.
+                    </p>
+                  )}
                 </div>
               )}
 
