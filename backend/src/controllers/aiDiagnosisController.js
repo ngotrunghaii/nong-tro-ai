@@ -87,7 +87,9 @@ export const createDiagnosis = async (req, res) => {
       res,
       source === 'ai-vision'
         ? 'Chẩn đoán AI Vision thành công.'
-        : 'Chẩn đoán hoàn tất (chế độ dự phòng, không có kết nối AI).',
+        : source === 'ai-unavailable'
+        ? 'AI Vision tạm thời không khả dụng, vui lòng thử lại sau.'
+        : 'Chẩn đoán hoàn tất (chế độ dự phòng).',
       diagnosis,
       201
     );

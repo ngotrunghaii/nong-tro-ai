@@ -59,7 +59,7 @@ const AiDiagnosisSchema = new mongoose.Schema(
     },
     source: {
       type: String,
-      enum: ['ai-vision', 'rule-based-fallback'],
+      enum: ['ai-vision', 'rule-based-fallback', 'ai-unavailable'],
       default: 'ai-vision',
     },
     rawAiResponse: {

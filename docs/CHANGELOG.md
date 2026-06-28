@@ -107,6 +107,14 @@ Dùng khi liên quan đến bảo mật:
 
 ## 4. Changelog
 
+## [2026-06-28] - Sửa lỗi lưu dữ liệu khi AI Vision quá tải
+
+### Fixed
+- Backend: Thêm giá trị `ai-unavailable` vào enum `source` của model `AiDiagnosis` để không bị lỗi 500 Validation Error.
+- Backend: Cập nhật API trả về `success: true` cùng message "AI Vision tạm thời không khả dụng, vui lòng thử lại sau" khi rơi vào trường hợp fallback.
+
+---
+
 ## [2026-06-28] - Nâng cấp độ tin cậy Chẩn đoán AI, xử lý minh bạch khi AI Vision không khả dụng.
 
 ### Changed
