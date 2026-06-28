@@ -105,7 +105,17 @@ Dùng khi liên quan đến bảo mật:
 
 ---
 
-## 4. Changelog
+## [2026-06-28] - Cải thiện giám sát và tối ưu mô hình Chẩn đoán AI
+
+### Added
+- Backend: Thêm API `GET /api/ai-diagnosis/health` để kiểm tra trạng thái khả dụng của AI Vision.
+- Frontend: Tích hợp gọi API health check, hiển thị badge trạng thái AI ở góc trang và cảnh báo trước khi người dùng tải ảnh lên. Thêm nút "Kiểm tra lại AI".
+
+### Changed
+- Backend: Loại bỏ `gemini-2.0-flash` khỏi hệ thống vì lỗi thời. Sử dụng `gemini-2.5-flash` làm model chính và `gemini-3.5-flash` làm model dự phòng.
+- Backend: Cấu hình `maxOutputTokens: 1000` và tắt `thinkingBudget` để tối ưu latency, tổng thời gian chờ timeout tăng nhẹ lên 15s.
+
+---
 
 ## [2026-06-28] - Sửa lỗi lưu dữ liệu khi AI Vision quá tải
 

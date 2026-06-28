@@ -25,7 +25,7 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import apiClient from '../services/apiClient';
-import { createAiDiagnosis, getAiDiagnoses } from '../services/aiDiagnosisService';
+import { createAiDiagnosis, getAiDiagnoses, checkAiHealth } from '../services/aiDiagnosisService';
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 
@@ -113,6 +113,27 @@ export default function AIDiagnosisPage() {
   const [analyzeError, setAnalyzeError] = useState('');
   const [formErrors, setFormErrors] = useState({});
   const slowTimerRef = useRef(null);
+
+  // ─── Health Check ──────────────────────────────────────────────────────────
+
+  const [aiHealth, setAiHealth] = useState(null);
+  const [checkingHealth, setCheckingHealth] = useState(false);
+
+  const fetchHealth = async () => {
+    setCheckingHealth(true);
+    try {
+      const res = await checkAiHealth();
+      setAiHealth(res.data || { available: false });
+    } catch {
+      setAiHealth({ available: false, reason: 'Không thể kết nối đến server kiểm tra trạng thái.' });
+    } finally {
+      setCheckingHealth(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchHealth();
+  }, []);
 
   // ─── Load khu canh tác ────────────────────────────────────────────────────
 
@@ -271,9 +292,33 @@ export default function AIDiagnosisPage() {
                 Chẩn đoán tình trạng cây trồng
               </h1>
             </div>
-            <p className="text-sm text-slate-600 max-w-xl">
+            <p className="text-sm text-slate-600 max-w-xl mb-2">
               Tải ảnh lá, thân hoặc quả để hệ thống AI hỗ trợ nhận diện dấu hiệu sâu bệnh và gợi ý xử lý ban đầu.
             </p>
+            {/* AI Health Status */}
+            <div className="flex items-center gap-2 mt-1">
+              {checkingHealth ? (
+                <div className="flex items-center gap-1.5 text-[11px] text-slate-500 bg-slate-100 px-2 py-1 rounded-md">
+                  <Loader2 size={12} className="animate-spin" /> Đang kiểm tra AI...
+                </div>
+              ) : aiHealth?.available ? (
+                <div className="flex items-center gap-1.5 text-[11px] text-emerald-700 font-medium bg-emerald-50 border border-emerald-200 px-2 py-1 rounded-md">
+                  <Sparkles size={12} /> AI Vision sẵn sàng
+                </div>
+              ) : (
+                <div className="flex items-center gap-1.5 text-[11px] text-amber-700 font-medium bg-amber-50 border border-amber-200 px-2 py-1 rounded-md max-w-md">
+                  <AlertTriangle size={12} className="shrink-0" /> AI Vision đang quá tải, bạn vẫn có thể gửi ảnh nhưng có thể cần thử lại sau.
+                </div>
+              )}
+              <button 
+                onClick={fetchHealth} 
+                disabled={checkingHealth}
+                title="Kiểm tra lại trạng thái AI"
+                className="p-1 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-md transition-colors disabled:opacity-50"
+              >
+                <Clock size={13} />
+              </button>
+            </div>
           </div>
         </div>
 
@@ -524,6 +569,15 @@ export default function AIDiagnosisPage() {
                   </>
                 )}
               </button>
+
+              {/* Cảnh báo health trước khi phân tích */}
+              {aiHealth && !aiHealth.available && (
+                <div className="text-center mt-2">
+                  <p className="text-[11px] text-amber-600 font-medium italic flex items-center justify-center gap-1">
+                    <AlertTriangle size={12} /> AI hiện có thể phản hồi chậm hoặc không khả dụng.
+                  </p>
+                </div>
+              )}
 
               {/* Gợi ý thêm */}
               <div className="pt-2 text-center">

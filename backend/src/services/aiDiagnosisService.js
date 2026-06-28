@@ -7,7 +7,7 @@ const DISCLAIMER =
 const OVERLOAD_CODES = [429, 500, 503, 504];
 
 // Timeout tổng cho toàn bộ AI Vision (ms)
-const AI_TOTAL_TIMEOUT_MS = 12000;
+const AI_TOTAL_TIMEOUT_MS = 15000;
 
 // ─── AI Unavailable Fallback ───────────────────────────────────────────────────
 
@@ -124,9 +124,10 @@ const callGeminiOnce = async (ai, modelName, prompt, base64Image, mimeType) => {
         ],
       },
     ],
-    // Tắt thinking để giảm latency cho flash models
+    // Tắt thinking để giảm latency cho flash models, giới hạn tokens
     config: {
       thinkingConfig: { thinkingBudget: 0 },
+      maxOutputTokens: 1000,
     },
   });
 
@@ -202,7 +203,7 @@ export const analyzePlantDiseaseWithGemini = async ({
   }
 
   const primaryModel = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
-  const fallbackModel = process.env.GEMINI_FALLBACK_MODEL || 'gemini-2.0-flash';
+  const fallbackModel = process.env.GEMINI_FALLBACK_MODEL || 'gemini-3.5-flash';
   const modelsToTry = [...new Set([primaryModel, fallbackModel])];
 
   let base64Image, mimeType, contentLength = 0;
@@ -276,3 +277,38 @@ export const analyzePlantDiseaseWithGemini = async ({
 };
 
 export { aiUnavailableFallback as ruleBasedFallback }; // Export alias in case it's used elsewhere, but ideally just remove it
+
+// ─── Health Check Function ───────────────────────────────────────────────────
+
+export const checkAiHealth = async () => {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    return { available: false, model: null, reason: 'GEMINI_API_KEY is missing' };
+  }
+
+  const primaryModel = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+  const ai = new GoogleGenAI({ apiKey });
+
+  try {
+    const responsePromise = ai.models.generateContent({
+      model: primaryModel,
+      contents: "Chỉ trả về JSON thuần như sau: {\"ok\": true}",
+      config: { maxOutputTokens: 50 }
+    });
+
+    // 5s timeout
+    const timeoutPromise = new Promise((_, reject) =>
+      setTimeout(() => reject(new Error('TIMEOUT')), 5000)
+    );
+
+    await Promise.race([responsePromise, timeoutPromise]);
+    
+    return { available: true, model: primaryModel, message: 'AI Vision đang khả dụng.' };
+  } catch (err) {
+    return { 
+      available: false, 
+      model: primaryModel, 
+      reason: 'AI Vision đang quá tải hoặc tạm thời không khả dụng.' 
+    };
+  }
+};

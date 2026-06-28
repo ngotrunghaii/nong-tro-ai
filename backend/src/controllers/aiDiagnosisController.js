@@ -1,6 +1,6 @@
 import AiDiagnosis from '../models/AiDiagnosis.js';
 import CultivationArea from '../models/CultivationArea.js';
-import { analyzePlantDiseaseWithGemini, ruleBasedFallback } from '../services/aiDiagnosisService.js';
+import { analyzePlantDiseaseWithGemini, ruleBasedFallback, checkAiHealth } from '../services/aiDiagnosisService.js';
 import { uploadImageBuffer } from '../services/cloudinaryService.js';
 import { successResponse, errorResponse } from '../utils/apiResponse.js';
 
@@ -176,5 +176,20 @@ export const deleteDiagnosis = async (req, res) => {
     return successResponse(res, 'Đã lưu trữ kết quả chẩn đoán thành công.');
   } catch (err) {
     return errorResponse(res, err.message || 'Lỗi server.', [], 500);
+  }
+};
+
+// ─── GET /api/ai-diagnosis/health ──────────────────────────────────────────────
+
+export const getHealth = async (req, res) => {
+  try {
+    const healthResult = await checkAiHealth();
+    return successResponse(
+      res,
+      healthResult.message || healthResult.reason || 'Kiểm tra trạng thái AI Vision',
+      healthResult
+    );
+  } catch (err) {
+    return errorResponse(res, 'Lỗi khi kiểm tra trạng thái AI Vision.', [], 500);
   }
 };

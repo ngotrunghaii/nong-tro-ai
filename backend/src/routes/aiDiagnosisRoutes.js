@@ -4,6 +4,7 @@ import {
   getDiagnoses,
   getDiagnosisById,
   deleteDiagnosis,
+  getHealth,
 } from '../controllers/aiDiagnosisController.js';
 import { protect } from '../middleware/authMiddleware.js';
 import { uploadCultivationImage } from '../middlewares/uploadMiddleware.js';
@@ -15,6 +16,9 @@ const router = express.Router();
 router.route('/')
   .post(protect, uploadCultivationImage, createDiagnosis)
   .get(protect, getDiagnoses);
+
+// GET /api/ai-diagnosis/health — kiểm tra trạng thái AI Vision
+router.get('/health', protect, getHealth);
 
 // GET    /api/ai-diagnosis/:id — xem chi tiết
 // DELETE /api/ai-diagnosis/:id — soft delete

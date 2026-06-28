@@ -37,3 +37,11 @@ export const deleteAiDiagnosis = async (id) => {
   const response = await apiClient.delete(`/ai-diagnosis/${id}`);
   return response.data;
 };
+
+/**
+ * Kiểm tra trạng thái khả dụng của AI Vision.
+ */
+export const checkAiHealth = async () => {
+  const response = await apiClient.get('/ai-diagnosis/health');
+  return response.data;
+};
