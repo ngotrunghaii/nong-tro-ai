@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Camera,
   Upload,
@@ -18,111 +18,226 @@ import {
   Lightbulb,
   ShieldCheck,
   History,
+  Loader2,
+  Sparkles,
+  Bug,
+  ChevronDown,
+  AlertCircle,
 } from 'lucide-react';
+import apiClient from '../services/apiClient';
+import { createAiDiagnosis, getAiDiagnoses } from '../services/aiDiagnosisService';
 
-// ─── MOCK DATA ──────────────────────────────────────────────────────────────────
-
-const MOCK_AREAS = [
-  { id: '1', name: 'Vườn mì' },
-  { id: '2', name: 'Ruộng lúa' },
-  { id: '3', name: 'Bến chò' },
-];
+// ─── Constants ───────────────────────────────────────────────────────────────
 
 const CROP_OPTIONS = [
   'Mì / Sắn',
   'Lúa',
   'Bắp',
   'Sầu riêng',
+  'Chuối',
+  'Rau màu',
   'Khác',
 ];
 
-const MOCK_DIAGNOSIS_RESULT = {
-  status: 'Có dấu hiệu cần chú ý',
-  severity: 'Trung bình',
-  issue: 'Nấm lá / sâu bệnh do độ ẩm cao',
-  confidence: 82,
-  observations: [
-    'Lá có dấu hiệu đốm vàng/nâu.',
-    'Độ ẩm cao có thể làm tăng nguy cơ nấm bệnh.',
-    'Cần kiểm tra mặt dưới lá và vùng gốc cây.',
-  ],
-  suggestions: [
-    'Tạm ngưng tưới quá nhiều.',
-    'Theo dõi thêm 2–3 ngày.',
-    'Cắt bỏ lá bệnh nếu lan rộng.',
-    'Tham khảo kỹ thuật viên nếu bệnh nặng.',
-  ],
-};
+const ALLOWED_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
 
-const MOCK_HISTORY = [
-  {
-    id: '1',
-    date: '24/06/2026 10:21',
-    area: 'Vườn mì',
-    crop: 'Mì / Sắn',
-    result: 'Nghi nấm lá',
-    severity: 'Trung bình',
-    confidence: 82,
-  },
-  {
-    id: '2',
-    date: '22/06/2026 14:05',
-    area: 'Ruộng lúa',
-    crop: 'Lúa',
-    result: 'Có dấu hiệu sâu cuốn lá',
-    severity: 'Cao',
-    confidence: 76,
-  },
-  {
-    id: '3',
-    date: '20/06/2026 09:30',
-    area: 'Bến chò',
-    crop: 'Bắp',
-    result: 'Sâu đục thân non',
-    severity: 'Thấp',
-    confidence: 68,
-  },
-];
+// ─── Helpers ─────────────────────────────────────────────────────────────────
 
-// ─── HELPER ─────────────────────────────────────────────────────────────────────
-
-function getSeverityBadge(severity) {
-  switch (severity) {
-    case 'Cao':
-      return (
-        <span className="px-2.5 py-1 text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200 rounded-md">
-          Cao
-        </span>
-      );
-    case 'Trung bình':
-      return (
-        <span className="px-2.5 py-1 text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200 rounded-md">
-          Trung bình
-        </span>
-      );
-    case 'Thấp':
-      return (
-        <span className="px-2.5 py-1 text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-md">
-          Thấp
-        </span>
-      );
-    default:
-      return null;
-  }
+function formatDate(isoString) {
+  if (!isoString) return '—';
+  const d = new Date(isoString);
+  const dd = String(d.getDate()).padStart(2, '0');
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const yyyy = d.getFullYear();
+  const hh = String(d.getHours()).padStart(2, '0');
+  const min = String(d.getMinutes()).padStart(2, '0');
+  return `${dd}/${mm}/${yyyy} ${hh}:${min}`;
 }
 
-// ─── COMPONENT ──────────────────────────────────────────────────────────────────
+function formatBytes(bytes) {
+  if (!bytes) return '';
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+function SeverityBadge({ severity }) {
+  const map = {
+    high: { label: 'Cao', cls: 'bg-rose-50 text-rose-700 border-rose-200' },
+    medium: { label: 'Trung bình', cls: 'bg-amber-50 text-amber-700 border-amber-200' },
+    low: { label: 'Thấp', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+  };
+  const config = map[severity] || { label: severity || '—', cls: 'bg-slate-50 text-slate-600 border-slate-200' };
+  return (
+    <span className={`px-2.5 py-1 text-[11px] font-bold border rounded-md ${config.cls}`}>
+      {config.label}
+    </span>
+  );
+}
+
+function ConfidenceBar({ value }) {
+  const color = value >= 75 ? 'bg-emerald-500' : value >= 50 ? 'bg-amber-500' : 'bg-rose-400';
+  return (
+    <div className="flex items-center gap-2">
+      <div className="flex-1 h-1.5 bg-slate-100 rounded-full overflow-hidden">
+        <div className={`h-full rounded-full ${color} transition-all duration-500`} style={{ width: `${value}%` }} />
+      </div>
+      <span className="text-xs font-bold text-slate-700 w-8 text-right">{value}%</span>
+    </div>
+  );
+}
+
+// ─── Main Component ───────────────────────────────────────────────────────────
 
 export default function AIDiagnosisPage() {
-  const [selectedArea, setSelectedArea] = useState('');
+  // ── Form state
+  const [selectedAreaId, setSelectedAreaId] = useState('');
   const [selectedCrop, setSelectedCrop] = useState('');
   const [symptoms, setSymptoms] = useState('');
-  const [hasImage, setHasImage] = useState(true); // mock: already has image
+  const [imageFile, setImageFile] = useState(null);
+  const [imagePreviewUrl, setImagePreviewUrl] = useState(null);
+  const [imageError, setImageError] = useState('');
+  const fileInputRef = useRef(null);
+
+  // ── Data state
+  const [areas, setAreas] = useState([]);
+  const [areasLoading, setAreasLoading] = useState(true);
+  const [history, setHistory] = useState([]);
+  const [historyLoading, setHistoryLoading] = useState(true);
+
+  // ── Diagnosis state
+  const [diagnosisResult, setDiagnosisResult] = useState(null);
+  const [diagnosisSource, setDiagnosisSource] = useState(null);
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [analyzeError, setAnalyzeError] = useState('');
+  const [formErrors, setFormErrors] = useState({});
+
+  // ─── Load khu canh tác ────────────────────────────────────────────────────
+
+  useEffect(() => {
+    const fetchAreas = async () => {
+      try {
+        const res = await apiClient.get('/cultivation-areas', { params: { limit: 100 } });
+        setAreas(res.data?.data?.items || []);
+      } catch {
+        setAreas([]);
+      } finally {
+        setAreasLoading(false);
+      }
+    };
+    fetchAreas();
+  }, []);
+
+  // ─── Load lịch sử chẩn đoán ───────────────────────────────────────────────
+
+  const fetchHistory = async () => {
+    setHistoryLoading(true);
+    try {
+      const res = await getAiDiagnoses({ limit: 10 });
+      setHistory(res?.data?.items || []);
+    } catch {
+      setHistory([]);
+    } finally {
+      setHistoryLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchHistory();
+  }, []);
+
+  // ─── File handling ────────────────────────────────────────────────────────
+
+  const handleFileSelect = (file) => {
+    setImageError('');
+    if (!file) return;
+
+    if (!ALLOWED_TYPES.includes(file.type)) {
+      setImageError('Chỉ hỗ trợ ảnh JPG, PNG hoặc WEBP.');
+      return;
+    }
+    if (file.size > MAX_FILE_SIZE) {
+      setImageError('Ảnh không được vượt quá 5MB.');
+      return;
+    }
+
+    // Revoke URL cũ nếu có
+    if (imagePreviewUrl) URL.revokeObjectURL(imagePreviewUrl);
+
+    setImageFile(file);
+    setImagePreviewUrl(URL.createObjectURL(file));
+    setFormErrors((prev) => ({ ...prev, image: '' }));
+  };
+
+  const handleDropZoneClick = () => {
+    if (!isAnalyzing) fileInputRef.current?.click();
+  };
+
+  const handleDrop = (e) => {
+    e.preventDefault();
+    const file = e.dataTransfer?.files?.[0];
+    if (file) handleFileSelect(file);
+  };
+
+  const handleDragOver = (e) => e.preventDefault();
+
+  const handleRemoveImage = () => {
+    if (imagePreviewUrl) URL.revokeObjectURL(imagePreviewUrl);
+    setImageFile(null);
+    setImagePreviewUrl(null);
+    setImageError('');
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
+  // ─── Submit form ──────────────────────────────────────────────────────────
+
+  const validate = () => {
+    const errs = {};
+    if (!imageFile) errs.image = 'Vui lòng chọn ảnh cây trồng để phân tích.';
+    if (!selectedCrop) errs.crop = 'Vui lòng chọn loại cây trồng.';
+    return errs;
+  };
+
+  const handleSubmit = async () => {
+    setAnalyzeError('');
+    const errs = validate();
+    if (Object.keys(errs).length > 0) {
+      setFormErrors(errs);
+      return;
+    }
+    setFormErrors({});
+
+    const formData = new FormData();
+    formData.append('image', imageFile);
+    formData.append('cropType', selectedCrop);
+    if (selectedAreaId) formData.append('cultivationAreaId', selectedAreaId);
+    if (symptoms.trim()) formData.append('symptomDescription', symptoms.trim());
+
+    setIsAnalyzing(true);
+    setDiagnosisResult(null);
+    setDiagnosisSource(null);
+
+    try {
+      const res = await createAiDiagnosis(formData);
+      const data = res.data;
+      setDiagnosisResult(data.result);
+      setDiagnosisSource(data.source);
+      // Thêm vào đầu lịch sử
+      setHistory((prev) => [data, ...prev]);
+    } catch (err) {
+      const msg = err.response?.data?.message || 'Không thể phân tích ảnh. Vui lòng thử lại sau.';
+      setAnalyzeError(msg);
+    } finally {
+      setIsAnalyzing(false);
+    }
+  };
+
+  // ─── Render ───────────────────────────────────────────────────────────────
 
   return (
     <div className="space-y-6 pb-10 max-w-7xl mx-auto">
 
-      {/* ── HEADER BANNER ──────────────────────────────────────────────────── */}
+      {/* ── HEADER ──────────────────────────────────────────────────────────── */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white/50 p-1">
         <div className="flex items-start gap-4">
           <div className="w-12 h-12 bg-emerald-100 text-emerald-600 rounded-2xl flex items-center justify-center shrink-0 shadow-sm border border-emerald-200/50">
@@ -138,13 +253,12 @@ export default function AIDiagnosisPage() {
               </h1>
             </div>
             <p className="text-sm text-slate-600 max-w-xl">
-              Tải ảnh lá, thân hoặc quả để hệ thống hỗ trợ nhận diện dấu hiệu sâu bệnh và gợi ý xử lý ban đầu.
+              Tải ảnh lá, thân hoặc quả để hệ thống AI hỗ trợ nhận diện dấu hiệu sâu bệnh và gợi ý xử lý ban đầu.
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-3">
-          {/* Minh họa AI nhẹ */}
           <div className="hidden lg:flex items-center gap-2 mr-2">
             <div className="w-9 h-9 rounded-full bg-emerald-50 border border-emerald-200/60 flex items-center justify-center">
               <Leaf size={16} className="text-emerald-500" />
@@ -156,17 +270,20 @@ export default function AIDiagnosisPage() {
               <ScanLine size={16} className="text-cyan-500" />
             </div>
           </div>
-          <button className="flex items-center px-4 py-2 bg-white border border-emerald-300 text-emerald-700 rounded-xl hover:bg-emerald-50 transition-colors text-sm font-medium shadow-sm">
+          <button
+            onClick={() => document.getElementById('history-section')?.scrollIntoView({ behavior: 'smooth' })}
+            className="flex items-center px-4 py-2 bg-white border border-emerald-300 text-emerald-700 rounded-xl hover:bg-emerald-50 transition-colors text-sm font-medium shadow-sm"
+          >
             <History size={16} className="mr-2" />
             Lịch sử chẩn đoán
           </button>
         </div>
       </div>
 
-      {/* ── MAIN 2-COLUMN LAYOUT ───────────────────────────────────────────── */}
+      {/* ── MAIN 2-COLUMN ───────────────────────────────────────────────────── */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
 
-        {/* ── LEFT COLUMN ────────────────────────────────────────────────── */}
+        {/* ── LEFT: Upload + Form ───────────────────────────────────────────── */}
         <div className="lg:col-span-5 space-y-6">
 
           {/* Card 1: Upload ảnh */}
@@ -180,52 +297,81 @@ export default function AIDiagnosisPage() {
             </div>
             <div className="p-6 space-y-4">
 
-              {/* Drop Zone */}
-              <div className="border-2 border-dashed border-emerald-300 rounded-xl bg-emerald-50/30 hover:bg-emerald-50/60 transition-colors cursor-pointer p-8 text-center group">
-                <div className="w-12 h-12 mx-auto mb-3 bg-emerald-100 rounded-full flex items-center justify-center group-hover:scale-110 transition-transform">
-                  <Upload size={22} className="text-emerald-600" />
-                </div>
-                <p className="text-sm font-semibold text-slate-700 mb-1">
-                  Kéo thả ảnh cây trồng vào đây
-                </p>
-                <p className="text-xs text-slate-500">
-                  Hỗ trợ JPG, PNG, tối đa 5MB
-                </p>
-                <button className="mt-4 px-5 py-2 bg-emerald-600 text-white rounded-lg text-sm font-medium hover:bg-emerald-700 transition-colors shadow-sm">
-                  Chọn ảnh
-                </button>
-              </div>
+              {/* Hidden file input */}
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/jpeg,image/jpg,image/png,image/webp"
+                className="hidden"
+                onChange={(e) => handleFileSelect(e.target.files?.[0])}
+              />
 
-              {/* Mock Preview */}
-              {hasImage && (
+              {/* Drop zone (ẩn khi đã có ảnh) */}
+              {!imageFile && (
+                <div
+                  onClick={handleDropZoneClick}
+                  onDrop={handleDrop}
+                  onDragOver={handleDragOver}
+                  className={`border-2 border-dashed rounded-xl bg-emerald-50/30 hover:bg-emerald-50/60 transition-colors cursor-pointer p-8 text-center group
+                    ${formErrors.image ? 'border-rose-300' : 'border-emerald-300'}`}
+                >
+                  <div className="w-12 h-12 mx-auto mb-3 bg-emerald-100 rounded-full flex items-center justify-center group-hover:scale-110 transition-transform">
+                    <Upload size={22} className="text-emerald-600" />
+                  </div>
+                  <p className="text-sm font-semibold text-slate-700 mb-1">
+                    Kéo thả ảnh cây trồng vào đây
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    Hỗ trợ JPG, PNG, WEBP — tối đa 5MB
+                  </p>
+                  <button
+                    type="button"
+                    className="mt-4 px-5 py-2 bg-emerald-600 text-white rounded-lg text-sm font-medium hover:bg-emerald-700 transition-colors shadow-sm"
+                  >
+                    Chọn ảnh
+                  </button>
+                </div>
+              )}
+
+              {/* Lỗi file */}
+              {(imageError || formErrors.image) && (
+                <p className="flex items-center gap-1.5 text-xs text-rose-600 font-medium">
+                  <AlertCircle size={13} />
+                  {imageError || formErrors.image}
+                </p>
+              )}
+
+              {/* Preview ảnh đã chọn */}
+              {imageFile && imagePreviewUrl && (
                 <div className="flex items-start gap-4">
-                  {/* Thumbnail mock — gradient lá cây */}
                   <div className="relative w-20 h-20 rounded-xl overflow-hidden shrink-0 border border-slate-200 shadow-sm">
-                    <div className="w-full h-full bg-gradient-to-br from-emerald-300 via-green-400 to-lime-300 flex items-center justify-center">
-                      <Leaf size={28} className="text-white/80" />
-                    </div>
+                    <img
+                      src={imagePreviewUrl}
+                      alt="Preview"
+                      className="w-full h-full object-cover"
+                    />
                     <button
-                      onClick={() => setHasImage(false)}
+                      onClick={handleRemoveImage}
+                      disabled={isAnalyzing}
                       className="absolute -top-1 -right-1 w-5 h-5 bg-slate-700 text-white rounded-full flex items-center justify-center hover:bg-red-600 transition-colors shadow"
                     >
                       <X size={11} />
                     </button>
                   </div>
 
-                  {/* Analysis status box */}
                   <div className="flex-1 bg-emerald-50 border border-emerald-200/60 rounded-xl px-4 py-3">
                     <div className="flex items-center gap-2 mb-2">
                       <CheckCircle2 size={16} className="text-emerald-600" />
-                      <span className="text-sm font-semibold text-emerald-800">Đã phân tích xong</span>
+                      <span className="text-sm font-semibold text-emerald-800">Đã chọn ảnh</span>
                     </div>
                     <div className="space-y-1 text-xs text-slate-600">
                       <p className="flex items-center gap-1.5">
                         <FileImage size={12} className="text-slate-400" />
-                        Ảnh: la_mi_benh_mau.jpg
+                        <span className="truncate max-w-[160px]">{imageFile.name}</span>
                       </p>
                       <p className="flex items-center gap-1.5">
                         <HardDrive size={12} className="text-slate-400" />
-                        1.24 MB
+                        {formatBytes(imageFile.size)}
                       </p>
                     </div>
                   </div>
@@ -250,33 +396,54 @@ export default function AIDiagnosisPage() {
                 <label className="block text-sm font-medium text-slate-700 mb-1.5">
                   Khu canh tác
                 </label>
-                <select
-                  value={selectedArea}
-                  onChange={(e) => setSelectedArea(e.target.value)}
-                  className="w-full px-3 py-2.5 bg-white border border-slate-200 rounded-xl text-sm text-slate-700 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100 outline-none transition-all"
-                >
-                  <option value="">— Chọn khu canh tác —</option>
-                  {MOCK_AREAS.map((a) => (
-                    <option key={a.id} value={a.id}>{a.name}</option>
-                  ))}
-                </select>
+                {areasLoading ? (
+                  <div className="h-10 bg-slate-100 rounded-xl animate-pulse" />
+                ) : (
+                  <select
+                    value={selectedAreaId}
+                    onChange={(e) => setSelectedAreaId(e.target.value)}
+                    disabled={isAnalyzing}
+                    className="w-full px-3 py-2.5 bg-white border border-slate-200 rounded-xl text-sm text-slate-700 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100 outline-none transition-all disabled:opacity-60"
+                  >
+                    <option value="">— Chọn khu canh tác (không bắt buộc) —</option>
+                    {areas.length === 0 ? (
+                      <option disabled>Chưa có khu canh tác</option>
+                    ) : (
+                      areas.map((a) => (
+                        <option key={a._id} value={a._id}>
+                          {a.name}
+                        </option>
+                      ))
+                    )}
+                  </select>
+                )}
               </div>
 
               {/* Dropdown Loại cây */}
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                  Loại cây
+                  Loại cây <span className="text-rose-500">*</span>
                 </label>
                 <select
                   value={selectedCrop}
-                  onChange={(e) => setSelectedCrop(e.target.value)}
-                  className="w-full px-3 py-2.5 bg-white border border-slate-200 rounded-xl text-sm text-slate-700 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100 outline-none transition-all"
+                  onChange={(e) => {
+                    setSelectedCrop(e.target.value);
+                    setFormErrors((prev) => ({ ...prev, crop: '' }));
+                  }}
+                  disabled={isAnalyzing}
+                  className={`w-full px-3 py-2.5 bg-white border rounded-xl text-sm text-slate-700 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100 outline-none transition-all disabled:opacity-60
+                    ${formErrors.crop ? 'border-rose-300' : 'border-slate-200'}`}
                 >
                   <option value="">— Chọn loại cây —</option>
                   {CROP_OPTIONS.map((c) => (
                     <option key={c} value={c}>{c}</option>
                   ))}
                 </select>
+                {formErrors.crop && (
+                  <p className="flex items-center gap-1.5 text-xs text-rose-600 mt-1 font-medium">
+                    <AlertCircle size={12} /> {formErrors.crop}
+                  </p>
+                )}
               </div>
 
               {/* Textarea Triệu chứng */}
@@ -289,188 +456,365 @@ export default function AIDiagnosisPage() {
                   onChange={(e) => {
                     if (e.target.value.length <= 300) setSymptoms(e.target.value);
                   }}
+                  disabled={isAnalyzing}
                   rows={4}
                   placeholder="Ví dụ: Lá bị vàng, có đốm nâu, cây phát triển chậm..."
-                  className="w-full px-3 py-2.5 bg-white border border-slate-200 rounded-xl text-sm text-slate-700 placeholder-slate-400 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100 outline-none transition-all resize-none"
+                  className="w-full px-3 py-2.5 bg-white border border-slate-200 rounded-xl text-sm text-slate-700 placeholder-slate-400 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100 outline-none transition-all resize-none disabled:opacity-60"
                 />
                 <div className="text-right text-xs text-slate-400 mt-1">
                   {symptoms.length}/300
                 </div>
               </div>
 
+              {/* Error tổng */}
+              {analyzeError && (
+                <div className="flex items-start gap-2 bg-rose-50 border border-rose-200 rounded-xl px-4 py-3">
+                  <AlertCircle size={15} className="text-rose-500 shrink-0 mt-0.5" />
+                  <p className="text-sm text-rose-700">{analyzeError}</p>
+                </div>
+              )}
+
               {/* Nút phân tích */}
-              <button className="w-full flex items-center justify-center gap-2 px-5 py-3 bg-emerald-600 text-white rounded-xl text-sm font-semibold hover:bg-emerald-700 transition-colors shadow-sm">
-                <ScanLine size={18} />
-                Phân tích bằng AI
+              <button
+                onClick={handleSubmit}
+                disabled={isAnalyzing}
+                className="w-full flex items-center justify-center gap-2 px-5 py-3 bg-emerald-600 text-white rounded-xl text-sm font-semibold hover:bg-emerald-700 transition-colors shadow-sm disabled:opacity-70 disabled:cursor-not-allowed"
+              >
+                {isAnalyzing ? (
+                  <>
+                    <Loader2 size={18} className="animate-spin" />
+                    Đang phân tích...
+                  </>
+                ) : (
+                  <>
+                    <ScanLine size={18} />
+                    Phân tích bằng AI
+                  </>
+                )}
               </button>
             </div>
           </div>
         </div>
 
-        {/* ── RIGHT COLUMN: Kết quả ──────────────────────────────────────── */}
+        {/* ── RIGHT: Kết quả ────────────────────────────────────────────────── */}
         <div className="lg:col-span-7">
           <div className="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden h-full flex flex-col">
-            <div className="px-6 py-4 border-b border-slate-100 bg-slate-50/30">
+            <div className="px-6 py-4 border-b border-slate-100 bg-slate-50/30 flex items-center justify-between">
               <h2 className="text-sm font-bold text-slate-800 flex items-center">
                 <Microscope size={16} className="mr-2 text-emerald-600" />
                 Kết quả chẩn đoán
-                <span className="ml-2 px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-500 tracking-wider">
-                  MẪU
-                </span>
               </h2>
+              {diagnosisSource && (
+                <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold tracking-wider
+                  ${diagnosisSource === 'ai-vision'
+                    ? 'bg-emerald-100 text-emerald-700'
+                    : 'bg-amber-100 text-amber-700'}`}
+                >
+                  {diagnosisSource === 'ai-vision' ? '✦ AI Vision' : '⚡ Dự phòng'}
+                </span>
+              )}
             </div>
 
             <div className="p-6 space-y-5 flex-1">
 
-              {/* Summary Box */}
-              <div className="bg-amber-50/70 border border-amber-200/60 rounded-xl p-5">
-                <div className="flex items-start gap-3 mb-4">
-                  <div className="w-9 h-9 rounded-full bg-amber-100 flex items-center justify-center shrink-0">
-                    <AlertTriangle size={18} className="text-amber-600" />
+              {/* ── Trạng thái chờ / đang phân tích ───────────────────────── */}
+              {!diagnosisResult && !isAnalyzing && (
+                <div className="flex flex-col items-center justify-center py-16 text-center text-slate-400">
+                  <div className="w-16 h-16 rounded-full bg-slate-100 flex items-center justify-center mb-4">
+                    <Microscope size={28} className="text-slate-300" />
                   </div>
-                  <div className="flex-1">
-                    <p className="text-sm font-bold text-amber-900 mb-0.5">
-                      {MOCK_DIAGNOSIS_RESULT.status}
-                    </p>
-                    <p className="text-xs text-amber-700/80">
-                      {MOCK_DIAGNOSIS_RESULT.issue}
-                    </p>
-                  </div>
+                  <p className="text-sm font-medium text-slate-500">Chưa có kết quả</p>
+                  <p className="text-xs text-slate-400 mt-1">
+                    Chọn ảnh và loại cây, sau đó bấm "Phân tích bằng AI"
+                  </p>
                 </div>
+              )}
 
-                <div className="grid grid-cols-3 gap-3">
-                  <div className="bg-white/60 rounded-lg p-3 text-center border border-amber-100/80">
-                    <p className="text-[10px] font-medium text-slate-500 uppercase tracking-wider mb-1">Trạng thái</p>
-                    <p className="text-xs font-bold text-amber-800">Cần chú ý</p>
+              {isAnalyzing && (
+                <div className="flex flex-col items-center justify-center py-16 text-center">
+                  <div className="w-16 h-16 rounded-full bg-emerald-50 border border-emerald-100 flex items-center justify-center mb-4">
+                    <Loader2 size={28} className="text-emerald-500 animate-spin" />
                   </div>
-                  <div className="bg-white/60 rounded-lg p-3 text-center border border-amber-100/80">
-                    <p className="text-[10px] font-medium text-slate-500 uppercase tracking-wider mb-1">Mức độ</p>
-                    {getSeverityBadge(MOCK_DIAGNOSIS_RESULT.severity)}
-                  </div>
-                  <div className="bg-white/60 rounded-lg p-3 text-center border border-amber-100/80">
-                    <p className="text-[10px] font-medium text-slate-500 uppercase tracking-wider mb-1">Độ tin cậy</p>
-                    <p className="text-lg font-black text-emerald-700">{MOCK_DIAGNOSIS_RESULT.confidence}%</p>
-                  </div>
+                  <p className="text-sm font-semibold text-slate-700">Đang phân tích ảnh...</p>
+                  <p className="text-xs text-slate-400 mt-1">AI đang xem xét hình ảnh cây trồng của bạn</p>
                 </div>
-              </div>
+              )}
 
-              {/* Nhận định */}
-              <div className="bg-slate-50/50 border border-slate-100 rounded-xl p-5">
-                <h3 className="text-sm font-bold text-slate-800 mb-3 flex items-center">
-                  <Lightbulb size={15} className="mr-2 text-amber-500" />
-                  Nhận định
-                </h3>
-                <ul className="space-y-2.5">
-                  {MOCK_DIAGNOSIS_RESULT.observations.map((obs, idx) => (
-                    <li key={idx} className="flex items-start gap-2.5 text-sm text-slate-700">
-                      <div className="w-1.5 h-1.5 rounded-full bg-amber-400 mt-2 shrink-0" />
-                      {obs}
-                    </li>
-                  ))}
-                </ul>
-              </div>
+              {/* ── Kết quả thật ────────────────────────────────────────────── */}
+              {diagnosisResult && !isAnalyzing && (
+                <>
+                  {/* Cảnh báo fallback */}
+                  {diagnosisSource === 'rule-based-fallback' && (
+                    <div className="flex items-start gap-2 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3">
+                      <AlertTriangle size={15} className="text-amber-500 shrink-0 mt-0.5" />
+                      <p className="text-xs text-amber-800">
+                        Hệ thống đang dùng chẩn đoán dự phòng do AI chưa khả dụng.
+                      </p>
+                    </div>
+                  )}
 
-              {/* Gợi ý xử lý */}
-              <div className="bg-emerald-50/40 border border-emerald-100 rounded-xl p-5">
-                <h3 className="text-sm font-bold text-slate-800 mb-3 flex items-center">
-                  <ShieldCheck size={15} className="mr-2 text-emerald-600" />
-                  Gợi ý xử lý
-                </h3>
-                <ul className="space-y-2.5">
-                  {MOCK_DIAGNOSIS_RESULT.suggestions.map((sug, idx) => (
-                    <li key={idx} className="flex items-start gap-2.5 text-sm text-slate-700">
-                      <CheckCircle2 size={14} className="text-emerald-500 mt-0.5 shrink-0" />
-                      {sug}
-                    </li>
-                  ))}
-                </ul>
-              </div>
+                  {/* Summary Box */}
+                  <div className="bg-amber-50/70 border border-amber-200/60 rounded-xl p-5">
+                    <div className="flex items-start gap-3 mb-4">
+                      <div className="w-9 h-9 rounded-full bg-amber-100 flex items-center justify-center shrink-0">
+                        <AlertTriangle size={18} className="text-amber-600" />
+                      </div>
+                      <div className="flex-1">
+                        <p className="text-sm font-bold text-amber-900 mb-0.5">
+                          {diagnosisResult.status}
+                        </p>
+                        <p className="text-xs text-amber-700/80">
+                          {diagnosisResult.mainDiagnosis}
+                        </p>
+                      </div>
+                    </div>
 
-              {/* Cảnh báo tham khảo */}
-              <div className="bg-sky-50/60 border border-sky-200/60 rounded-xl px-5 py-3.5 flex items-start gap-3">
-                <Info size={16} className="text-sky-600 shrink-0 mt-0.5" />
-                <p className="text-xs text-sky-800 font-medium leading-relaxed">
-                  Kết quả chỉ mang tính tham khảo, không thay thế tư vấn chuyên gia nông nghiệp.
-                </p>
-              </div>
+                    <div className="grid grid-cols-3 gap-3">
+                      <div className="bg-white/60 rounded-lg p-3 text-center border border-amber-100/80">
+                        <p className="text-[10px] font-medium text-slate-500 uppercase tracking-wider mb-1">Nguyên nhân</p>
+                        <p className="text-xs font-semibold text-amber-800 leading-tight">{diagnosisResult.possibleCause || '—'}</p>
+                      </div>
+                      <div className="bg-white/60 rounded-lg p-3 text-center border border-amber-100/80">
+                        <p className="text-[10px] font-medium text-slate-500 uppercase tracking-wider mb-1">Mức độ</p>
+                        <div className="flex justify-center">
+                          <SeverityBadge severity={diagnosisResult.severity} />
+                        </div>
+                      </div>
+                      <div className="bg-white/60 rounded-lg p-3 text-center border border-amber-100/80">
+                        <p className="text-[10px] font-medium text-slate-500 uppercase tracking-wider mb-1">Độ tin cậy</p>
+                        <p className="text-lg font-black text-emerald-700">{diagnosisResult.confidence}%</p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* 3 Khả năng nghi ngờ */}
+                  {diagnosisResult.diseaseCandidates?.length > 0 && (
+                    <div className="bg-slate-50/50 border border-slate-100 rounded-xl p-5">
+                      <h3 className="text-sm font-bold text-slate-800 mb-3 flex items-center">
+                        <Bug size={15} className="mr-2 text-rose-400" />
+                        3 khả năng nghi ngờ
+                      </h3>
+                      <div className="space-y-3">
+                        {diagnosisResult.diseaseCandidates.map((c, idx) => (
+                          <div key={idx} className="bg-white rounded-lg border border-slate-100 p-3">
+                            <div className="flex items-center justify-between mb-1.5">
+                              <span className="text-sm font-semibold text-slate-800">{c.name}</span>
+                              <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md">{c.confidence}%</span>
+                            </div>
+                            <ConfidenceBar value={c.confidence} />
+                            {c.reason && (
+                              <p className="text-xs text-slate-500 mt-1.5">{c.reason}</p>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Nhận định */}
+                  {diagnosisResult.observations?.length > 0 && (
+                    <div className="bg-slate-50/50 border border-slate-100 rounded-xl p-5">
+                      <h3 className="text-sm font-bold text-slate-800 mb-3 flex items-center">
+                        <Lightbulb size={15} className="mr-2 text-amber-500" />
+                        Nhận định
+                      </h3>
+                      <ul className="space-y-2.5">
+                        {diagnosisResult.observations.map((obs, idx) => (
+                          <li key={idx} className="flex items-start gap-2.5 text-sm text-slate-700">
+                            <div className="w-1.5 h-1.5 rounded-full bg-amber-400 mt-2 shrink-0" />
+                            {obs}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {/* Gợi ý xử lý */}
+                  {diagnosisResult.recommendations?.length > 0 && (
+                    <div className="bg-emerald-50/40 border border-emerald-100 rounded-xl p-5">
+                      <h3 className="text-sm font-bold text-slate-800 mb-3 flex items-center">
+                        <ShieldCheck size={15} className="mr-2 text-emerald-600" />
+                        Gợi ý xử lý
+                      </h3>
+                      <ul className="space-y-2.5">
+                        {diagnosisResult.recommendations.map((rec, idx) => (
+                          <li key={idx} className="flex items-start gap-2.5 text-sm text-slate-700">
+                            <CheckCircle2 size={14} className="text-emerald-500 mt-0.5 shrink-0" />
+                            {rec}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {/* Phòng ngừa */}
+                  {diagnosisResult.preventionTips?.length > 0 && (
+                    <div className="bg-sky-50/40 border border-sky-100 rounded-xl p-5">
+                      <h3 className="text-sm font-bold text-slate-800 mb-3 flex items-center">
+                        <Sparkles size={15} className="mr-2 text-sky-500" />
+                        Phòng ngừa
+                      </h3>
+                      <ul className="space-y-2">
+                        {diagnosisResult.preventionTips.map((tip, idx) => (
+                          <li key={idx} className="flex items-start gap-2.5 text-sm text-slate-700">
+                            <div className="w-1.5 h-1.5 rounded-full bg-sky-400 mt-2 shrink-0" />
+                            {tip}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {/* Khi nào hỏi chuyên gia */}
+                  {diagnosisResult.whenToAskExpert && (
+                    <div className="bg-violet-50/50 border border-violet-100 rounded-xl px-5 py-3.5 flex items-start gap-3">
+                      <AlertCircle size={15} className="text-violet-500 shrink-0 mt-0.5" />
+                      <div>
+                        <p className="text-xs font-bold text-violet-800 mb-0.5">Khi nào cần hỏi chuyên gia?</p>
+                        <p className="text-xs text-violet-700">{diagnosisResult.whenToAskExpert}</p>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Disclaimer */}
+                  <div className="bg-sky-50/60 border border-sky-200/60 rounded-xl px-5 py-3.5 flex items-start gap-3">
+                    <Info size={16} className="text-sky-600 shrink-0 mt-0.5" />
+                    <p className="text-xs text-sky-800 font-medium leading-relaxed">
+                      {diagnosisResult.disclaimer || 'Kết quả chỉ mang tính tham khảo, không thay thế tư vấn chuyên gia nông nghiệp.'}
+                    </p>
+                  </div>
+                </>
+              )}
             </div>
           </div>
         </div>
       </div>
 
-      {/* ── LỊCH SỬ CHẨN ĐOÁN GẦN ĐÂY ────────────────────────────────────── */}
-      <div className="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+      {/* ── LỊCH SỬ CHẨN ĐOÁN ──────────────────────────────────────────────── */}
+      <div id="history-section" className="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
         <div className="px-6 py-4 border-b border-slate-100 bg-slate-50/30 flex items-center justify-between">
           <h2 className="text-sm font-bold text-slate-800 flex items-center">
             <Clock size={16} className="mr-2 text-slate-500" />
             Lịch sử chẩn đoán gần đây
           </h2>
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="bg-slate-50 border-b border-slate-200">
-                <th className="text-left px-6 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">Ảnh</th>
-                <th className="text-left px-6 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">Ngày chẩn đoán</th>
-                <th className="text-left px-6 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">Khu canh tác</th>
-                <th className="text-left px-6 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">Loại cây</th>
-                <th className="text-left px-6 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">Kết quả</th>
-                <th className="text-left px-6 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">Mức độ</th>
-                <th className="text-center px-6 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">Độ tin cậy</th>
-                <th className="text-center px-6 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">Thao tác</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {MOCK_HISTORY.map((item) => (
-                <tr key={item.id} className="hover:bg-emerald-50/30 transition-colors">
-                  {/* Thumbnail */}
-                  <td className="px-6 py-4">
-                    <div className="w-10 h-10 rounded-lg overflow-hidden border border-slate-200 shrink-0">
-                      <div className="w-full h-full bg-gradient-to-br from-emerald-200 via-green-300 to-lime-200 flex items-center justify-center">
-                        <Leaf size={14} className="text-white/80" />
-                      </div>
-                    </div>
-                  </td>
-                  <td className="px-6 py-4 text-slate-700 font-medium whitespace-nowrap">
-                    {item.date}
-                  </td>
-                  <td className="px-6 py-4 text-slate-600 whitespace-nowrap">
-                    {item.area}
-                  </td>
-                  <td className="px-6 py-4 text-slate-600 whitespace-nowrap">
-                    {item.crop}
-                  </td>
-                  <td className="px-6 py-4 text-slate-700 font-medium max-w-[200px]">
-                    {item.result}
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap">
-                    {getSeverityBadge(item.severity)}
-                  </td>
-                  <td className="px-6 py-4 text-center">
-                    <span className="text-sm font-bold text-slate-700">{item.confidence}%</span>
-                  </td>
-                  <td className="px-6 py-4 text-center">
-                    <button className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200/60 rounded-lg hover:bg-emerald-100 transition-colors">
-                      <Eye size={13} />
-                      Xem chi tiết
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        {/* Footer */}
-        <div className="px-6 py-3.5 border-t border-slate-100 bg-slate-50/30 flex justify-center">
-          <button className="inline-flex items-center gap-1.5 text-sm font-medium text-emerald-700 hover:text-emerald-800 transition-colors">
-            Xem tất cả lịch sử
-            <ChevronRight size={15} />
+          <button
+            onClick={fetchHistory}
+            disabled={historyLoading}
+            className="text-xs text-emerald-600 hover:text-emerald-800 font-medium flex items-center gap-1"
+          >
+            {historyLoading ? <Loader2 size={12} className="animate-spin" /> : null}
+            Làm mới
           </button>
         </div>
-      </div>
 
+        {/* Loading */}
+        {historyLoading && (
+          <div className="p-8 space-y-3">
+            {[1, 2, 3].map((i) => (
+              <div key={i} className="h-12 bg-slate-100 rounded-xl animate-pulse" />
+            ))}
+          </div>
+        )}
+
+        {/* Empty */}
+        {!historyLoading && history.length === 0 && (
+          <div className="flex flex-col items-center justify-center py-12 text-center">
+            <div className="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center mb-3">
+              <History size={20} className="text-slate-300" />
+            </div>
+            <p className="text-sm text-slate-500">Chưa có lịch sử chẩn đoán</p>
+            <p className="text-xs text-slate-400 mt-1">Thực hiện chẩn đoán đầu tiên để xem lịch sử</p>
+          </div>
+        )}
+
+        {/* Table */}
+        {!historyLoading && history.length > 0 && (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="bg-slate-50 border-b border-slate-200">
+                  <th className="text-left px-6 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">Ảnh</th>
+                  <th className="text-left px-6 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">Ngày</th>
+                  <th className="text-left px-6 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">Khu canh tác</th>
+                  <th className="text-left px-6 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">Loại cây</th>
+                  <th className="text-left px-6 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">Kết quả</th>
+                  <th className="text-left px-6 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">Mức độ</th>
+                  <th className="text-center px-6 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">Tin cậy</th>
+                  <th className="text-center px-6 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {history.map((item) => (
+                  <tr key={item._id} className="hover:bg-emerald-50/30 transition-colors">
+                    {/* Thumbnail */}
+                    <td className="px-6 py-4">
+                      <div className="w-10 h-10 rounded-lg overflow-hidden border border-slate-200 shrink-0">
+                        {item.image?.url ? (
+                          <img
+                            src={item.image.url}
+                            alt="Ảnh chẩn đoán"
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <div className="w-full h-full bg-gradient-to-br from-emerald-200 via-green-300 to-lime-200 flex items-center justify-center">
+                            <Leaf size={14} className="text-white/80" />
+                          </div>
+                        )}
+                      </div>
+                    </td>
+                    <td className="px-6 py-4 text-slate-700 font-medium whitespace-nowrap">
+                      {formatDate(item.createdAt)}
+                    </td>
+                    <td className="px-6 py-4 text-slate-600 whitespace-nowrap">
+                      {item.cultivationArea?.name || '—'}
+                    </td>
+                    <td className="px-6 py-4 text-slate-600 whitespace-nowrap">
+                      {item.cropType}
+                    </td>
+                    <td className="px-6 py-4 text-slate-700 font-medium max-w-[180px]">
+                      <span className="line-clamp-2">{item.result?.mainDiagnosis || '—'}</span>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <SeverityBadge severity={item.result?.severity} />
+                    </td>
+                    <td className="px-6 py-4 text-center">
+                      <span className="text-sm font-bold text-slate-700">
+                        {item.result?.confidence != null ? `${item.result.confidence}%` : '—'}
+                      </span>
+                    </td>
+                    <td className="px-6 py-4 text-center">
+                      <button
+                        onClick={() => {
+                          setDiagnosisResult(item.result);
+                          setDiagnosisSource(item.source);
+                          window.scrollTo({ top: 0, behavior: 'smooth' });
+                        }}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200/60 rounded-lg hover:bg-emerald-100 transition-colors"
+                      >
+                        <Eye size={13} />
+                        Xem chi tiết
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {/* Footer */}
+        {!historyLoading && history.length > 0 && (
+          <div className="px-6 py-3.5 border-t border-slate-100 bg-slate-50/30 flex justify-center">
+            <button
+              onClick={fetchHistory}
+              className="inline-flex items-center gap-1.5 text-sm font-medium text-emerald-700 hover:text-emerald-800 transition-colors"
+            >
+              Làm mới lịch sử
+              <ChevronRight size={15} />
+            </button>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

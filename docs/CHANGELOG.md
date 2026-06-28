@@ -107,7 +107,23 @@ Dùng khi liên quan đến bảo mật:
 
 ## 4. Changelog
 
+## [2026-06-28] - Nối trang Chẩn đoán AI với API thật.
+
+### Added
+- Frontend: Tạo `aiDiagnosisService.js` với `createAiDiagnosis`, `getAiDiagnoses`, `getAiDiagnosisById`, `deleteAiDiagnosis` — dùng `apiClient` hiện có.
+- Frontend: Upload ảnh thật với preview `URL.createObjectURL`, validate định dạng (JPG/PNG/WEBP) và dung lượng (≤ 5MB), có nút X xóa ảnh.
+- Frontend: Dropdown khu canh tác lấy từ `GET /api/cultivation-areas` thật. Hiển thị "Chưa có khu canh tác" nếu danh sách rỗng.
+- Frontend: Gọi `POST /api/ai-diagnosis` khi bấm "Phân tích bằng AI", hiển thị kết quả AI thật (mainDiagnosis, diseaseCandidates, observations, recommendations, preventionTips, whenToAskExpert, disclaimer).
+- Frontend: Badge "✦ AI Vision" hoặc "⚡ Dự phòng" theo `source`, cảnh báo khi fallback.
+- Frontend: Phần "3 khả năng nghi ngờ" với thanh confidence bar.
+- Frontend: Phần "Phòng ngừa" và "Khi nào cần hỏi chuyên gia" hiển thị nếu có dữ liệu.
+- Frontend: Lịch sử chẩn đoán lấy từ `GET /api/ai-diagnosis` thật, hiển thị ảnh thumbnail, ngày giờ, kết quả, mức độ. Nút "Xem chi tiết" scroll lên và load lại kết quả.
+- Frontend: Loading skeleton khi tải lịch sử, loading spinner khi phân tích, error message thân thiện.
+
+---
+
 ## [2026-06-28] - Nâng cấp backend Chẩn đoán AI Vision với Gemini.
+
 
 ### Added
 - Backend: Nâng cấp model `AiDiagnosis` với schema đầy đủ: `mainDiagnosis`, `diseaseCandidates`, `preventionTips`, `whenToAskExpert`, `aiProvider`, `aiModel`, `source` enum (`ai-vision` / `rule-based-fallback`), `rawAiResponse`.
