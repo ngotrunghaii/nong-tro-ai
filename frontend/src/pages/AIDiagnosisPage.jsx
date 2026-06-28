@@ -219,18 +219,29 @@ export default function AIDiagnosisPage() {
 
     try {
       const res = await createAiDiagnosis(formData);
-      const data = res.data;
-      setDiagnosisResult(data.result);
-      setDiagnosisSource(data.source);
-      // Thêm vào đầu lịch sử
-      setHistory((prev) => [data, ...prev]);
+      // Backend dùng successResponse({ data: diagnosis }) nên
+      // axios trả res.data = { success, message, data: diagnosis }
+      const diagnosis = res?.data?.data ?? res?.data ?? res;
+
+      if (diagnosis?.result) {
+        setDiagnosisResult(diagnosis.result);
+        setDiagnosisSource(diagnosis.source || 'ai-vision');
+        // Thêm vào đầu lịch sử mà không cần reload toàn bộ
+        setHistory((prev) => [diagnosis, ...prev]);
+      } else {
+        setAnalyzeError('Kết quả trả về không hợp lệ. Vui lòng thử lại.');
+      }
     } catch (err) {
-      const msg = err.response?.data?.message || 'Không thể phân tích ảnh. Vui lòng thử lại sau.';
+      const msg =
+        err.response?.data?.message ||
+        'Không thể phân tích ảnh. Vui lòng thử lại sau.';
       setAnalyzeError(msg);
     } finally {
+      // Luôn tắt loading dù thành công hay lỗi
       setIsAnalyzing(false);
     }
   };
+
 
   // ─── Render ───────────────────────────────────────────────────────────────
 
@@ -549,11 +560,16 @@ export default function AIDiagnosisPage() {
                 <>
                   {/* Cảnh báo fallback */}
                   {diagnosisSource === 'rule-based-fallback' && (
-                    <div className="flex items-start gap-2 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3">
-                      <AlertTriangle size={15} className="text-amber-500 shrink-0 mt-0.5" />
-                      <p className="text-xs text-amber-800">
-                        Hệ thống đang dùng chẩn đoán dự phòng do AI chưa khả dụng.
-                      </p>
+                    <div className="flex items-start gap-2.5 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3.5">
+                      <AlertTriangle size={16} className="text-amber-500 shrink-0 mt-0.5" />
+                      <div>
+                        <p className="text-xs font-bold text-amber-800 mb-0.5">
+                          Chẩn đoán dự phòng
+                        </p>
+                        <p className="text-xs text-amber-700 leading-relaxed">
+                          Gemini AI đang quá tải hoặc tạm thời không khả dụng. Hệ thống đang dùng chẩn đoán dự phòng dựa trên mô tả triệu chứng — kết quả có thể kém chính xác hơn. Hãy thử lại sau vài phút để nhận kết quả AI Vision chính xác hơn.
+                        </p>
+                      </div>
                     </div>
                   )}
 

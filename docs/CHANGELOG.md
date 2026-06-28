@@ -107,7 +107,23 @@ Dùng khi liên quan đến bảo mật:
 
 ## 4. Changelog
 
+## [2026-06-28] - Sửa loading Chẩn đoán AI, thêm retry Gemini và hiển thị fallback rõ ràng.
+
+### Fixed
+- Frontend: Sửa lỗi loading quay hoài sau khi API trả kết quả — nguyên nhân do đọc sai cấu trúc response (`res.data.data` thay vì `res.data`).
+- Frontend: Đảm bảo `setIsAnalyzing(false)` luôn chạy trong `finally` dù thành công hay lỗi.
+
+### Added
+- Backend: Retry Gemini tối đa 2 lần (chờ 1.8s mỗi lần) khi gặp lỗi 429/500/503.
+- Backend: Hỗ trợ `GEMINI_FALLBACK_MODEL` — thử model dự phòng sau khi model chính thất bại.
+- Backend: Cải thiện `ruleBasedFallback` khi không có mô tả triệu chứng — message rõ hơn về tình trạng AI quá tải.
+- Frontend: Cảnh báo fallback chi tiết hơn: "Gemini AI đang quá tải... Hãy thử lại sau vài phút."
+- Backend: Cập nhật `.env.example` với biến `GEMINI_FALLBACK_MODEL=gemini-2.0-flash`.
+
+---
+
 ## [2026-06-28] - Nối trang Chẩn đoán AI với API thật.
+
 
 ### Added
 - Frontend: Tạo `aiDiagnosisService.js` với `createAiDiagnosis`, `getAiDiagnoses`, `getAiDiagnosisById`, `deleteAiDiagnosis` — dùng `apiClient` hiện có.
