@@ -107,6 +107,20 @@ Dùng khi liên quan đến bảo mật:
 
 ## 4. Changelog
 
+## [2026-06-28] - Nâng cấp backend Chẩn đoán AI Vision với Gemini.
+
+### Added
+- Backend: Nâng cấp model `AiDiagnosis` với schema đầy đủ: `mainDiagnosis`, `diseaseCandidates`, `preventionTips`, `whenToAskExpert`, `aiProvider`, `aiModel`, `source` enum (`ai-vision` / `rule-based-fallback`), `rawAiResponse`.
+- Backend: Tạo `aiDiagnosisService.js` tích hợp Gemini Vision API (`@google/genai`) — tải ảnh từ Cloudinary, gửi ảnh base64 + prompt tiếng Việt sang Gemini để chẩn đoán sâu bệnh cây trồng.
+- Backend: Cơ chế fallback rule-based tự động khi `GEMINI_API_KEY` chưa set hoặc Gemini gọi thất bại — backend không crash.
+- Backend: Cập nhật `aiDiagnosisController.js` sử dụng Gemini Vision service, `successResponse`/`errorResponse` chuẩn project, phân trang cho GET danh sách.
+- Backend: Cài đặt package `@google/genai` (Gemini SDK chính thức của Google).
+- Backend: Cập nhật `.env.example` với biến `GEMINI_API_KEY` và `GEMINI_MODEL`.
+- Backend: Sửa bug `express.StepRouter` trong `aiDiagnosisRoutes.js`.
+
+---
+
+
 ## [2026-06-24] - Tạo giao diện trang Chẩn đoán AI theo mockup đã chốt.
 
 ### Added
