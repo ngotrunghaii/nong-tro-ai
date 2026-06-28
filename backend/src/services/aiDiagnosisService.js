@@ -54,11 +54,14 @@ const extractJsonFromText = (text) => {
 
 // ─── Build Gemini Prompt (strict precision) ───────────────────────────────────
 
-const buildPrompt = (cropType, symptomDescription, weatherContext, areaContext) => {
+const buildPrompt = (cropType, symptomDescription, weatherContext, areaContext, imageCount = 1) => {
   const weatherInfo = weatherContext ? `\nThời tiết: ${JSON.stringify(weatherContext)}` : '';
   const areaInfo = areaContext ? `\nKhu canh tác: ${areaContext}` : '';
   const symptomWarning = !symptomDescription 
     ? `\nLƯU Ý: Người dùng không cung cấp mô tả triệu chứng, hãy cực kỳ cẩn trọng khi phân tích ảnh.` 
+    : '';
+  const imageNote = imageCount > 1 
+    ? `\nLƯU Ý: Người dùng đã cung cấp ${imageCount} ảnh của cùng một cây/khu vực (ảnh toàn cây, cận cảnh vùng bệnh, mặt dưới lá...). Hãy tổng hợp và so sánh các ảnh để phân tích chính xác hơn.` 
     : '';
 
   return `Bạn là trợ lý AI hỗ trợ nông nghiệp cho nông dân Việt Nam. Hãy phân tích ảnh cây trồng một cách thận trọng.
@@ -66,7 +69,7 @@ const buildPrompt = (cropType, symptomDescription, weatherContext, areaContext) 
 Dữ liệu đầu vào:
 - Cây trồng: ${cropType}${areaInfo}${
     symptomDescription ? `\n- Triệu chứng: "${symptomDescription}"` : ''
-  }${weatherInfo}${symptomWarning}
+  }${weatherInfo}${symptomWarning}${imageNote}
 
 Quy tắc bắt buộc:
 1. KHÔNG đoán bừa. Nếu ảnh mờ, không thấy rõ bệnh, hoặc không đủ dữ liệu, hãy trả về mainDiagnosis = "Không đủ dữ liệu để kết luận" và confidence <= 40.
@@ -111,8 +114,8 @@ const isOverloadError = (err) => {
 
 // ─── Call one Gemini model (single attempt) ───────────────────────────────────
 
-const callGeminiOnce = async (ai, modelName, prompt, base64Image, mimeType) => {
-  console.log(`[aiDiagnosis] Calling: ${modelName}`);
+const callGeminiOnce = async (ai, modelName, prompt, images) => {
+  console.log(`[aiDiagnosis] Calling: ${modelName} with ${images.length} images`);
 
   const response = await ai.models.generateContent({
     model: modelName,
@@ -120,7 +123,7 @@ const callGeminiOnce = async (ai, modelName, prompt, base64Image, mimeType) => {
       {
         parts: [
           { text: prompt },
-          { inlineData: { mimeType, data: base64Image } },
+          ...images.map(img => ({ inlineData: { mimeType: img.mimeType, data: img.data } }))
         ],
       },
     ],
@@ -148,7 +151,7 @@ const callGeminiOnce = async (ai, modelName, prompt, base64Image, mimeType) => {
 
 // ─── Try models with total timeout ────────────────────────────────────────────
 
-const tryModelsWithTimeout = (ai, models, prompt, base64Image, mimeType) => {
+const tryModelsWithTimeout = (ai, models, prompt, images) => {
   return new Promise((resolve, reject) => {
     const timeoutHandle = setTimeout(() => {
       reject(new Error('AI_TIMEOUT'));
@@ -163,7 +166,7 @@ const tryModelsWithTimeout = (ai, models, prompt, base64Image, mimeType) => {
 
       const modelName = models[index];
       try {
-        const result = await callGeminiOnce(ai, modelName, prompt, base64Image, mimeType);
+        const result = await callGeminiOnce(ai, modelName, prompt, images);
         clearTimeout(timeoutHandle);
         resolve({ ...result, modelName });
       } catch (err) {
@@ -183,16 +186,19 @@ const tryModelsWithTimeout = (ai, models, prompt, base64Image, mimeType) => {
 // ─── Main Service Function ─────────────────────────────────────────────────────
 
 export const analyzePlantDiseaseWithGemini = async ({
-  imageUrl,
+  imageUrl, // backward compatibility
+  imageUrls = [],
   cropType,
   symptomDescription,
   weatherContext,
   cultivationAreaName, // Thêm area context
 }) => {
   const apiKey = process.env.GEMINI_API_KEY;
+  
+  const urlsToProcess = imageUrls.length > 0 ? imageUrls : (imageUrl ? [imageUrl] : []);
 
-  if (!apiKey || !imageUrl) {
-    const reason = !apiKey ? 'GEMINI_API_KEY not set' : 'No image URL';
+  if (!apiKey || urlsToProcess.length === 0) {
+    const reason = !apiKey ? 'GEMINI_API_KEY not set' : 'No images provided';
     console.warn(`[aiDiagnosis] Skipping Gemini: ${reason}`);
     return {
       result: aiUnavailableFallback(),
@@ -206,19 +212,27 @@ export const analyzePlantDiseaseWithGemini = async ({
   const fallbackModel = process.env.GEMINI_FALLBACK_MODEL || 'gemini-3.5-flash';
   const modelsToTry = [...new Set([primaryModel, fallbackModel])];
 
-  let base64Image, mimeType, contentLength = 0;
-  try {
-    const imageResponse = await fetch(imageUrl);
-    if (!imageResponse.ok) throw new Error(`Image fetch HTTP ${imageResponse.status}`);
-    
-    contentLength = Number(imageResponse.headers.get('content-length') || 0);
-    const imageBuffer = await imageResponse.arrayBuffer();
-    base64Image = Buffer.from(imageBuffer).toString('base64');
+  let imagesData = [];
+  let totalContentLength = 0;
 
-    const urlLower = imageUrl.toLowerCase();
-    mimeType = 'image/jpeg';
-    if (urlLower.includes('.png')) mimeType = 'image/png';
-    else if (urlLower.includes('.webp')) mimeType = 'image/webp';
+  try {
+    imagesData = await Promise.all(urlsToProcess.map(async (url) => {
+      const imageResponse = await fetch(url);
+      if (!imageResponse.ok) throw new Error(`Image fetch HTTP ${imageResponse.status}`);
+      
+      const contentLength = Number(imageResponse.headers.get('content-length') || 0);
+      totalContentLength += contentLength;
+      
+      const imageBuffer = await imageResponse.arrayBuffer();
+      const base64Image = Buffer.from(imageBuffer).toString('base64');
+
+      const urlLower = url.toLowerCase();
+      let mimeType = 'image/jpeg';
+      if (urlLower.includes('.png')) mimeType = 'image/png';
+      else if (urlLower.includes('.webp')) mimeType = 'image/webp';
+      
+      return { mimeType, data: base64Image, contentLength };
+    }));
   } catch (fetchErr) {
     console.error(`[aiDiagnosis] Image fetch failed: ${fetchErr.message}`);
     return {
@@ -230,16 +244,16 @@ export const analyzePlantDiseaseWithGemini = async ({
   }
 
   const ai = new GoogleGenAI({ apiKey });
-  const prompt = buildPrompt(cropType, symptomDescription, weatherContext, cultivationAreaName);
+  const prompt = buildPrompt(cropType, symptomDescription, weatherContext, cultivationAreaName, imagesData.length);
 
   try {
     const { parsed, rawText, modelName } = await tryModelsWithTimeout(
-      ai, modelsToTry, prompt, base64Image, mimeType
+      ai, modelsToTry, prompt, imagesData
     );
 
     // Validate the AI response strictness
-    // Nếu ảnh quá nhẹ, confidence cũng có thể bị giảm
-    if (contentLength > 0 && contentLength < 10240) { // < 10KB
+    // Nếu ảnh quá nhẹ (tổng dung lượng các ảnh), confidence cũng có thể bị giảm
+    if (totalContentLength > 0 && totalContentLength < 10240) { // < 10KB tổng
       parsed.confidence = Math.min(parsed.confidence, 40);
       parsed.mainDiagnosis = parsed.mainDiagnosis || "Không đủ dữ liệu để kết luận";
     }

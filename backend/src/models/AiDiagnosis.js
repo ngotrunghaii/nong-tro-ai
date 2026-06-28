@@ -34,6 +34,15 @@ const AiDiagnosisSchema = new mongoose.Schema(
       size: Number,
       mimeType: String,
     },
+    images: [
+      {
+        url: String,
+        publicId: String,
+        originalName: String,
+        size: Number,
+        mimeType: String,
+      }
+    ],
     result: {
       status: String,
       severity: {

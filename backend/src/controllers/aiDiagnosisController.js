@@ -33,14 +33,22 @@ export const createDiagnosis = async (req, res) => {
       return errorResponse(res, 'cropType là bắt buộc.', [], 400);
     }
 
+    // Handle both req.files.images and req.files.image
+    let files = [];
+    if (req.files?.images?.length) files.push(...req.files.images);
+    if (req.files?.image?.length) files.push(...req.files.image);
+
     // Validate image required for AI Vision
-    if (!req.file) {
+    if (files.length === 0) {
       return errorResponse(
         res,
-        'Vui lòng upload ảnh cây trồng để chẩn đoán AI Vision.',
+        'Vui lòng upload ít nhất 1 ảnh cây trồng để chẩn đoán AI Vision.',
         [],
         400
       );
+    }
+    if (files.length > 3) {
+      return errorResponse(res, 'Chỉ được upload tối đa 3 ảnh.', [], 400);
     }
 
     // Verify cultivation area ownership if provided
@@ -48,23 +56,26 @@ export const createDiagnosis = async (req, res) => {
       await verifyCultivationArea(cultivationAreaId, userId);
     }
 
-    // Upload ảnh lên Cloudinary
-    const uploadResult = await uploadImageBuffer(req.file.buffer, {
-      folder: `${process.env.CLOUDINARY_FOLDER || 'nongtro-ai'}/ai-diagnosis`,
-    });
-
-    const imageData = {
-      url: uploadResult.secureUrl,
-      publicId: uploadResult.publicId,
-      originalName: req.file.originalname || uploadResult.originalFilename,
-      size: uploadResult.bytes,
-      mimeType: req.file.mimetype || uploadResult.format,
-    };
+    // Upload tất cả ảnh lên Cloudinary
+    const uploadedImages = await Promise.all(
+      files.map(async (f) => {
+        const uploadResult = await uploadImageBuffer(f.buffer, {
+          folder: `${process.env.CLOUDINARY_FOLDER || 'nongtro-ai'}/ai-diagnosis`,
+        });
+        return {
+          url: uploadResult.secureUrl,
+          publicId: uploadResult.publicId,
+          originalName: f.originalname || uploadResult.originalFilename,
+          size: uploadResult.bytes,
+          mimeType: f.mimetype || uploadResult.format,
+        };
+      })
+    );
 
     // Gọi Gemini Vision (tự fallback nếu lỗi)
     const { result, source, aiModel, rawAiResponse } =
       await analyzePlantDiseaseWithGemini({
-        imageUrl: imageData.url,
+        imageUrls: uploadedImages.map(img => img.url),
         cropType: cropType.trim(),
         symptomDescription,
       });
@@ -75,7 +86,8 @@ export const createDiagnosis = async (req, res) => {
       cultivationArea: cultivationAreaId || undefined,
       cropType: cropType.trim(),
       symptomDescription,
-      image: imageData,
+      image: uploadedImages[0], // backward compatibility
+      images: uploadedImages,
       result,
       aiProvider: 'gemini',
       aiModel: aiModel || undefined,

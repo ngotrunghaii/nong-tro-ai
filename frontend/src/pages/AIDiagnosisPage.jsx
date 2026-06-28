@@ -94,8 +94,8 @@ export default function AIDiagnosisPage() {
   const [selectedAreaId, setSelectedAreaId] = useState('');
   const [selectedCrop, setSelectedCrop] = useState('');
   const [symptoms, setSymptoms] = useState('');
-  const [imageFile, setImageFile] = useState(null);
-  const [imagePreviewUrl, setImagePreviewUrl] = useState(null);
+  const [imageFiles, setImageFiles] = useState([]);
+  const [imagePreviewUrls, setImagePreviewUrls] = useState([]);
   const [imageError, setImageError] = useState('');
   const fileInputRef = useRef(null);
 
@@ -108,6 +108,7 @@ export default function AIDiagnosisPage() {
   // ── Diagnosis state
   const [diagnosisResult, setDiagnosisResult] = useState(null);
   const [diagnosisSource, setDiagnosisSource] = useState(null);
+  const [diagnosisImages, setDiagnosisImages] = useState([]);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [analyzingTooLong, setAnalyzingTooLong] = useState(false);
   const [analyzeError, setAnalyzeError] = useState('');
@@ -171,52 +172,62 @@ export default function AIDiagnosisPage() {
 
   // ─── File handling ────────────────────────────────────────────────────────
 
-  const handleFileSelect = (file) => {
+  const handleFilesSelect = (filesArray) => {
     setImageError('');
-    if (!file) return;
+    if (!filesArray || filesArray.length === 0) return;
 
-    if (!ALLOWED_TYPES.includes(file.type)) {
-      setImageError('Chỉ hỗ trợ ảnh JPG, PNG hoặc WEBP.');
+    let validFiles = [];
+    for (const file of filesArray) {
+      if (!ALLOWED_TYPES.includes(file.type)) {
+        setImageError('Chỉ hỗ trợ ảnh JPG, PNG hoặc WEBP.');
+        return;
+      }
+      if (file.size > MAX_FILE_SIZE) {
+        setImageError('Mỗi ảnh không được vượt quá 5MB.');
+        return;
+      }
+      validFiles.push(file);
+    }
+
+    if (imageFiles.length + validFiles.length > 3) {
+      setImageError('Bạn chỉ có thể tải tối đa 3 ảnh cho một lần chẩn đoán.');
       return;
     }
-    if (file.size > MAX_FILE_SIZE) {
-      setImageError('Ảnh không được vượt quá 5MB.');
-      return;
-    }
 
-    // Revoke URL cũ nếu có
-    if (imagePreviewUrl) URL.revokeObjectURL(imagePreviewUrl);
-
-    setImageFile(file);
-    setImagePreviewUrl(URL.createObjectURL(file));
+    setImageFiles((prev) => [...prev, ...validFiles]);
+    setImagePreviewUrls((prev) => [...prev, ...validFiles.map(f => URL.createObjectURL(f))]);
     setFormErrors((prev) => ({ ...prev, image: '' }));
   };
 
+  const handleFileChange = (e) => {
+    const files = Array.from(e.target.files || []);
+    handleFilesSelect(files);
+    e.target.value = ''; // reset input
+  };
+
   const handleDropZoneClick = () => {
-    if (!isAnalyzing) fileInputRef.current?.click();
+    if (!isAnalyzing && imageFiles.length < 3) fileInputRef.current?.click();
   };
 
   const handleDrop = (e) => {
     e.preventDefault();
-    const file = e.dataTransfer?.files?.[0];
-    if (file) handleFileSelect(file);
+    const files = Array.from(e.dataTransfer?.files || []);
+    handleFilesSelect(files);
   };
 
   const handleDragOver = (e) => e.preventDefault();
 
-  const handleRemoveImage = () => {
-    if (imagePreviewUrl) URL.revokeObjectURL(imagePreviewUrl);
-    setImageFile(null);
-    setImagePreviewUrl(null);
-    setImageError('');
-    if (fileInputRef.current) fileInputRef.current.value = '';
+  const handleRemoveImage = (index) => {
+    URL.revokeObjectURL(imagePreviewUrls[index]);
+    setImageFiles((prev) => prev.filter((_, i) => i !== index));
+    setImagePreviewUrls((prev) => prev.filter((_, i) => i !== index));
   };
 
   // ─── Submit form ──────────────────────────────────────────────────────────
 
   const validate = () => {
     const errs = {};
-    if (!imageFile) errs.image = 'Vui lòng chọn ảnh cây trồng để phân tích.';
+    if (imageFiles.length === 0) errs.image = 'Vui lòng chọn ảnh cây trồng để phân tích.';
     if (!selectedCrop) errs.crop = 'Vui lòng chọn loại cây trồng.';
     return errs;
   };
@@ -231,7 +242,7 @@ export default function AIDiagnosisPage() {
     setFormErrors({});
 
     const formData = new FormData();
-    formData.append('image', imageFile);
+    imageFiles.forEach((file) => formData.append('images', file));
     formData.append('cropType', selectedCrop);
     if (selectedAreaId) formData.append('cultivationAreaId', selectedAreaId);
     if (symptoms.trim()) formData.append('symptomDescription', symptoms.trim());
@@ -240,6 +251,7 @@ export default function AIDiagnosisPage() {
     setAnalyzingTooLong(false);
     setDiagnosisResult(null);
     setDiagnosisSource(null);
+    setDiagnosisImages([]);
 
     // Sau 10 giây hiển thị cảnh báo hơi lâu
     slowTimerRef.current = setTimeout(() => setAnalyzingTooLong(true), 10000);
@@ -253,6 +265,7 @@ export default function AIDiagnosisPage() {
       if (diagnosis?.result) {
         setDiagnosisResult(diagnosis.result);
         setDiagnosisSource(diagnosis.source || 'ai-vision');
+        setDiagnosisImages(diagnosis.images || (diagnosis.image ? [diagnosis.image] : []));
         // Thêm vào đầu lịch sử mà không cần reload toàn bộ
         setHistory((prev) => [diagnosis, ...prev]);
       } else {
@@ -365,13 +378,14 @@ export default function AIDiagnosisPage() {
               <input
                 ref={fileInputRef}
                 type="file"
+                multiple
                 accept="image/jpeg,image/jpg,image/png,image/webp"
                 className="hidden"
-                onChange={(e) => handleFileSelect(e.target.files?.[0])}
+                onChange={handleFileChange}
               />
 
-              {/* Drop zone (ẩn khi đã có ảnh) */}
-              {!imageFile && (
+              {/* Drop zone (ẩn khi đã chọn đủ 3 ảnh) */}
+              {imageFiles.length < 3 && (
                 <div
                   onClick={handleDropZoneClick}
                   onDrop={handleDrop}
@@ -410,39 +424,28 @@ export default function AIDiagnosisPage() {
               )}
 
               {/* Preview ảnh đã chọn */}
-              {imageFile && imagePreviewUrl && (
-                <div className="flex items-start gap-4">
-                  <div className="relative w-20 h-20 rounded-xl overflow-hidden shrink-0 border border-slate-200 shadow-sm">
-                    <img
-                      src={imagePreviewUrl}
-                      alt="Preview"
-                      className="w-full h-full object-cover"
-                    />
-                    <button
-                      onClick={handleRemoveImage}
-                      disabled={isAnalyzing}
-                      className="absolute -top-1 -right-1 w-5 h-5 bg-slate-700 text-white rounded-full flex items-center justify-center hover:bg-red-600 transition-colors shadow"
-                    >
-                      <X size={11} />
-                    </button>
-                  </div>
-
-                  <div className="flex-1 bg-emerald-50 border border-emerald-200/60 rounded-xl px-4 py-3">
-                    <div className="flex items-center gap-2 mb-2">
-                      <CheckCircle2 size={16} className="text-emerald-600" />
-                      <span className="text-sm font-semibold text-emerald-800">Đã chọn ảnh</span>
+              {imageFiles.length > 0 && (
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                  {imageFiles.map((file, index) => (
+                    <div key={index} className="relative aspect-square rounded-xl overflow-hidden border border-slate-200 shadow-sm bg-slate-50 group">
+                      <img
+                        src={imagePreviewUrls[index]}
+                        alt={`Preview ${index}`}
+                        className="w-full h-full object-cover"
+                      />
+                      <button
+                        onClick={(e) => { e.stopPropagation(); handleRemoveImage(index); }}
+                        disabled={isAnalyzing}
+                        className="absolute top-1.5 right-1.5 w-6 h-6 bg-slate-900/60 text-white rounded-full flex items-center justify-center hover:bg-rose-500 transition-colors shadow-sm backdrop-blur-sm z-10"
+                      >
+                        <X size={13} />
+                      </button>
+                      <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-slate-900/80 to-transparent p-2 text-white flex flex-col justify-end">
+                        <span className="text-[10px] font-medium truncate">{file.name}</span>
+                        <span className="text-[9px] opacity-80">{formatBytes(file.size)}</span>
+                      </div>
                     </div>
-                    <div className="space-y-1 text-xs text-slate-600">
-                      <p className="flex items-center gap-1.5">
-                        <FileImage size={12} className="text-slate-400" />
-                        <span className="truncate max-w-[160px]">{imageFile.name}</span>
-                      </p>
-                      <p className="flex items-center gap-1.5">
-                        <HardDrive size={12} className="text-slate-400" />
-                        {formatBytes(imageFile.size)}
-                      </p>
-                    </div>
-                  </div>
+                  ))}
                 </div>
               )}
             </div>
@@ -597,15 +600,22 @@ export default function AIDiagnosisPage() {
                 <Microscope size={16} className="mr-2 text-emerald-600" />
                 Kết quả chẩn đoán
               </h2>
-              {diagnosisSource && (
-                <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold tracking-wider
-                  ${diagnosisSource === 'ai-vision'
-                    ? 'bg-emerald-100 text-emerald-700'
-                    : 'bg-slate-100 text-slate-600'}`}
-                >
-                  {diagnosisSource === 'ai-vision' ? '✦ AI Vision' : '⚡ AI tạm thời không khả dụng'}
-                </span>
-              )}
+              <div className="flex items-center gap-2">
+                {diagnosisImages.length > 1 && (
+                  <span className="px-2 py-0.5 rounded-md text-[10px] font-medium tracking-wider bg-slate-100 text-slate-500 border border-slate-200/60">
+                    Đã phân tích {diagnosisImages.length} ảnh
+                  </span>
+                )}
+                {diagnosisSource && (
+                  <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold tracking-wider
+                    ${diagnosisSource === 'ai-vision'
+                      ? 'bg-emerald-100 text-emerald-700'
+                      : 'bg-slate-100 text-slate-600'}`}
+                  >
+                    {diagnosisSource === 'ai-vision' ? '✦ AI Vision' : '⚡ AI tạm thời không khả dụng'}
+                  </span>
+                )}
+              </div>
             </div>
 
             <div className="p-6 space-y-5 flex-1">
@@ -854,13 +864,22 @@ export default function AIDiagnosisPage() {
                   <tr key={item._id} className="hover:bg-emerald-50/30 transition-colors">
                     {/* Thumbnail */}
                     <td className="px-6 py-4">
-                      <div className="w-10 h-10 rounded-lg overflow-hidden border border-slate-200 shrink-0">
-                        {item.image?.url ? (
-                          <img
-                            src={item.image.url}
-                            alt="Ảnh chẩn đoán"
-                            className="w-full h-full object-cover"
-                          />
+                      <div className="relative w-10 h-10 rounded-lg overflow-hidden border border-slate-200 shrink-0 bg-slate-50">
+                        {item.images?.[0]?.url || item.image?.url ? (
+                          <>
+                            <img
+                              src={item.images?.[0]?.url || item.image.url}
+                              alt="Ảnh chẩn đoán"
+                              className="w-full h-full object-cover"
+                            />
+                            {(item.images?.length > 1) && (
+                              <div className="absolute inset-0 bg-slate-900/40 flex items-center justify-center">
+                                <span className="text-[9px] font-bold text-white shadow-sm">
+                                  +{item.images.length - 1}
+                                </span>
+                              </div>
+                            )}
+                          </>
                         ) : (
                           <div className="w-full h-full bg-gradient-to-br from-emerald-200 via-green-300 to-lime-200 flex items-center justify-center">
                             <Leaf size={14} className="text-white/80" />
@@ -901,6 +920,7 @@ export default function AIDiagnosisPage() {
                         onClick={() => {
                           setDiagnosisResult(item.result);
                           setDiagnosisSource(item.source);
+                          setDiagnosisImages(item.images || (item.image ? [item.image] : []));
                           window.scrollTo({ top: 0, behavior: 'smooth' });
                         }}
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200/60 rounded-lg hover:bg-emerald-100 transition-colors"

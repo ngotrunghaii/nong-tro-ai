@@ -60,3 +60,28 @@ export const uploadFarmingLogImages = (req, res, next) => {
     next();
   });
 };
+
+/**
+ * Upload tối đa 3 ảnh cho AI Diagnosis (hỗ trợ cả field images và image).
+ */
+export const uploadAiDiagnosisImages = (req, res, next) => {
+  const uploadFields = upload.fields([
+    { name: 'images', maxCount: 3 },
+    { name: 'image', maxCount: 1 }
+  ]);
+
+  uploadFields(req, res, function (err) {
+    if (err instanceof multer.MulterError) {
+      if (err.code === 'LIMIT_FILE_SIZE') {
+        return res.status(400).json({ success: false, message: 'Mỗi ảnh không được vượt quá 5MB.' });
+      }
+      if (err.code === 'LIMIT_UNEXPECTED_FILE') {
+        return res.status(400).json({ success: false, message: 'Chỉ được upload tối đa 3 ảnh.' });
+      }
+      return res.status(400).json({ success: false, message: err.message });
+    } else if (err) {
+      return res.status(400).json({ success: false, message: err.message });
+    }
+    next();
+  });
+};

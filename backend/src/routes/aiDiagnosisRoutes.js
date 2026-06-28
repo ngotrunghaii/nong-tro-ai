@@ -7,14 +7,14 @@ import {
   getHealth,
 } from '../controllers/aiDiagnosisController.js';
 import { protect } from '../middleware/authMiddleware.js';
-import { uploadCultivationImage } from '../middlewares/uploadMiddleware.js';
+import { uploadAiDiagnosisImages } from '../middlewares/uploadMiddleware.js';
 
 const router = express.Router();
 
 // POST /api/ai-diagnosis  — upload ảnh + tạo chẩn đoán
 // GET  /api/ai-diagnosis  — lấy lịch sử chẩn đoán
 router.route('/')
-  .post(protect, uploadCultivationImage, createDiagnosis)
+  .post(protect, uploadAiDiagnosisImages, createDiagnosis)
   .get(protect, getDiagnoses);
 
 // GET /api/ai-diagnosis/health — kiểm tra trạng thái AI Vision

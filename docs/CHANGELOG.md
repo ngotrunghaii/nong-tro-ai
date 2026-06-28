@@ -105,6 +105,17 @@ Dùng khi liên quan đến bảo mật:
 
 ---
 
+## [2026-06-28] - Hỗ trợ phân tích nhiều ảnh cho Chẩn đoán AI
+
+### Added
+- Backend: Nâng cấp API `POST /api/ai-diagnosis` để nhận tối đa 3 ảnh (field `images`) trong một lần gửi.
+- Backend: Cập nhật prompt Gemini để AI hiểu và so sánh nhiều ảnh của cùng một cây.
+- Backend: Cập nhật schema `AiDiagnosis` thêm trường `images` (mảng) lưu nhiều ảnh.
+- Frontend: Cải tiến giao diện chọn ảnh, hỗ trợ chọn nhiều ảnh (tối đa 3), hiển thị grid preview cho từng ảnh.
+- Frontend: Gửi `formData` với nhiều field `images`. Thêm hiển thị thông báo "Đã phân tích X ảnh" trong trang kết quả và danh sách lịch sử.
+
+---
+
 ## [2026-06-28] - Cải thiện giám sát và tối ưu mô hình Chẩn đoán AI
 
 ### Added
