@@ -105,6 +105,16 @@ Dùng khi liên quan đến bảo mật:
 
 ---
 
+## [2026-06-28] - Báo cáo Tổng quan Canh tác
+
+### Added
+- Frontend: Tạo trang Báo cáo tổng quan (`/reports`) với dữ liệu mẫu tĩnh.
+- Frontend: Tích hợp thư viện `recharts` để vẽ biểu đồ chi phí/doanh thu (BarChart) và cơ cấu chi phí (PieChart).
+- Frontend: Xây dựng giao diện thẻ thống kê tổng quan, bảng hiệu quả từng khu canh tác, và khối nhận định/cảnh báo từ hệ thống.
+- Frontend: Cập nhật Sidebar navigation và App router cho trang báo cáo.
+
+---
+
 ## [2026-06-28] - Hoàn thiện Lịch sử Chẩn đoán AI
 
 ### Added

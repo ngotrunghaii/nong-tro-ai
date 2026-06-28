@@ -20,7 +20,7 @@ const MENU_ITEMS = [
   { name: 'Nhật ký canh tác', path: '/farming-logs', icon: BookOpen },
   { name: 'Thời tiết', path: '/weather', icon: CloudSun },
   { name: 'Chẩn đoán AI', path: '/ai-diagnosis', icon: Camera },
-  { name: 'Báo cáo', path: '#', icon: FileText },
+  { name: 'Báo cáo', path: '/reports', icon: FileText },
 ];
 
 export default function Sidebar() {
