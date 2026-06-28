@@ -105,6 +105,15 @@ Dùng khi liên quan đến bảo mật:
 
 ---
 
+## [2026-06-28] - Chức năng xuất PDF Báo cáo Canh tác
+
+### Added
+- Frontend: Tích hợp thư viện `jspdf` và `jspdf-autotable` để xuất báo cáo PDF chuyên nghiệp.
+- Frontend: Thêm tiện ích xuất báo cáo (`exportReportPdf.js`), tổ chức lại dữ liệu trong `ReportsPage.jsx` thành object `reportData` thống nhất.
+- Frontend: PDF xuất ra có đầy đủ Header hệ thống, Điều kiện báo cáo, Tóm tắt, Bảng tổng quan, Bảng khu canh tác, Cơ cấu chi phí và Nhận định quản lý. Text trên PDF được xử lý loại bỏ dấu tiếng Việt để tương thích chuẩn với JS PDF.
+
+---
+
 ## [2026-06-28] - Báo cáo Tổng quan Canh tác
 
 ### Added

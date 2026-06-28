@@ -27,9 +27,146 @@ import {
   Cell
 } from 'recharts';
 
+import { exportReportToPdf } from '../features/reports/utils/exportReportPdf';
+
 // ─── MOCK DATA ──────────────────────────────────────────────────────────────
 
-const OVERVIEW_STATS = [
+const reportData = {
+  reportTitle: 'BÁO CÁO TỔNG QUAN CANH TÁC',
+  reportCode: `NT-REPORT-${new Date().toISOString().split('T')[0].replace(/-/g, '')}`,
+  generatedAt: new Date().toLocaleDateString('vi-VN'),
+  generatedBy: 'Nguyen Van A',
+  role: 'Farmer',
+  filters: {
+    period: '6 tháng gần đây',
+    area: 'Tất cả khu canh tác',
+    crop: 'Tất cả loại cây'
+  },
+  summary: 'Trong 6 tháng gần đây, hệ thống ghi nhận tổng chi phí 12.500.000đ và doanh thu ước tính 28.000.000đ. Lợi nhuận tạm tính đạt 15.500.000đ, trong đó Vườn mì là khu canh tác có hiệu quả tốt nhất.',
+  overview: [
+    {
+      title: 'Tổng chi phí',
+      value: '12.500.000đ',
+      trend: '+5%',
+      trendType: 'up',
+      icon: Wallet,
+      color: 'text-slate-600',
+      footer: 'Đã ghi nhận 18 khoản chi',
+    },
+    {
+      title: 'Tổng thu hoạch',
+      value: '3.2 tấn',
+      trend: '+12%',
+      trendType: 'up',
+      icon: Wheat,
+      color: 'text-slate-600',
+      footer: 'Từ 6 đợt thu hoạch',
+    },
+    {
+      title: 'Doanh thu ước tính',
+      value: '28.000.000đ',
+      trend: '+8%',
+      trendType: 'up',
+      icon: CircleDollarSign,
+      color: 'text-slate-600',
+      footer: 'Tính theo giá bán dự kiến',
+    },
+    {
+      title: 'Lợi nhuận tạm tính',
+      value: '15.500.000đ',
+      trend: '+15%',
+      trendType: 'up',
+      icon: TrendingUp,
+      color: 'text-slate-600',
+      footer: 'Chưa bao gồm chi phí phát sinh',
+    }
+  ],
+  monthlyData: [
+    { name: 'T1', cost: 2.0, revenue: 0 },
+    { name: 'T2', cost: 1.5, revenue: 0 },
+    { name: 'T3', cost: 3.0, revenue: 0 },
+    { name: 'T4', cost: 2.5, revenue: 5.0 },
+    { name: 'T5', cost: 1.0, revenue: 8.0 },
+    { name: 'T6', cost: 2.5, revenue: 15.0 },
+  ],
+  costStructure: [
+    { name: 'Phân bón', value: 36, color: '#64748b', note: 'Chiếm tỷ trọng cao nhất' },
+    { name: 'Nhân công', value: 24, color: '#94a3b8', note: 'Cần theo dõi theo mùa vụ' },
+    { name: 'Giống cây', value: 16, color: '#cbd5e1', note: 'Ổn định' },
+    { name: 'Thuốc BVTV', value: 12, color: '#e2e8f0', note: 'Cần dùng đúng liều lượng' },
+    { name: 'Tưới tiêu', value: 8, color: '#f1f5f9', note: 'Phụ thuộc thời tiết' },
+    { name: 'Khác', value: 4, color: '#f8fafc', note: 'Chi phí nhỏ' },
+  ],
+  areaPerformance: [
+    {
+      id: 1,
+      name: 'Vườn mì',
+      crop: 'Mì / Sắn',
+      area: '1.000 m²',
+      cost: '4.200.000đ',
+      harvest: '1.2 tấn',
+      profit: '7.800.000đ',
+      status: 'Hiệu quả tốt',
+      statusColor: 'bg-emerald-50 text-emerald-700 border-emerald-100',
+      note: 'Thu hoạch ổn định',
+    },
+    {
+      id: 2,
+      name: 'Ruộng lúa',
+      crop: 'Lúa',
+      area: '2.000 m²',
+      cost: '5.500.000đ',
+      harvest: '1.5 tấn',
+      profit: '6.300.000đ',
+      status: 'Ổn định',
+      statusColor: 'bg-blue-50 text-blue-700 border-blue-100',
+      note: 'Chi phí phân bón cao',
+    },
+    {
+      id: 3,
+      name: 'Bến chò',
+      crop: 'Bắp',
+      area: '800 m²',
+      cost: '2.800.000đ',
+      harvest: '0.5 tấn',
+      profit: '1.400.000đ',
+      status: 'Cần theo dõi',
+      statusColor: 'bg-amber-50 text-amber-700 border-amber-100',
+      note: 'Cần kiểm tra sâu bệnh',
+    },
+  ],
+  insights: [
+    {
+      type: 'warning',
+      priority: 'Cần theo dõi',
+      badgeClass: 'bg-amber-50 text-amber-700 border-amber-200',
+      text: 'Chi phí phân bón chiếm tỷ trọng cao nhất trong kỳ báo cáo.',
+    },
+    {
+      type: 'success',
+      priority: 'Tốt',
+      badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+      text: 'Vườn mì đang có lợi nhuận tốt nhất, có thể dùng làm khu tham chiếu.',
+    },
+    {
+      type: 'normal',
+      priority: 'Bình thường',
+      badgeClass: 'bg-slate-50 text-slate-700 border-slate-200',
+      text: 'Khu bến chò có lợi nhuận thấp, nên kiểm tra lại chi phí và tình trạng cây.',
+    },
+    {
+      type: 'normal',
+      priority: 'Bình thường',
+      badgeClass: 'bg-slate-50 text-slate-700 border-slate-200',
+      text: 'Một số khu canh tác có lịch sử chẩn đoán AI, nên kiểm tra định kỳ.',
+    }
+  ],
+  notes: [
+    'Dữ liệu trong báo cáo được tổng hợp từ các thông tin người dùng đã nhập vào hệ thống.',
+    'Doanh thu và lợi nhuận là số liệu tạm tính phục vụ quản lý canh tác.',
+    'Kết quả chẩn đoán AI chỉ mang tính tham khảo, không thay thế tư vấn chuyên gia nông nghiệp.'
+  ]
+};
   {
     title: 'Tổng chi phí',
     value: '12.500.000đ',
@@ -150,6 +287,19 @@ export default function ReportsPage() {
   const [timeRange, setTimeRange] = useState('6_months');
   const [filterArea, setFilterArea] = useState('all');
   const [filterCrop, setFilterCrop] = useState('all');
+  const [isExporting, setIsExporting] = useState(false);
+
+  const handleExportPDF = async () => {
+    if (isExporting) return;
+    try {
+      setIsExporting(true);
+      await exportReportToPdf(reportData);
+    } catch (error) {
+      alert('Không thể xuất báo cáo. Vui lòng thử lại.');
+    } finally {
+      setIsExporting(false);
+    }
+  };
 
   return (
     <div className="min-h-screen bg-slate-50 p-4 md:p-6 lg:p-8">
@@ -236,9 +386,13 @@ export default function ReportsPage() {
               </select>
             </div>
             <div className="w-full md:w-1/4 md:text-right mt-4 md:mt-0">
-              <button className="inline-flex items-center gap-2 px-4 py-2 bg-white border border-slate-300 text-slate-700 rounded text-sm font-medium hover:bg-slate-50 transition-colors">
+              <button
+                onClick={handleExportPDF}
+                disabled={isExporting}
+                className="inline-flex items-center gap-2 px-4 py-2 bg-white border border-slate-300 text-slate-700 rounded text-sm font-medium hover:bg-slate-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              >
                 <Download size={15} className="text-slate-500" />
-                Xuất báo cáo PDF
+                {isExporting ? 'Đang tạo PDF...' : 'Xuất báo cáo PDF'}
               </button>
             </div>
           </div>
@@ -246,7 +400,7 @@ export default function ReportsPage() {
 
         {/* ── THỐNG KÊ TỔNG QUAN (CARDS) ───────────────────────────────────────── */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {OVERVIEW_STATS.map((stat, idx) => {
+          {reportData.overview.map((stat, idx) => {
             const Icon = stat.icon;
             return (
               <div key={idx} className="bg-white rounded-xl border border-slate-200 p-4 flex flex-col">
@@ -284,7 +438,7 @@ export default function ReportsPage() {
             </div>
             <div className="flex-1 min-h-[250px] w-full">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={MONTHLY_DATA} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                <BarChart data={reportData.monthlyData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
                   <XAxis 
                     dataKey="name" 
@@ -327,7 +481,7 @@ export default function ReportsPage() {
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
                   <Pie
-                    data={COST_BREAKDOWN}
+                    data={reportData.costStructure}
                     cx="50%"
                     cy="50%"
                     innerRadius={50}
@@ -337,7 +491,7 @@ export default function ReportsPage() {
                     stroke="#fff"
                     strokeWidth={2}
                   >
-                    {COST_BREAKDOWN.map((entry, index) => (
+                    {reportData.costStructure.map((entry, index) => (
                       <Cell key={`cell-${index}`} fill={entry.color} />
                     ))}
                   </Pie>
@@ -350,7 +504,7 @@ export default function ReportsPage() {
             </div>
             <div className="mt-4">
               <div className="space-y-2">
-                {COST_BREAKDOWN.slice(0, 4).map((item, idx) => (
+                {reportData.costStructure.slice(0, 4).map((item, idx) => (
                   <div key={idx} className="flex justify-between items-center text-[11px]">
                     <div className="flex items-center gap-1.5">
                       <div className="w-2 h-2 rounded-sm" style={{ backgroundColor: item.color }} />
@@ -393,7 +547,7 @@ export default function ReportsPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {AREA_REPORTS.map((item) => (
+                  {reportData.areaPerformance.map((item) => (
                     <tr key={item.id} className="hover:bg-slate-50/50 transition-colors">
                       <td className="px-5 py-3">
                         <div className="font-semibold text-slate-700">{item.name}</div>
@@ -424,7 +578,7 @@ export default function ReportsPage() {
               </h3>
             </div>
             <div className="p-5 space-y-4">
-              {MANAGEMENT_INSIGHTS.map((sug, idx) => (
+              {reportData.insights.map((sug, idx) => (
                 <div key={idx} className="flex flex-col gap-1.5 pb-4 border-b border-slate-100 last:border-0 last:pb-0">
                   <div className="flex items-center gap-2">
                     <span className={`px-1.5 py-0.5 rounded text-[10px] font-semibold border ${sug.badgeClass}`}>
