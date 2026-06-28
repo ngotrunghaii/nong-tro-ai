@@ -105,6 +105,15 @@ Dùng khi liên quan đến bảo mật:
 
 ---
 
+## [2026-06-28] - Hoàn thiện Lịch sử Chẩn đoán AI
+
+### Added
+- Frontend: Cập nhật giao diện modal Xem chi tiết cho lịch sử chẩn đoán, hỗ trợ xem thông tin bệnh, lưới hình ảnh, mức độ nghiêm trọng và gợi ý.
+- Frontend: Hỗ trợ hiển thị riêng biệt giữa kết quả chẩn đoán thật (`ai-vision`) và trạng thái lỗi/không khả dụng (`ai-unavailable`).
+- Frontend & Backend: Cung cấp tính năng xóa mềm (archivedAt) lịch sử chẩn đoán ngay từ bảng danh sách hoặc trong modal chi tiết.
+
+---
+
 ## [2026-06-28] - Hỗ trợ phân tích nhiều ảnh cho Chẩn đoán AI
 
 ### Added

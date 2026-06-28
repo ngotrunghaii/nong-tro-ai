@@ -21,11 +21,12 @@ import {
   Loader2,
   Sparkles,
   Bug,
-  ChevronDown,
   AlertCircle,
+  Trash2,
+  Calendar,
 } from 'lucide-react';
 import apiClient from '../services/apiClient';
-import { createAiDiagnosis, getAiDiagnoses, checkAiHealth } from '../services/aiDiagnosisService';
+import { createAiDiagnosis, getAiDiagnoses, checkAiHealth, deleteAiDiagnosis } from '../services/aiDiagnosisService';
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 
@@ -115,6 +116,11 @@ export default function AIDiagnosisPage() {
   const [formErrors, setFormErrors] = useState({});
   const slowTimerRef = useRef(null);
 
+  // ── Modal Chi Tiết
+  const [selectedDiagnosis, setSelectedDiagnosis] = useState(null);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+
   // ─── Health Check ──────────────────────────────────────────────────────────
 
   const [aiHealth, setAiHealth] = useState(null);
@@ -169,6 +175,32 @@ export default function AIDiagnosisPage() {
   useEffect(() => {
     fetchHistory();
   }, []);
+
+  // ─── Lịch sử / Modal Actions ────────────────────────────────────────────────
+  
+  const openModal = (diagnosis) => {
+    setSelectedDiagnosis(diagnosis);
+    setIsModalOpen(true);
+  };
+
+  const closeModal = () => {
+    setIsModalOpen(false);
+    setSelectedDiagnosis(null);
+  };
+
+  const handleDelete = async (id) => {
+    if (!window.confirm('Bạn có chắc muốn xóa lịch sử chẩn đoán này không?')) return;
+    setIsDeleting(true);
+    try {
+      await deleteAiDiagnosis(id);
+      setHistory((prev) => prev.filter((item) => item._id !== id));
+      if (selectedDiagnosis?._id === id) closeModal();
+    } catch (err) {
+      alert('Không thể xóa chẩn đoán. Vui lòng thử lại sau.');
+    } finally {
+      setIsDeleting(false);
+    }
+  };
 
   // ─── File handling ────────────────────────────────────────────────────────
 
@@ -838,7 +870,7 @@ export default function AIDiagnosisPage() {
             <div className="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center mb-3">
               <History size={20} className="text-slate-300" />
             </div>
-            <p className="text-sm text-slate-500">Chưa có lịch sử chẩn đoán</p>
+            <p className="text-sm text-slate-500">Chưa có lịch sử chẩn đoán nào.</p>
             <p className="text-xs text-slate-400 mt-1">Thực hiện chẩn đoán đầu tiên để xem lịch sử</p>
           </div>
         )}
@@ -916,18 +948,23 @@ export default function AIDiagnosisPage() {
                       </span>
                     </td>
                     <td className="px-6 py-4 text-center">
-                      <button
-                        onClick={() => {
-                          setDiagnosisResult(item.result);
-                          setDiagnosisSource(item.source);
-                          setDiagnosisImages(item.images || (item.image ? [item.image] : []));
-                          window.scrollTo({ top: 0, behavior: 'smooth' });
-                        }}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200/60 rounded-lg hover:bg-emerald-100 transition-colors"
-                      >
-                        <Eye size={13} />
-                        Xem chi tiết
-                      </button>
+                      <div className="flex items-center justify-center gap-2">
+                        <button
+                          onClick={() => openModal(item)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200/60 rounded-lg hover:bg-emerald-100 transition-colors"
+                        >
+                          <Eye size={13} />
+                          Xem chi tiết
+                        </button>
+                        <button
+                          onClick={() => handleDelete(item._id)}
+                          disabled={isDeleting}
+                          className="inline-flex items-center p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors disabled:opacity-50"
+                          title="Xóa lịch sử"
+                        >
+                          <Trash2 size={15} />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -949,6 +986,212 @@ export default function AIDiagnosisPage() {
           </div>
         )}
       </div>
+
+      {/* ── MODAL CHI TIẾT ───────────────────────────────────────────────────── */}
+      {isModalOpen && selectedDiagnosis && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-slate-900/60 backdrop-blur-sm">
+          <div className="bg-white rounded-2xl shadow-xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+            
+            {/* Modal Header */}
+            <div className="px-6 py-4 border-b border-slate-100 bg-slate-50/50 flex flex-wrap items-center justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-emerald-100 flex items-center justify-center">
+                  <Microscope size={20} className="text-emerald-600" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-slate-800">Chi tiết chẩn đoán</h3>
+                  <p className="text-xs text-slate-500 flex items-center gap-2 mt-0.5">
+                    <Calendar size={12} />
+                    {formatDate(selectedDiagnosis.createdAt)}
+                  </p>
+                </div>
+              </div>
+              
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => handleDelete(selectedDiagnosis._id)}
+                  disabled={isDeleting}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-lg transition-colors"
+                >
+                  <Trash2 size={14} />
+                  Xóa
+                </button>
+                <button
+                  onClick={closeModal}
+                  className="p-1.5 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-lg transition-colors"
+                >
+                  <X size={20} />
+                </button>
+              </div>
+            </div>
+
+            {/* Modal Body */}
+            <div className="p-6 overflow-y-auto custom-scrollbar flex-1 space-y-6 bg-slate-50/30">
+              
+              {/* Thông tin chung */}
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <div className="bg-white p-3 rounded-xl border border-slate-200/60 shadow-sm">
+                  <p className="text-[10px] uppercase font-bold text-slate-400 tracking-wider mb-1">Nguồn kết quả</p>
+                  <div className="flex items-center gap-1.5">
+                    {selectedDiagnosis.source === 'ai-vision' ? (
+                      <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-100 text-emerald-700">
+                        ✦ AI Vision
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold bg-slate-100 text-slate-600">
+                        ⚡ AI không khả dụng
+                      </span>
+                    )}
+                  </div>
+                </div>
+                <div className="bg-white p-3 rounded-xl border border-slate-200/60 shadow-sm">
+                  <p className="text-[10px] uppercase font-bold text-slate-400 tracking-wider mb-1">Loại cây</p>
+                  <p className="text-sm font-semibold text-slate-700">{selectedDiagnosis.cropType}</p>
+                </div>
+                <div className="bg-white p-3 rounded-xl border border-slate-200/60 shadow-sm">
+                  <p className="text-[10px] uppercase font-bold text-slate-400 tracking-wider mb-1">Khu canh tác</p>
+                  <p className="text-sm font-semibold text-slate-700">{selectedDiagnosis.cultivationArea?.name || 'Không xác định'}</p>
+                </div>
+                <div className="bg-white p-3 rounded-xl border border-slate-200/60 shadow-sm">
+                  <p className="text-[10px] uppercase font-bold text-slate-400 tracking-wider mb-1">Số lượng ảnh</p>
+                  <p className="text-sm font-semibold text-slate-700">
+                    {selectedDiagnosis.images?.length || (selectedDiagnosis.image ? 1 : 0)} ảnh
+                  </p>
+                </div>
+              </div>
+
+              {/* Hình ảnh */}
+              {selectedDiagnosis.images?.length > 0 || selectedDiagnosis.image ? (
+                <div>
+                  <h4 className="text-xs font-bold text-slate-700 mb-3 flex items-center gap-1.5">
+                    <Camera size={14} className="text-slate-400" />
+                    Ảnh đã phân tích
+                  </h4>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    {(selectedDiagnosis.images?.length > 0 ? selectedDiagnosis.images : [selectedDiagnosis.image]).map((img, idx) => (
+                      <a key={idx} href={img.url} target="_blank" rel="noopener noreferrer" className="relative aspect-square rounded-xl overflow-hidden border border-slate-200 shadow-sm block group bg-slate-100">
+                        <img src={img.url} alt={`Preview ${idx}`} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                        <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors flex items-center justify-center">
+                          <Eye size={20} className="text-white opacity-0 group-hover:opacity-100 transition-opacity drop-shadow-md" />
+                        </div>
+                      </a>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+
+              {/* Chi tiết AI */}
+              {selectedDiagnosis.source === 'ai-unavailable' ? (
+                <div className="bg-amber-50 border border-amber-200 rounded-xl p-5">
+                  <div className="flex items-start gap-3">
+                    <AlertTriangle size={20} className="text-amber-500 mt-0.5 shrink-0" />
+                    <div>
+                      <h4 className="text-sm font-bold text-amber-800 mb-1">AI Vision chưa thể chẩn đoán chính xác ảnh này</h4>
+                      <p className="text-xs text-amber-700 leading-relaxed">
+                        Hệ thống AI hiện đang quá tải hoặc hình ảnh cung cấp chưa đủ rõ ràng để phân tích.
+                      </p>
+                      <ul className="mt-3 space-y-1 text-xs text-amber-700 list-disc list-inside">
+                        <li>Hãy thử lại sau ít phút.</li>
+                        <li>Đảm bảo ảnh chụp rõ nét, đủ sáng, tập trung vào vùng bệnh.</li>
+                        <li>Nên chụp nhiều góc độ (tối đa 3 ảnh).</li>
+                      </ul>
+                    </div>
+                  </div>
+                </div>
+              ) : selectedDiagnosis.result ? (
+                <div className="space-y-4">
+                  <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-sm">
+                    <div className="flex justify-between items-start mb-4">
+                      <div>
+                        <p className="text-[10px] uppercase font-bold text-slate-400 tracking-wider mb-1">Chẩn đoán chính</p>
+                        <h4 className="text-lg font-bold text-emerald-800">
+                          {selectedDiagnosis.result.mainDiagnosis || 'Không đủ dữ liệu để kết luận'}
+                        </h4>
+                      </div>
+                      <SeverityBadge severity={selectedDiagnosis.result.severity} />
+                    </div>
+                    {selectedDiagnosis.result.possibleCause && (
+                      <p className="text-sm text-slate-600 border-l-2 border-emerald-200 pl-3">
+                        <span className="font-semibold text-slate-700">Nguyên nhân: </span>
+                        {selectedDiagnosis.result.possibleCause}
+                      </p>
+                    )}
+                  </div>
+
+                  {selectedDiagnosis.result.diseaseCandidates?.length > 0 && (
+                    <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-sm">
+                      <p className="text-[10px] uppercase font-bold text-slate-400 tracking-wider mb-3">Các khả năng nghi ngờ</p>
+                      <div className="space-y-3">
+                        {selectedDiagnosis.result.diseaseCandidates.map((cand, idx) => (
+                          <div key={idx} className="flex flex-col gap-1">
+                            <div className="flex items-center justify-between">
+                              <span className="text-sm font-semibold text-slate-700">{cand.name}</span>
+                              <span className="text-xs font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded">{cand.confidence}%</span>
+                            </div>
+                            <span className="text-xs text-slate-500">{cand.reason}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {selectedDiagnosis.result.recommendations?.length > 0 && (
+                      <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-sm">
+                        <p className="text-[10px] uppercase font-bold text-emerald-600 tracking-wider mb-3 flex items-center gap-1.5">
+                          <CheckCircle2 size={14} /> Gợi ý xử lý
+                        </p>
+                        <ul className="space-y-2">
+                          {selectedDiagnosis.result.recommendations.map((rec, idx) => (
+                            <li key={idx} className="flex items-start gap-2 text-sm text-slate-600">
+                              <div className="w-1.5 h-1.5 rounded-full bg-emerald-400 mt-2 shrink-0" />
+                              {rec}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                    {selectedDiagnosis.result.preventionTips?.length > 0 && (
+                      <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-sm">
+                        <p className="text-[10px] uppercase font-bold text-sky-600 tracking-wider mb-3 flex items-center gap-1.5">
+                          <Sparkles size={14} /> Phòng ngừa
+                        </p>
+                        <ul className="space-y-2">
+                          {selectedDiagnosis.result.preventionTips.map((tip, idx) => (
+                            <li key={idx} className="flex items-start gap-2 text-sm text-slate-600">
+                              <div className="w-1.5 h-1.5 rounded-full bg-sky-400 mt-2 shrink-0" />
+                              {tip}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </div>
+
+                  {selectedDiagnosis.result.whenToAskExpert && (
+                    <div className="bg-violet-50/50 border border-violet-100 rounded-xl p-4 flex gap-3">
+                      <AlertCircle size={18} className="text-violet-500 shrink-0" />
+                      <div>
+                        <p className="text-xs font-bold text-violet-800 mb-1">Khi nào cần hỏi chuyên gia?</p>
+                        <p className="text-xs text-violet-700 leading-relaxed">{selectedDiagnosis.result.whenToAskExpert}</p>
+                      </div>
+                    </div>
+                  )}
+                  
+                  <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 flex gap-3">
+                    <Info size={16} className="text-slate-400 shrink-0 mt-0.5" />
+                    <p className="text-xs text-slate-500 leading-relaxed italic">
+                      {selectedDiagnosis.result.disclaimer || 'Kết quả chỉ mang tính tham khảo, không thay thế tư vấn chuyên gia nông nghiệp.'}
+                    </p>
+                  </div>
+                </div>
+              ) : null}
+
+            </div>
+          </div>
+        </div>
+      )}
+
     </div>
   );
 }
