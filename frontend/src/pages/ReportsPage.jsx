@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import {
-  FileText,
   Download,
   Calendar,
   Filter,
@@ -10,12 +9,9 @@ import {
   Wheat,
   CircleDollarSign,
   PieChart as PieChartIcon,
-  AlertTriangle,
-  Lightbulb,
-  Map,
-  Activity,
-  ArrowUpRight,
-  ArrowDownRight
+  AlertCircle,
+  CheckCircle2,
+  Info
 } from 'lucide-react';
 import {
   BarChart,
@@ -38,10 +34,10 @@ const OVERVIEW_STATS = [
     title: 'Tổng chi phí',
     value: '12.500.000đ',
     trend: '+5%',
-    trendType: 'up', // chi phí tăng -> không tốt lắm nhưng vẫn là trend lên
+    trendType: 'up',
     icon: Wallet,
-    color: 'text-rose-600',
-    bgColor: 'bg-rose-100',
+    color: 'text-slate-600',
+    footer: 'Đã ghi nhận 18 khoản chi',
   },
   {
     title: 'Tổng thu hoạch',
@@ -49,8 +45,8 @@ const OVERVIEW_STATS = [
     trend: '+12%',
     trendType: 'up',
     icon: Wheat,
-    color: 'text-amber-600',
-    bgColor: 'bg-amber-100',
+    color: 'text-slate-600',
+    footer: 'Từ 6 đợt thu hoạch',
   },
   {
     title: 'Doanh thu ước tính',
@@ -58,8 +54,8 @@ const OVERVIEW_STATS = [
     trend: '+8%',
     trendType: 'up',
     icon: CircleDollarSign,
-    color: 'text-emerald-600',
-    bgColor: 'bg-emerald-100',
+    color: 'text-slate-600',
+    footer: 'Tính theo giá bán dự kiến',
   },
   {
     title: 'Lợi nhuận tạm tính',
@@ -67,93 +63,88 @@ const OVERVIEW_STATS = [
     trend: '+15%',
     trendType: 'up',
     icon: TrendingUp,
-    color: 'text-sky-600',
-    bgColor: 'bg-sky-100',
+    color: 'text-slate-600',
+    footer: 'Chưa bao gồm chi phí phát sinh',
   },
 ];
 
 const MONTHLY_DATA = [
-  { name: 'T1', cost: 2000000, revenue: 0 },
-  { name: 'T2', cost: 1500000, revenue: 0 },
-  { name: 'T3', cost: 3000000, revenue: 0 },
-  { name: 'T4', cost: 2500000, revenue: 5000000 },
-  { name: 'T5', cost: 1000000, revenue: 8000000 },
-  { name: 'T6', cost: 2500000, revenue: 15000000 },
+  { name: 'T1', cost: 2.0, revenue: 0 },
+  { name: 'T2', cost: 1.5, revenue: 0 },
+  { name: 'T3', cost: 3.0, revenue: 0 },
+  { name: 'T4', cost: 2.5, revenue: 5.0 },
+  { name: 'T5', cost: 1.0, revenue: 8.0 },
+  { name: 'T6', cost: 2.5, revenue: 15.0 },
 ];
 
 const COST_BREAKDOWN = [
-  { name: 'Giống cây', value: 2000000, color: '#3b82f6' }, // blue
-  { name: 'Phân bón', value: 4500000, color: '#eab308' }, // yellow
-  { name: 'Thuốc BVTV', value: 1500000, color: '#ef4444' }, // red
-  { name: 'Nhân công', value: 3000000, color: '#8b5cf6' }, // purple
-  { name: 'Tưới tiêu', value: 1000000, color: '#0ea5e9' }, // sky
-  { name: 'Khác', value: 500000, color: '#94a3b8' }, // slate
+  { name: 'Phân bón', value: 36, color: '#64748b' }, // slate-500
+  { name: 'Nhân công', value: 24, color: '#94a3b8' }, // slate-400
+  { name: 'Giống cây', value: 16, color: '#cbd5e1' }, // slate-300
+  { name: 'Thuốc BVTV', value: 12, color: '#e2e8f0' }, // slate-200
+  { name: 'Tưới tiêu', value: 8, color: '#f1f5f9' }, // slate-100
+  { name: 'Khác', value: 4, color: '#f8fafc' }, // slate-50
 ];
 
 const AREA_REPORTS = [
   {
     id: 1,
-    name: 'vườn mì',
+    name: 'Vườn mì',
     crop: 'Mì / Sắn',
     area: '1.000 m²',
     cost: '4.200.000đ',
     harvest: '1.2 tấn',
     profit: '7.800.000đ',
     status: 'Hiệu quả tốt',
-    statusColor: 'bg-emerald-100 text-emerald-700 border-emerald-200',
+    statusColor: 'bg-emerald-50 text-emerald-700 border-emerald-100',
+    note: 'Thu hoạch ổn định',
   },
   {
     id: 2,
-    name: 'ruộng lúa',
+    name: 'Ruộng lúa',
     crop: 'Lúa',
     area: '2.000 m²',
     cost: '5.500.000đ',
     harvest: '1.5 tấn',
     profit: '6.300.000đ',
     status: 'Ổn định',
-    statusColor: 'bg-sky-100 text-sky-700 border-sky-200',
+    statusColor: 'bg-blue-50 text-blue-700 border-blue-100',
+    note: 'Chi phí phân bón cao',
   },
   {
     id: 3,
-    name: 'bến chò',
+    name: 'Bến chò',
     crop: 'Bắp',
     area: '800 m²',
     cost: '2.800.000đ',
     harvest: '0.5 tấn',
     profit: '1.400.000đ',
     status: 'Cần theo dõi',
-    statusColor: 'bg-amber-100 text-amber-700 border-amber-200',
+    statusColor: 'bg-amber-50 text-amber-700 border-amber-100',
+    note: 'Cần kiểm tra sâu bệnh',
   },
 ];
 
-const SUGGESTIONS = [
+const MANAGEMENT_INSIGHTS = [
   {
-    icon: AlertTriangle,
-    text: 'Chi phí phân bón chiếm tỷ trọng cao (36%), cần theo dõi để tối ưu lượng phân bón.',
-    color: 'text-amber-600',
-    bgColor: 'bg-amber-50',
-    borderColor: 'border-amber-200'
+    type: 'warning',
+    priority: 'Cần theo dõi',
+    badgeClass: 'bg-amber-50 text-amber-700 border-amber-200',
+    text: 'Chi phí phân bón chiếm tỷ trọng cao nhất trong kỳ báo cáo (36%), cần rà soát lại định mức sử dụng.',
   },
   {
-    icon: Lightbulb,
-    text: 'Vườn mì đang có lợi nhuận tốt nhất trong kỳ báo cáo (tỷ suất lợi nhuận cao).',
-    color: 'text-emerald-600',
-    bgColor: 'bg-emerald-50',
-    borderColor: 'border-emerald-200'
+    type: 'success',
+    priority: 'Tốt',
+    badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    text: 'Vườn mì đang có lợi nhuận tốt nhất, có thể dùng làm khu tham chiếu cho các mùa vụ sau.',
   },
   {
-    icon: Activity,
-    text: 'Một số khu canh tác có lịch sử chẩn đoán AI về nấm bệnh, nên kiểm tra định kỳ.',
-    color: 'text-sky-600',
-    bgColor: 'bg-sky-50',
-    borderColor: 'border-sky-200'
+    type: 'normal',
+    priority: 'Bình thường',
+    badgeClass: 'bg-slate-50 text-slate-700 border-slate-200',
+    text: 'Khu bến chò có biên lợi nhuận thấp hơn trung bình, nên kiểm tra lại chi phí và tình trạng cây trồng.',
   }
 ];
-
-// Formatter cho tooltip Recharts
-const formatCurrency = (value) => {
-  return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(value);
-};
 
 export default function ReportsPage() {
   const [timeRange, setTimeRange] = useState('6_months');
@@ -161,72 +152,94 @@ export default function ReportsPage() {
   const [filterCrop, setFilterCrop] = useState('all');
 
   return (
-    <div className="min-h-screen bg-slate-50/50 p-4 md:p-6 lg:p-8">
+    <div className="min-h-screen bg-slate-50 p-4 md:p-6 lg:p-8">
       <div className="max-w-7xl mx-auto space-y-6">
         
         {/* ── HEADER ──────────────────────────────────────────────────────────── */}
-        <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
-          <div>
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-100 border border-emerald-200 text-emerald-800 text-[10px] font-bold tracking-wider mb-3">
-              <PieChartIcon size={12} />
-              BÁO CÁO
+        <div className="bg-white px-6 py-5 rounded-xl border border-slate-200">
+          <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
+            <div>
+              <div className="flex items-center gap-2 mb-2">
+                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-slate-500 bg-slate-100 border border-slate-200 text-[10px] font-semibold uppercase tracking-wider">
+                  <PieChartIcon size={12} />
+                  Báo cáo
+                </span>
+              </div>
+              <h1 className="text-xl md:text-2xl font-bold text-slate-800 tracking-tight">
+                Báo cáo tổng quan canh tác
+              </h1>
+              <p className="text-sm text-slate-600 mt-1">
+                Tổng hợp dữ liệu chi phí, thu hoạch và hiệu quả sản xuất từ các khu canh tác đã ghi nhận.
+              </p>
+              
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mt-4 text-[11px] text-slate-500">
+                <span className="flex items-center gap-1">
+                  <Calendar size={12} /> Cập nhật lần cuối: Hôm nay, 08:30
+                </span>
+                <span className="flex items-center gap-1">
+                  <DatabaseIcon size={12} /> Nguồn dữ liệu: Chi phí, Thu hoạch, Nhật ký canh tác, Chẩn đoán AI
+                </span>
+              </div>
             </div>
-            <h1 className="text-2xl md:text-3xl font-bold text-slate-900 tracking-tight">
-              Báo cáo tổng quan canh tác
-            </h1>
-            <p className="text-sm text-slate-500 mt-1">
-              Theo dõi chi phí, thu hoạch, lợi nhuận và hiệu quả từng khu canh tác.
-            </p>
-          </div>
-          <div className="flex items-center gap-3 self-start md:self-auto">
-            <div className="relative">
-              <select
-                value={timeRange}
-                onChange={(e) => setTimeRange(e.target.value)}
-                className="appearance-none pl-9 pr-8 py-2 bg-white border border-slate-200 rounded-xl text-sm font-medium text-slate-700 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 shadow-sm transition-all"
-              >
-                <option value="this_month">Tháng này</option>
-                <option value="3_months">3 tháng gần đây</option>
-                <option value="6_months">6 tháng gần đây</option>
-                <option value="this_year">Năm nay</option>
-              </select>
-              <Calendar size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            
+            {/* Tóm tắt nhanh */}
+            <div className="md:w-1/3 bg-slate-50 border border-slate-200 rounded-lg p-3 text-xs text-slate-600 leading-relaxed">
+              <span className="font-semibold text-slate-700">Tóm tắt kỳ báo cáo:</span> Trong 6 tháng gần đây, hệ thống ghi nhận tổng chi phí 12.500.000đ và doanh thu ước tính 28.000.000đ. Lợi nhuận tạm tính đạt 15.500.000đ, trong đó Vườn mì là khu canh tác có hiệu quả tốt nhất.
             </div>
-            <button className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 text-white rounded-xl text-sm font-medium hover:bg-emerald-700 transition-colors shadow-sm">
-              <Download size={15} />
-              Xuất báo cáo
-            </button>
           </div>
         </div>
 
         {/* ── BỘ LỌC ───────────────────────────────────────────────────────────── */}
-        <div className="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-4">
-          <div className="flex flex-col sm:flex-row items-center gap-4">
-            <div className="flex items-center gap-2 text-sm font-semibold text-slate-700 min-w-fit">
-              <Filter size={16} className="text-slate-400" />
-              Bộ lọc:
-            </div>
-            <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-3 w-full">
+        <div className="bg-white rounded-xl border border-slate-200 p-5">
+          <h2 className="text-sm font-semibold text-slate-700 mb-4 flex items-center gap-2">
+            <Filter size={16} className="text-slate-400" />
+            Điều kiện báo cáo
+          </h2>
+          <div className="flex flex-col md:flex-row items-end gap-4">
+            <div className="w-full md:w-1/4">
+              <label className="block text-xs font-medium text-slate-500 mb-1">Khu canh tác</label>
               <select
                 value={filterArea}
                 onChange={(e) => setFilterArea(e.target.value)}
-                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 transition-all"
+                className="w-full px-3 py-2 bg-white border border-slate-200 rounded text-sm text-slate-700 focus:outline-none focus:border-slate-400 transition-colors"
               >
                 <option value="all">Tất cả khu canh tác</option>
                 <option value="vườn mì">Vườn mì</option>
                 <option value="ruộng lúa">Ruộng lúa</option>
                 <option value="bến chò">Bến chò</option>
               </select>
+            </div>
+            <div className="w-full md:w-1/4">
+              <label className="block text-xs font-medium text-slate-500 mb-1">Loại cây</label>
               <select
                 value={filterCrop}
                 onChange={(e) => setFilterCrop(e.target.value)}
-                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 transition-all"
+                className="w-full px-3 py-2 bg-white border border-slate-200 rounded text-sm text-slate-700 focus:outline-none focus:border-slate-400 transition-colors"
               >
                 <option value="all">Tất cả loại cây</option>
                 <option value="mì">Mì / Sắn</option>
                 <option value="lúa">Lúa</option>
                 <option value="bắp">Bắp</option>
               </select>
+            </div>
+            <div className="w-full md:w-1/4">
+              <label className="block text-xs font-medium text-slate-500 mb-1">Khoảng thời gian</label>
+              <select
+                value={timeRange}
+                onChange={(e) => setTimeRange(e.target.value)}
+                className="w-full px-3 py-2 bg-white border border-slate-200 rounded text-sm text-slate-700 focus:outline-none focus:border-slate-400 transition-colors"
+              >
+                <option value="this_month">Tháng này</option>
+                <option value="3_months">3 tháng gần đây</option>
+                <option value="6_months">6 tháng gần đây</option>
+                <option value="this_year">Năm nay</option>
+              </select>
+            </div>
+            <div className="w-full md:w-1/4 md:text-right mt-4 md:mt-0">
+              <button className="inline-flex items-center gap-2 px-4 py-2 bg-white border border-slate-300 text-slate-700 rounded text-sm font-medium hover:bg-slate-50 transition-colors">
+                <Download size={15} className="text-slate-500" />
+                Xuất báo cáo PDF
+              </button>
             </div>
           </div>
         </div>
@@ -236,20 +249,25 @@ export default function ReportsPage() {
           {OVERVIEW_STATS.map((stat, idx) => {
             const Icon = stat.icon;
             return (
-              <div key={idx} className="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 flex flex-col hover:border-emerald-200 transition-colors">
-                <div className="flex items-center justify-between mb-4">
-                  <div className={`w-10 h-10 rounded-xl ${stat.bgColor} flex items-center justify-center`}>
-                    <Icon size={20} className={stat.color} />
+              <div key={idx} className="bg-white rounded-xl border border-slate-200 p-4 flex flex-col">
+                <div className="flex justify-between items-start mb-2">
+                  <div className="flex items-center gap-2 text-slate-600">
+                    <Icon size={16} className={stat.color} />
+                    <span className="text-sm font-semibold">{stat.title}</span>
                   </div>
-                  <span className={`inline-flex items-center gap-1 text-xs font-bold px-2 py-1 rounded-md ${
+                  <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded flex items-center gap-0.5 ${
                     stat.trendType === 'up' ? 'text-emerald-700 bg-emerald-50' : 'text-rose-700 bg-rose-50'
                   }`}>
-                    {stat.trendType === 'up' ? <ArrowUpRight size={12} /> : <ArrowDownRight size={12} />}
                     {stat.trend}
                   </span>
                 </div>
-                <p className="text-sm font-medium text-slate-500 mb-1">{stat.title}</p>
-                <p className="text-2xl font-bold text-slate-800 tracking-tight">{stat.value}</p>
+                <div className="text-[10px] text-slate-400 mb-2">Từ dữ liệu 6 tháng gần đây</div>
+                <div className="text-xl font-bold text-slate-800 tracking-tight mb-3">
+                  {stat.value}
+                </div>
+                <div className="mt-auto pt-3 border-t border-slate-100 text-[11px] text-slate-500">
+                  {stat.footer}
+                </div>
               </div>
             );
           })}
@@ -259,84 +277,94 @@ export default function ReportsPage() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           
           {/* Biểu đồ chi phí và doanh thu */}
-          <div className="lg:col-span-2 bg-white rounded-2xl shadow-sm border border-slate-200/80 p-6 flex flex-col">
-            <div className="mb-6">
-              <h3 className="text-base font-bold text-slate-800">Chi phí và doanh thu theo tháng</h3>
-              <p className="text-xs text-slate-500 mt-1">Đơn vị tính: VNĐ (Mẫu 6 tháng)</p>
+          <div className="lg:col-span-2 bg-white rounded-xl border border-slate-200 p-5 flex flex-col">
+            <div className="mb-4">
+              <h3 className="text-sm font-bold text-slate-800">Chi phí và doanh thu theo tháng</h3>
+              <p className="text-[11px] text-slate-500 mt-0.5">Đơn vị: Triệu đồng</p>
             </div>
-            <div className="flex-1 min-h-[300px] w-full">
+            <div className="flex-1 min-h-[250px] w-full">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={MONTHLY_DATA} margin={{ top: 10, right: 10, left: 20, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
+                <BarChart data={MONTHLY_DATA} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
                   <XAxis 
                     dataKey="name" 
-                    axisLine={false} 
+                    axisLine={{ stroke: '#e2e8f0' }} 
                     tickLine={false} 
-                    tick={{ fontSize: 12, fill: '#64748b' }} 
+                    tick={{ fontSize: 11, fill: '#64748b' }} 
                     dy={10}
                   />
                   <YAxis 
                     axisLine={false} 
                     tickLine={false} 
-                    tick={{ fontSize: 12, fill: '#64748b' }}
-                    tickFormatter={(val) => `${val / 1000000}M`}
+                    tick={{ fontSize: 11, fill: '#64748b' }}
                     dx={-10}
                   />
                   <Tooltip 
-                    cursor={{ fill: '#f1f5f9' }}
-                    formatter={(value) => formatCurrency(value)}
-                    contentStyle={{ borderRadius: '12px', border: '1px solid #e2e8f0', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
+                    cursor={{ fill: '#f8fafc' }}
+                    formatter={(value) => [`${value} triệu VNĐ`]}
+                    contentStyle={{ borderRadius: '8px', border: '1px solid #e2e8f0', fontSize: '12px' }}
                   />
-                  <Legend iconType="circle" wrapperStyle={{ paddingTop: '20px', fontSize: '12px' }} />
-                  <Bar dataKey="cost" name="Chi phí" fill="#f43f5e" radius={[4, 4, 0, 0]} maxBarSize={40} />
-                  <Bar dataKey="revenue" name="Doanh thu" fill="#10b981" radius={[4, 4, 0, 0]} maxBarSize={40} />
+                  <Legend iconType="square" wrapperStyle={{ paddingTop: '20px', fontSize: '11px' }} />
+                  <Bar dataKey="cost" name="Chi phí" fill="#94a3b8" radius={[2, 2, 0, 0]} maxBarSize={40} />
+                  <Bar dataKey="revenue" name="Doanh thu" fill="#334155" radius={[2, 2, 0, 0]} maxBarSize={40} />
                 </BarChart>
               </ResponsiveContainer>
+            </div>
+            <div className="mt-4 pt-3 border-t border-slate-100">
+              <p className="text-xs text-slate-600 italic">
+                * Nhận xét: Doanh thu tăng mạnh trong tháng T6 do có đợt thu hoạch chính.
+              </p>
             </div>
           </div>
 
           {/* Biểu đồ cơ cấu chi phí */}
-          <div className="lg:col-span-1 bg-white rounded-2xl shadow-sm border border-slate-200/80 p-6 flex flex-col">
-            <div className="mb-2">
-              <h3 className="text-base font-bold text-slate-800">Cơ cấu chi phí</h3>
-              <p className="text-xs text-slate-500 mt-1">Phân bổ chi phí theo danh mục</p>
+          <div className="lg:col-span-1 bg-white rounded-xl border border-slate-200 p-5 flex flex-col">
+            <div className="mb-4">
+              <h3 className="text-sm font-bold text-slate-800">Cơ cấu chi phí sản xuất</h3>
+              <p className="text-[11px] text-slate-500 mt-0.5">Tỷ trọng các nhóm chi phí</p>
             </div>
-            <div className="flex-1 min-h-[250px] w-full flex items-center justify-center">
+            <div className="flex-1 min-h-[180px] w-full flex items-center justify-center">
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
                   <Pie
                     data={COST_BREAKDOWN}
                     cx="50%"
                     cy="50%"
-                    innerRadius={60}
-                    outerRadius={80}
-                    paddingAngle={5}
+                    innerRadius={50}
+                    outerRadius={70}
+                    paddingAngle={2}
                     dataKey="value"
-                    stroke="none"
+                    stroke="#fff"
+                    strokeWidth={2}
                   >
                     {COST_BREAKDOWN.map((entry, index) => (
                       <Cell key={`cell-${index}`} fill={entry.color} />
                     ))}
                   </Pie>
                   <Tooltip 
-                    formatter={(value) => formatCurrency(value)}
-                    contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)' }}
+                    formatter={(value) => [`${value}%`]}
+                    contentStyle={{ borderRadius: '8px', border: '1px solid #e2e8f0', fontSize: '12px', padding: '4px 8px' }}
                   />
                 </PieChart>
               </ResponsiveContainer>
             </div>
-            <div className="grid grid-cols-2 gap-x-2 gap-y-3 mt-4">
-              {COST_BREAKDOWN.map((item, idx) => (
-                <div key={idx} className="flex items-center gap-2">
-                  <div className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: item.color }} />
-                  <div className="flex flex-col">
-                    <span className="text-[11px] font-medium text-slate-600 truncate">{item.name}</span>
-                    <span className="text-[10px] font-bold text-slate-800">
-                      {Math.round((item.value / 12500000) * 100)}%
-                    </span>
+            <div className="mt-4">
+              <div className="space-y-2">
+                {COST_BREAKDOWN.slice(0, 4).map((item, idx) => (
+                  <div key={idx} className="flex justify-between items-center text-[11px]">
+                    <div className="flex items-center gap-1.5">
+                      <div className="w-2 h-2 rounded-sm" style={{ backgroundColor: item.color }} />
+                      <span className="text-slate-600">{item.name}</span>
+                    </div>
+                    <span className="font-semibold text-slate-700">{item.value}%</span>
                   </div>
-                </div>
-              ))}
+                ))}
+              </div>
+              <div className="mt-4 pt-3 border-t border-slate-100">
+                <p className="text-xs text-slate-600 italic">
+                  * Nhận xét: Phân bón đang chiếm tỷ trọng cao nhất.
+                </p>
+              </div>
             </div>
           </div>
         </div>
@@ -345,45 +373,42 @@ export default function ReportsPage() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           
           {/* Bảng khu canh tác */}
-          <div className="lg:col-span-2 bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden flex flex-col">
-            <div className="px-6 py-5 border-b border-slate-100 bg-slate-50/30 flex items-center justify-between">
-              <h3 className="text-base font-bold text-slate-800 flex items-center">
-                <Map size={18} className="mr-2 text-emerald-600" />
+          <div className="lg:col-span-2 bg-white rounded-xl border border-slate-200 overflow-hidden flex flex-col">
+            <div className="px-5 py-4 border-b border-slate-100 bg-slate-50/50">
+              <h3 className="text-sm font-bold text-slate-800">
                 Hiệu quả từng khu canh tác
               </h3>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-sm text-left">
-                <thead className="bg-slate-50 text-xs text-slate-500 uppercase tracking-wider border-b border-slate-200">
+                <thead className="bg-slate-50/80 text-[11px] text-slate-500 uppercase tracking-wider border-b border-slate-200">
                   <tr>
-                    <th className="px-6 py-4 font-semibold">Khu canh tác</th>
-                    <th className="px-6 py-4 font-semibold">Loại cây</th>
-                    <th className="px-6 py-4 font-semibold text-right">Chi phí</th>
-                    <th className="px-6 py-4 font-semibold text-right">Thu hoạch</th>
-                    <th className="px-6 py-4 font-semibold text-right">Lợi nhuận</th>
-                    <th className="px-6 py-4 font-semibold text-center">Tình trạng</th>
+                    <th className="px-5 py-3 font-semibold">Khu canh tác</th>
+                    <th className="px-5 py-3 font-semibold">Loại cây</th>
+                    <th className="px-5 py-3 font-semibold text-right">Chi phí</th>
+                    <th className="px-5 py-3 font-semibold text-right">Thu hoạch</th>
+                    <th className="px-5 py-3 font-semibold text-right">Lợi nhuận</th>
+                    <th className="px-5 py-3 font-semibold text-center">Tình trạng</th>
+                    <th className="px-5 py-3 font-semibold">Ghi chú</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {AREA_REPORTS.map((item) => (
-                    <tr key={item.id} className="hover:bg-emerald-50/30 transition-colors">
-                      <td className="px-6 py-4">
-                        <div className="font-semibold text-slate-800">{item.name}</div>
-                        <div className="text-[11px] text-slate-500 mt-0.5">Diện tích: {item.area}</div>
+                    <tr key={item.id} className="hover:bg-slate-50/50 transition-colors">
+                      <td className="px-5 py-3">
+                        <div className="font-semibold text-slate-700">{item.name}</div>
+                        <div className="text-[11px] text-slate-400 mt-0.5">DT: {item.area}</div>
                       </td>
-                      <td className="px-6 py-4">
-                        <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-100 text-slate-700">
-                          {item.crop}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4 font-medium text-rose-600 text-right">{item.cost}</td>
-                      <td className="px-6 py-4 font-medium text-slate-700 text-right">{item.harvest}</td>
-                      <td className="px-6 py-4 font-bold text-emerald-600 text-right">{item.profit}</td>
-                      <td className="px-6 py-4 text-center">
-                        <span className={`inline-flex items-center px-2.5 py-1 rounded-md text-[11px] font-bold border ${item.statusColor}`}>
+                      <td className="px-5 py-3 text-slate-600">{item.crop}</td>
+                      <td className="px-5 py-3 font-medium text-slate-600 text-right">{item.cost}</td>
+                      <td className="px-5 py-3 font-medium text-slate-600 text-right">{item.harvest}</td>
+                      <td className="px-5 py-3 font-bold text-slate-700 text-right">{item.profit}</td>
+                      <td className="px-5 py-3 text-center">
+                        <span className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold border ${item.statusColor}`}>
                           {item.status}
                         </span>
                       </td>
+                      <td className="px-5 py-3 text-[11px] text-slate-500">{item.note}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -391,26 +416,26 @@ export default function ReportsPage() {
             </div>
           </div>
 
-          {/* Cảnh báo / Nhận định */}
-          <div className="lg:col-span-1 bg-white rounded-2xl shadow-sm border border-slate-200/80 flex flex-col">
-            <div className="px-6 py-5 border-b border-slate-100 bg-slate-50/30">
-              <h3 className="text-base font-bold text-slate-800 flex items-center">
-                <Lightbulb size={18} className="mr-2 text-amber-500" />
-                Nhận định từ hệ thống
+          {/* Nhận định quản lý */}
+          <div className="lg:col-span-1 bg-white rounded-xl border border-slate-200 flex flex-col">
+            <div className="px-5 py-4 border-b border-slate-100 bg-slate-50/50">
+              <h3 className="text-sm font-bold text-slate-800">
+                Nhận định quản lý
               </h3>
             </div>
-            <div className="p-6 space-y-4">
-              {SUGGESTIONS.map((sug, idx) => {
-                const Icon = sug.icon;
-                return (
-                  <div key={idx} className={`p-4 rounded-xl border ${sug.borderColor} ${sug.bgColor} flex items-start gap-3`}>
-                    <Icon size={18} className={`${sug.color} shrink-0 mt-0.5`} />
-                    <p className={`text-sm font-medium ${sug.color} leading-relaxed`}>
-                      {sug.text}
-                    </p>
+            <div className="p-5 space-y-4">
+              {MANAGEMENT_INSIGHTS.map((sug, idx) => (
+                <div key={idx} className="flex flex-col gap-1.5 pb-4 border-b border-slate-100 last:border-0 last:pb-0">
+                  <div className="flex items-center gap-2">
+                    <span className={`px-1.5 py-0.5 rounded text-[10px] font-semibold border ${sug.badgeClass}`}>
+                      {sug.priority}
+                    </span>
                   </div>
-                );
-              })}
+                  <p className="text-xs text-slate-600 leading-relaxed">
+                    {sug.text}
+                  </p>
+                </div>
+              ))}
             </div>
           </div>
 
@@ -420,3 +445,12 @@ export default function ReportsPage() {
     </div>
   );
 }
+
+// Icon Database mô phỏng từ lucide-react do thiếu import
+const DatabaseIcon = ({ size, className }) => (
+  <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+    <ellipse cx="12" cy="5" rx="9" ry="3"></ellipse>
+    <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path>
+    <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path>
+  </svg>
+);

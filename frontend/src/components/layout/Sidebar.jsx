@@ -51,7 +51,7 @@ export default function Sidebar() {
               to={item.path}
               className={`flex items-center px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-200 ${
                 isActive 
-                  ? 'bg-emerald-50 text-emerald-700 shadow-sm border border-emerald-100/50' 
+                  ? 'bg-emerald-50 text-emerald-800 shadow-sm border border-emerald-100' 
                   : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent'
               }`}
             >

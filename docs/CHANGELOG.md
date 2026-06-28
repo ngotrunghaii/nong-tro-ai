@@ -112,6 +112,8 @@ Dùng khi liên quan đến bảo mật:
 - Frontend: Tích hợp thư viện `recharts` để vẽ biểu đồ chi phí/doanh thu (BarChart) và cơ cấu chi phí (PieChart).
 - Frontend: Xây dựng giao diện thẻ thống kê tổng quan, bảng hiệu quả từng khu canh tác, và khối nhận định/cảnh báo từ hệ thống.
 - Frontend: Cập nhật Sidebar navigation và App router cho trang báo cáo.
+- Frontend: Tinh chỉnh giao diện trang Báo cáo để chuyên nghiệp, thực tế và đồng bộ hơn với hệ thống Nông Trợ AI (bớt màu mè, layout thực tế, giảm bo góc quá đà).
+- Frontend: Sửa lại thiết kế Sidebar active menu để hiển thị tinh tế hơn.
 
 ---
 
