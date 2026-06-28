@@ -4,14 +4,10 @@ import {
   Calendar,
   Filter,
   TrendingUp,
-  TrendingDown,
   Wallet,
   Wheat,
   CircleDollarSign,
-  PieChart as PieChartIcon,
-  AlertCircle,
-  CheckCircle2,
-  Info
+  PieChart as PieChartIcon
 } from 'lucide-react';
 import {
   BarChart,
@@ -180,6 +176,7 @@ export default function ReportsPage() {
       setIsExporting(true);
       await exportReportToPdf(reportData);
     } catch (error) {
+      console.error(error);
       alert('Không thể xuất báo cáo. Vui lòng thử lại.');
     } finally {
       setIsExporting(false);
