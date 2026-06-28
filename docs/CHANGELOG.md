@@ -107,6 +107,21 @@ Dùng khi liên quan đến bảo mật:
 
 ## 4. Changelog
 
+## [2026-06-24] - Tạo giao diện trang Chẩn đoán AI theo mockup đã chốt.
+
+### Added
+- Frontend: Tạo trang `/ai-diagnosis` (component `AIDiagnosisPage.jsx`) với đầy đủ các section:
+  - Header banner có badge "CHẨN ĐOÁN", tiêu đề, mô tả, minh họa icon AI, nút "Lịch sử chẩn đoán".
+  - Card upload ảnh: vùng kéo thả nét đứt, nút "Chọn ảnh", preview ảnh mẫu với trạng thái "Đã phân tích xong".
+  - Form thông tin bổ sung: dropdown khu canh tác, loại cây, textarea mô tả triệu chứng (đếm ký tự 0/300), nút "Phân tích bằng AI".
+  - Kết quả chẩn đoán mẫu: box tóm tắt nền vàng nhạt (trạng thái, mức độ, độ tin cậy 82%), khối "Nhận định", khối "Gợi ý xử lý" với icon check xanh, cảnh báo tham khảo.
+  - Bảng "Lịch sử chẩn đoán gần đây" với 3 dòng dữ liệu mẫu, badge mức độ theo màu (Cao/Trung bình/Thấp), nút "Xem chi tiết", link "Xem tất cả lịch sử".
+- Frontend: Cập nhật route `/ai-diagnosis` trong `App.jsx`.
+- Frontend: Cập nhật `Sidebar.jsx` để nối liên kết "Chẩn đoán AI" tới trang `/ai-diagnosis`.
+- Tất cả dữ liệu là mock/local, không gọi API thật, không upload ảnh thật.
+
+---
+
 ## [2026-06-24] - Thêm quản lý tọa độ vĩ độ/kinh độ cho khu canh tác phục vụ xem thời tiết theo khu.
 
 ### Changed
