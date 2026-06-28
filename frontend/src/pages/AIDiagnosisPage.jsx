@@ -326,6 +326,10 @@ export default function AIDiagnosisPage() {
                   </p>
                   <button
                     type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      fileInputRef.current?.click();
+                    }}
                     className="mt-4 px-5 py-2 bg-emerald-600 text-white rounded-lg text-sm font-medium hover:bg-emerald-700 transition-colors shadow-sm"
                   >
                     Chọn ảnh
