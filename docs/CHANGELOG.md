@@ -105,6 +105,31 @@ Dùng khi liên quan đến bảo mật:
 
 ---
 
+## [2026-06-29] - Cải tiến chức năng Xuất báo cáo PDF
+
+### Changed
+- Frontend: Làm lại chức năng xuất báo cáo theo mẫu HTML Print để giữ tiếng Việt và cải thiện bố cục báo cáo (giống báo cáo quản lý thực tế hơn).
+- Frontend: Thay thế bản PDF tạo bằng jsPDF/autotable thô cứng bằng phương pháp tạo CSS Print Template, render sang window print ẩn. Cải thiện thẩm mỹ, màu sắc báo cáo chuyên nghiệp.
+- Frontend: Tinh chỉnh mẫu in báo cáo theo phong cách văn bản quản lý/hành chính, loại bỏ hoàn toàn các thành phần giao diện web (card, badge, nền xanh lớn). Bổ sung các bảng thông tin tổng hợp rõ ràng và phần ký nhận cuối trang, tự động lấy tên người dùng từ hệ thống.
+
+## [2026-06-28] - Sửa lỗi Xuất PDF Báo cáo
+
+### Fixed
+- Frontend: Sửa lỗi crash khi xuất báo cáo PDF do cấu trúc dữ liệu mảng trả về rỗng (empty array). Bổ sung hàm phòng hờ `Array.isArray` và render các dòng hiển thị "Chưa có dữ liệu" an toàn.
+- Frontend: Cập nhật thư viện `jspdf-autotable` theo cú pháp import ổn định `import autoTable from 'jspdf-autotable'` và gọi hàm độc lập để tránh lỗi undefined method trên object `doc` của jsPDF. Bổ sung bắt lỗi Console chi tiết.
+
+---
+
+## [2026-06-28] - Tích hợp API Báo cáo Tổng quan
+
+### Added
+- Backend: Tạo API `GET /api/reports/overview` tổng hợp số liệu từ các collections `CultivationArea`, `Expense`, `Harvest`, `FarmingLog`, `AiDiagnosis`.
+- Backend: Tạo thư mục `reportRoutes`, `reportController`, và `reportService` xử lý logic gom nhóm doanh thu, chi phí, và đưa ra nhận định AI tự động.
+- Frontend: Cập nhật trang `/reports` kết nối với API thực tế qua `axios`. Thay thế toàn bộ dữ liệu tĩnh (mock data) bằng dữ liệu động theo thời gian, loại cây, và khu vực.
+- Frontend: Tối ưu hoá PDF xuất ra sử dụng chính xác dữ liệu từ bộ lọc đang hiển thị thay vì xuất dữ liệu mẫu. Xử lý trạng thái Empty, Loading Skeleton mượt mà.
+
+---
+
 ## [2026-06-28] - Chức năng xuất PDF Báo cáo Canh tác
 
 ### Added

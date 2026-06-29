@@ -1,10 +1,10 @@
-import jsPDF from 'jspdf';
-import 'jspdf-autotable';
+import { jsPDF } from 'jspdf';
+import autoTable from 'jspdf-autotable';
 
 // Hàm loại bỏ dấu tiếng Việt để PDF xuất ra không bị lỗi font (do jsPDF mặc định không hỗ trợ UTF-8 đầy đủ)
 function removeDiacritics(str) {
   if (!str) return '';
-  return str.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D");
+  return String(str).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D");
 }
 
 export const exportReportToPdf = (reportData) => {
@@ -20,6 +20,16 @@ export const exportReportToPdf = (reportData) => {
       const margin = 14;
       let currentY = 15;
 
+      // Chuẩn hóa dữ liệu an toàn
+      const overview = Array.isArray(reportData?.overview) ? reportData.overview : [];
+      const areaPerformance = Array.isArray(reportData?.areaPerformance) ? reportData.areaPerformance : [];
+      const costStructure = Array.isArray(reportData?.costStructure) ? reportData.costStructure : [];
+      const insights = Array.isArray(reportData?.insights) ? reportData.insights : [];
+      const notes = Array.isArray(reportData?.notes) ? reportData.notes : [
+        'Du lieu duoc tong hop tu thong tin nguoi dung da nhap vao he thong.',
+        'Ket qua chan doan AI chi mang tinh tham khao.'
+      ];
+
       // -- A. HEADER --
       doc.setFontSize(16);
       doc.setFont('helvetica', 'bold');
@@ -34,7 +44,7 @@ export const exportReportToPdf = (reportData) => {
       doc.setFontSize(18);
       doc.setFont('helvetica', 'bold');
       doc.setTextColor(34, 197, 94); // emerald-500
-      const title = removeDiacritics(reportData.reportTitle || 'BAO CAO TONG QUAN CANH TAC');
+      const title = removeDiacritics(reportData?.reportTitle || 'BAO CAO TONG QUAN CANH TAC');
       doc.text(title, pageWidth / 2, currentY, { align: 'center' });
       
       currentY += 8;
@@ -43,10 +53,9 @@ export const exportReportToPdf = (reportData) => {
       doc.setTextColor(100, 100, 100);
       
       const headerInfo = [
-        `Ma bao cao: ${reportData.reportCode || 'NT-REPORT-00000000-0000'}`,
-        `Ngay xuat: ${reportData.generatedAt || ''}`,
-        `Nguoi xuat: ${removeDiacritics(reportData.generatedBy || 'N/A')}`,
-        `Vai tro: ${removeDiacritics(reportData.role || 'Farmer')}`
+        `Ma bao cao: ${reportData?.reportCode || 'NT-REPORT-00000000'}`,
+        `Ngay xuat: ${reportData?.generatedAt || new Date().toLocaleDateString('vi-VN')}`,
+        `Nguoi xuat: ${removeDiacritics(reportData?.generatedBy || 'N/A')}`
       ];
       
       headerInfo.forEach((info) => {
@@ -64,7 +73,7 @@ export const exportReportToPdf = (reportData) => {
       currentY += 6;
       doc.setFontSize(10);
       doc.setFont('helvetica', 'normal');
-      const filters = reportData.filters || {};
+      const filters = reportData?.filters || {};
       doc.text(removeDiacritics(`- Khoang thoi gian: ${filters.period || ''}`), margin, currentY);
       currentY += 5;
       doc.text(removeDiacritics(`- Khu canh tac: ${filters.area || ''}`), margin, currentY);
@@ -82,7 +91,7 @@ export const exportReportToPdf = (reportData) => {
       currentY += 6;
       doc.setFontSize(10);
       doc.setFont('helvetica', 'normal');
-      const summaryText = removeDiacritics(reportData.summary || '');
+      const summaryText = removeDiacritics(reportData?.summary || 'Chua co tom tat danh cho ky bao cao nay.');
       const splitSummary = doc.splitTextToSize(summaryText, pageWidth - margin * 2);
       doc.text(splitSummary, margin, currentY);
       currentY += (splitSummary.length * 5) + 5;
@@ -93,14 +102,20 @@ export const exportReportToPdf = (reportData) => {
       doc.text(removeDiacritics('3. BANG CHI SO TONG QUAN'), margin, currentY);
       
       currentY += 4;
-      doc.autoTable({
+      
+      let overviewBody = overview.map(row => [
+        removeDiacritics(row.title || ''),
+        removeDiacritics(row.value || ''),
+        removeDiacritics(row.footer || '')
+      ]);
+      if (overviewBody.length === 0) {
+        overviewBody = [[removeDiacritics('Chua co du lieu tong quan'), '', '']];
+      }
+
+      autoTable(doc, {
         startY: currentY,
         head: [[removeDiacritics('Chi so'), removeDiacritics('Gia tri'), removeDiacritics('Ghi chu')]],
-        body: (reportData.overview || []).map(row => [
-          removeDiacritics(row.title),
-          removeDiacritics(row.value),
-          removeDiacritics(row.footer)
-        ]),
+        body: overviewBody,
         theme: 'grid',
         headStyles: { fillColor: [236, 253, 245], textColor: [15, 23, 42], fontStyle: 'bold' },
         styles: { fontSize: 9, cellPadding: 3 },
@@ -116,7 +131,24 @@ export const exportReportToPdf = (reportData) => {
       doc.text(removeDiacritics('4. HIEU QUA TUNG KHU CANH TAC'), margin, currentY);
       
       currentY += 4;
-      doc.autoTable({
+      
+      let areaBody = areaPerformance.map((row, idx) => [
+        idx + 1,
+        removeDiacritics(row.name || row.areaName || ''),
+        removeDiacritics(row.crop || row.cropType || ''),
+        removeDiacritics(row.area || row.areaSize || ''),
+        removeDiacritics(row.cost || row.totalExpense || ''),
+        removeDiacritics(row.harvest || row.totalHarvestQuantity || ''),
+        removeDiacritics(row.profit || row.estimatedProfit || ''),
+        removeDiacritics(row.status || ''),
+        removeDiacritics(row.note || '')
+      ]);
+
+      if (areaBody.length === 0) {
+        areaBody = [[removeDiacritics('Chua co du lieu khu canh tac trong ky bao cao'), '', '', '', '', '', '', '', '']];
+      }
+
+      autoTable(doc, {
         startY: currentY,
         head: [[
           'STT', 
@@ -129,17 +161,7 @@ export const exportReportToPdf = (reportData) => {
           removeDiacritics('Tinh trang'), 
           removeDiacritics('Ghi chu')
         ]],
-        body: (reportData.areaPerformance || []).map((row, idx) => [
-          idx + 1,
-          removeDiacritics(row.name),
-          removeDiacritics(row.crop),
-          removeDiacritics(row.area),
-          removeDiacritics(row.cost),
-          removeDiacritics(row.harvest),
-          removeDiacritics(row.profit),
-          removeDiacritics(row.status),
-          removeDiacritics(row.note || '')
-        ]),
+        body: areaBody,
         theme: 'grid',
         headStyles: { fillColor: [241, 245, 249], textColor: [15, 23, 42] },
         styles: { fontSize: 8, cellPadding: 2 },
@@ -160,14 +182,21 @@ export const exportReportToPdf = (reportData) => {
       doc.text(removeDiacritics('5. CO CAU CHI PHI'), margin, currentY);
       
       currentY += 4;
-      doc.autoTable({
+      
+      let costBody = costStructure.map(row => [
+        removeDiacritics(row.name || ''),
+        row.percent !== undefined ? `${row.percent}%` : row.value !== undefined ? `${row.value}%` : '',
+        removeDiacritics(row.note || '')
+      ]);
+
+      if (costBody.length === 0) {
+        costBody = [[removeDiacritics('Chua co du lieu chi phi'), '', '']];
+      }
+
+      autoTable(doc, {
         startY: currentY,
         head: [[removeDiacritics('Nhom chi phi'), removeDiacritics('Ty trong'), removeDiacritics('Ghi chu')]],
-        body: (reportData.costStructure || []).map(row => [
-          removeDiacritics(row.name),
-          `${row.value}%`,
-          removeDiacritics(row.note || '')
-        ]),
+        body: costBody,
         theme: 'grid',
         headStyles: { fillColor: [248, 250, 252], textColor: [15, 23, 42] },
         styles: { fontSize: 9, cellPadding: 3 },
@@ -185,12 +214,22 @@ export const exportReportToPdf = (reportData) => {
       currentY += 6;
       doc.setFontSize(10);
       doc.setFont('helvetica', 'normal');
-      (reportData.insights || []).forEach((insight, idx) => {
-        const text = removeDiacritics(`${idx + 1}. ${insight.text}`);
-        const splitText = doc.splitTextToSize(text, pageWidth - margin * 2);
-        doc.text(splitText, margin, currentY);
-        currentY += (splitText.length * 5) + 2;
-      });
+      
+      if (insights.length === 0) {
+        doc.text(removeDiacritics('Chua co nhan dinh quan ly trong ky bao cao.'), margin, currentY);
+        currentY += 6;
+      } else {
+        insights.forEach((insight, idx) => {
+          let insightContent = insight.text || insight.message || '';
+          if (insight.title && insight.message) {
+            insightContent = `${insight.title}: ${insight.message}`;
+          }
+          const text = removeDiacritics(`${idx + 1}. ${insightContent}`);
+          const splitText = doc.splitTextToSize(text, pageWidth - margin * 2);
+          doc.text(splitText, margin, currentY);
+          currentY += (splitText.length * 5) + 2;
+        });
+      }
 
       // -- H. GHI CHU --
       currentY += 8;
@@ -199,7 +238,8 @@ export const exportReportToPdf = (reportData) => {
       doc.setFontSize(10);
       doc.setFont('helvetica', 'italic');
       doc.setTextColor(100, 100, 100);
-      (reportData.notes || []).forEach((note) => {
+      
+      notes.forEach((note) => {
         const text = removeDiacritics(`* ${note}`);
         const splitNote = doc.splitTextToSize(text, pageWidth - margin * 2);
         doc.text(splitNote, margin, currentY);
@@ -222,7 +262,7 @@ export const exportReportToPdf = (reportData) => {
       doc.save(fileName);
       resolve(true);
     } catch (error) {
-      console.error('Loi khi xuat PDF:', error);
+      console.error('Export report PDF failed:', error);
       reject(error);
     }
   });

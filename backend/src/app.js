@@ -10,6 +10,7 @@ import harvestRoutes from './routes/harvest.routes.js';
 import farmingLogRoutes from './routes/farmingLog.routes.js';
 import weatherRoutes from './routes/weatherRoutes.js';
 import aiDiagnosisRoutes from './routes/aiDiagnosisRoutes.js';
+import reportRoutes from './routes/reportRoutes.js';
 import { notFound, errorMiddleware } from './middleware/errorMiddleware.js';
 
 const app = express();
@@ -30,6 +31,7 @@ app.use('/api/cultivation-areas', harvestRoutes);
 app.use('/api/cultivation-areas', farmingLogRoutes);
 app.use('/api/weather', weatherRoutes);
 app.use('/api/ai-diagnosis', aiDiagnosisRoutes);
+app.use('/api/reports', reportRoutes);
 
 // Error Handling
 app.use(notFound);
