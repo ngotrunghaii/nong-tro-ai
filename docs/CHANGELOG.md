@@ -105,6 +105,37 @@ Dùng khi liên quan đến bảo mật:
 
 ---
 
+## [2026-06-30] - Sửa lỗi hiển thị trang Tổng quan và Việt hóa
+
+### Fixed
+- Frontend: Sửa card "Tổng thu hoạch" trên trang Tổng quan để hiển thị đúng sản lượng (kg hoặc tấn) thay vì doanh thu. Đưa doanh thu xuống phần mô tả phụ.
+- Frontend: Việt hóa toàn bộ loại hoạt động (Bón phân, Làm cỏ, Tưới nước,...) trong phần "Hoạt động gần đây".
+- Frontend: Việt hóa loại cây trồng (Lúa, Mì / Sắn, Bắp,...) và xử lý hiển thị chuẩn cho "Tình hình cây trồng" (diện tích, vị trí).
+- Frontend: Thêm component "Chẩn đoán AI gần đây" để hiển thị trực quan các kết quả AI mới nhất, kèm ảnh placeholder khi không có ảnh thực tế hoặc khi AI không khả dụng.
+
+---
+
+## [2026-06-30] - Khôi phục giao diện Tổng quan
+
+### Changed
+- Frontend: Khôi phục lại giao diện cũ trang Tổng quan (`OverviewPage.jsx`) bao gồm các component `OverviewHero`, `OverviewStatCard`, `OverviewActivityTimeline`, `OverviewTaskPanel`, `OverviewCropStatus`, `OverviewQuickActions`.
+- Frontend: Gắn và nối dữ liệu thật từ API `GET /api/dashboard/overview` vào các component layout cũ để đảm bảo vẫn dùng số liệu thực mà không phá vỡ UI nguyên bản đẹp mắt.
+- Frontend: Xử lý fallback an toàn (dữ liệu mock) nếu thiếu dữ liệu từ API trên các thẻ và danh sách.
+
+---
+
+## [2026-06-29] - Nâng cấp trang Tổng quan với dữ liệu thật
+
+### Added
+- Backend: Tạo controller `dashboardController.js` và API `GET /api/dashboard/overview` để tổng hợp số liệu tổng quan (Khu canh tác, chi phí, thu hoạch, hoạt động gần đây, chẩn đoán AI và các cảnh báo) cho trang Dashboard.
+- Frontend: Cập nhật toàn diện trang Tổng quan (`OverviewPage.jsx`) sử dụng dữ liệu thực tế thay cho dữ liệu mẫu. 
+- Frontend: Trình bày giao diện trực quan và chuyên nghiệp với các khối chức năng: Các chỉ số KPI chính, Thời tiết hôm nay, Các khu canh tác cần theo dõi, Lịch sử hoạt động canh tác/thu chi và Chẩn đoán AI mới nhất. Xử lý trạng thái Loading, Lỗi và Dữ liệu trống thân thiện.
+
+### Fixed
+- Backend: Sửa lỗi API `/api/dashboard/overview` trả về 404 do thiếu đăng ký route trong `app.js`. Đã bổ sung `app.use('/api/dashboard', dashboardRoutes)`.
+- Frontend: Sửa lỗi trang Tổng quan bị treo loading vô hạn do lỗi destructuring state và API thời tiết không phản hồi.
+- Frontend: Thêm global timeout 10 giây cho `apiClient` để ngăn các request bị treo. Bổ sung fallback an toàn cho tất cả số liệu trên Dashboard.
+
 ## [2026-06-29] - Cải tiến chức năng Xuất báo cáo PDF
 
 ### Changed

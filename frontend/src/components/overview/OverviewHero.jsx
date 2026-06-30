@@ -3,7 +3,17 @@ import { BookOpen, MapPin, Calendar, AlertTriangle, CloudRain, Droplets, Leaf } 
 import { Link } from 'react-router-dom';
 import overviewHeroBg from '../../assets/images/overview-hero-bg.png';
 
-export default function OverviewHero({ userName }) {
+export default function OverviewHero({ userName, weatherData, stats, attentionItems }) {
+  const areaCount = stats?.totalAreas || 3;
+  const alertCount = attentionItems?.length || 1;
+  const tempStr = weatherData?.current?.temperature ? `${weatherData.current.temperature}°C` : '24h tới';
+  const humidityStr = weatherData?.current?.humidity ? `${weatherData.current.humidity}%` : '78%';
+  
+  const todayDate = new Intl.DateTimeFormat('vi-VN', {
+    day: '2-digit', month: '2-digit', year: 'numeric',
+    hour: '2-digit', minute: '2-digit'
+  }).format(new Date());
+
   return (
     <div className="relative rounded-3xl overflow-hidden shadow-lg" style={{ minHeight: 320 }}>
 
@@ -62,10 +72,10 @@ export default function OverviewHero({ userName }) {
 
           {/* CTAs */}
           <div className="flex flex-wrap gap-3 mb-7">
-            <button className="flex items-center gap-2 bg-emerald-500 hover:bg-emerald-400 text-white px-5 py-2.5 rounded-xl text-sm font-bold shadow-lg hover:shadow-emerald-500/30 transition-all">
+            <Link to="/costs-harvests" className="flex items-center gap-2 bg-emerald-500 hover:bg-emerald-400 text-white px-5 py-2.5 rounded-xl text-sm font-bold shadow-lg hover:shadow-emerald-500/30 transition-all">
               <BookOpen size={16} />
               Ghi nhật ký mới
-            </button>
+            </Link>
             <Link
               to="/cultivation-areas"
               className="flex items-center gap-2 bg-white/10 hover:bg-white/20 border border-white/25 text-white px-5 py-2.5 rounded-xl text-sm font-bold transition-all backdrop-blur-sm"
@@ -79,52 +89,54 @@ export default function OverviewHero({ userName }) {
           <div className="flex items-center flex-wrap gap-5 text-[12px] text-emerald-200/70">
             <span className="flex items-center gap-1.5">
               <Calendar size={13} className="text-emerald-400" />
-              Cập nhật hôm nay 14/06/2026 08:30
+              Cập nhật {todayDate}
             </span>
             <span className="flex items-center gap-1.5">
               <MapPin size={13} className="text-emerald-400" />
-              3 khu đang theo dõi
+              {areaCount} khu đang theo dõi
             </span>
-            <span className="flex items-center gap-1.5 text-amber-300 font-semibold">
-              <AlertTriangle size={13} />
-              1 cảnh báo ưu tiên
-            </span>
+            {alertCount > 0 && (
+              <span className="flex items-center gap-1.5 text-amber-300 font-semibold">
+                <AlertTriangle size={13} />
+                {alertCount} cảnh báo ưu tiên
+              </span>
+            )}
           </div>
         </div>
 
         {/* Right: Floating info cards (real React components, not in the image) */}
         <div className="hidden lg:flex flex-col justify-center items-end pr-10 gap-3 w-[45%]">
 
-          {/* Card 1: Mưa lớn */}
+          {/* Card 1: Thời tiết */}
           <div className="bg-white/95 backdrop-blur-md rounded-2xl px-5 py-3.5 shadow-xl border border-blue-100 flex items-center gap-3 min-w-[190px]">
             <div className="w-9 h-9 bg-blue-100 text-blue-600 rounded-xl flex items-center justify-center shrink-0">
               <CloudRain size={18} />
             </div>
             <div>
-              <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wide">Mưa lớn</p>
-              <p className="text-sm font-black text-slate-800">24h tới</p>
+              <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wide">Thời tiết</p>
+              <p className="text-sm font-black text-slate-800">{tempStr}</p>
             </div>
           </div>
 
-          {/* Card 2: Độ ẩm đất */}
+          {/* Card 2: Độ ẩm */}
           <div className="bg-white/95 backdrop-blur-md rounded-2xl px-5 py-3.5 shadow-xl border border-cyan-100 flex items-center gap-3 min-w-[190px]">
             <div className="w-9 h-9 bg-cyan-100 text-cyan-600 rounded-xl flex items-center justify-center shrink-0">
               <Droplets size={18} />
             </div>
             <div>
-              <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wide">Độ ẩm đất</p>
-              <p className="text-sm font-black text-slate-800">78%</p>
+              <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wide">Độ ẩm</p>
+              <p className="text-sm font-black text-slate-800">{humidityStr}</p>
             </div>
           </div>
 
-          {/* Card 3: Sầu riêng */}
+          {/* Card 3: Thông báo */}
           <div className="bg-white/95 backdrop-blur-md rounded-2xl px-5 py-3.5 shadow-xl border border-emerald-100 flex items-center gap-3 min-w-[190px]">
             <div className="w-9 h-9 bg-emerald-100 text-emerald-600 rounded-xl flex items-center justify-center shrink-0">
-              <Leaf size={18} />
+              <AlertTriangle size={18} />
             </div>
             <div>
-              <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wide">Sầu riêng</p>
-              <p className="text-sm font-black text-slate-800">Ra hoa</p>
+              <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wide">Cần chú ý</p>
+              <p className="text-sm font-black text-slate-800">{alertCount > 0 ? `${alertCount} việc` : 'Tốt'}</p>
             </div>
           </div>
 
