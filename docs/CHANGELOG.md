@@ -105,6 +105,14 @@ Dùng khi liên quan đến bảo mật:
 
 ---
 
+## [2026-06-30] - Thêm script seed dữ liệu demo
+
+### Added
+- Backend: Thêm script `seedDemoData.js` để seed dữ liệu demo thực tế (khu canh tác, chi phí, thu hoạch, nhật ký, AI) phục vụ kiểm thử và trình bày đồ án.
+- Backend: Thêm lệnh `npm run seed:demo` vào `package.json`.
+
+---
+
 ## [2026-06-30] - Thêm lại Chatbot trợ lý Nông Trợ AI
 
 ### Added
