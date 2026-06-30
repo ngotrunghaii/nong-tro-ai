@@ -105,6 +105,14 @@ Dùng khi liên quan đến bảo mật:
 
 ---
 
+## [2026-06-30] - Thêm lại Chatbot trợ lý Nông Trợ AI
+
+### Added
+- Frontend: Thêm lại Chatbot trợ lý Nông Trợ AI dạng floating widget với phản hồi mẫu ở góc phải dưới.
+- Frontend: Bổ sung component `FloatingChatbot` và helper `chatbotResponses` hỗ trợ trả lời theo từ khóa.
+
+---
+
 ## [2026-06-30] - Polish tổng thể hệ thống trước demo
 
 ### Fixed & Improved
