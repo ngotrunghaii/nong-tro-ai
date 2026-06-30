@@ -51,7 +51,7 @@ export default function CultivationAreaCard({ area, onView, onEdit, onDelete }) 
             </h3>
             <div className="flex items-center gap-1.5 text-xs text-slate-500 mt-0.5">
               <MapPin size={12} className="shrink-0 text-slate-400" />
-              <span className="truncate">{area.location}</span>
+              <span className="truncate">{area.location || 'Chưa cập nhật vị trí'}</span>
             </div>
           </div>
         </div>
@@ -60,11 +60,11 @@ export default function CultivationAreaCard({ area, onView, onEdit, onDelete }) 
         <div className="grid grid-cols-3 gap-2 mt-4 pt-4 border-t border-slate-100">
           <div>
             <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400 mb-1">Diện tích</p>
-            <p className="text-sm font-extrabold text-slate-800">{area.area}</p>
+            <p className="text-sm font-extrabold text-slate-800">{area.area || '---'}</p>
           </div>
           <div>
             <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400 mb-1">Cây trồng</p>
-            <p className="text-sm font-extrabold text-slate-800">{area.cropType}</p>
+            <p className="text-sm font-extrabold text-slate-800">{area.cropType || 'Chưa cập nhật'}</p>
           </div>
           <div>
             <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400 mb-1">Giai đoạn</p>

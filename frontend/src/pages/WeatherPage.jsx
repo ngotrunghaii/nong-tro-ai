@@ -259,7 +259,7 @@ export default function WeatherPage() {
               </div>
               <div className="text-lg font-bold text-slate-700 capitalize">{current.description}</div>
               <div className="text-sm text-slate-500 mt-1">Cảm giác như {current.feelsLike}°C</div>
-              <div className="text-xs text-slate-400 mt-1">Cập nhật lúc {updatedAt}</div>
+              <div className="text-xs text-slate-400 mt-1">Cập nhật lúc {updatedAt ? (typeof updatedAt === 'string' && updatedAt.includes('T') ? new Date(updatedAt).toLocaleTimeString('vi-VN', {hour:'2-digit', minute:'2-digit'}) : updatedAt) : '--:--'}</div>
             </div>
           </div>
 

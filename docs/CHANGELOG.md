@@ -105,6 +105,22 @@ Dùng khi liên quan đến bảo mật:
 
 ---
 
+## [2026-06-30] - Polish tổng thể hệ thống trước demo
+
+### Fixed & Improved
+- **Chuẩn hóa hiển thị dữ liệu**: Loại bỏ hoàn toàn các trường hợp hiển thị `undefined`, `null`, `NaN` trên frontend tất cả trang.
+- **Việt hóa nội dung**: Chuẩn hóa loại hoạt động (fertilizer → Bón phân, weeding → Làm cỏ,...) và loại cây trồng (rice → Lúa, cassava → Mì / Sắn,...) trên tất cả các trang.
+- **Trang Khu canh tác (Chi tiết)**: Sửa hiển thị `areaSize`, `location`, `cropType`, `currentStage` khi thiếu dữ liệu — hiển thị `---` hoặc `Chưa cập nhật vị trí` thay vì undefined.
+- **Card Khu canh tác**: Sửa `location`, `area`, `cropType` hiển thị fallback rõ ràng khi null.
+- **Trang Chi phí & Thu hoạch**: Sửa `h.quantity.toLocaleString()` có thể crash khi null — thêm guard `(h.quantity || 0)`.
+- **Trang Chẩn đoán AI**: Sửa `cropType` hiển thị `—` khi null thay vì để trống. Chuẩn hóa hiển thị `AI tạm thời không khả dụng` khi `source === 'ai-unavailable'`.
+- **Trang Thời tiết**: Sửa `updatedAt` từ ISO string thô thành giờ đọc được (`HH:mm`).
+- **OverviewCropStatus**: Sửa lỗi `areaText` — tránh gọi `.toLocaleString()` trên string.
+- **Backend Dashboard**: Thêm `totalHarvestQuantity` vào response API `/api/dashboard/overview` để card "Tổng thu hoạch" hiển thị đúng sản lượng thực tế (kg/tấn).
+- **Sidebar**: Xác nhận active menu dùng `bg-emerald-50 text-emerald-800 border border-emerald-100` — không có viền đen, không cần thay đổi.
+
+---
+
 ## [2026-06-30] - Sửa lỗi hiển thị trang Tổng quan và Việt hóa
 
 ### Fixed

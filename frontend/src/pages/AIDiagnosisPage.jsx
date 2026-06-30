@@ -926,11 +926,15 @@ export default function AIDiagnosisPage() {
                       {item.cultivationArea?.name || '—'}
                     </td>
                     <td className="px-6 py-4 text-slate-600 whitespace-nowrap">
-                      {item.cropType}
+                      {item.cropType || '—'}
                     </td>
                     <td className="px-6 py-4 text-slate-700 font-medium max-w-[180px]">
                       <span className="line-clamp-2">
-                        {item.source === 'ai-unavailable' ? 'AI chưa khả dụng' : (item.result?.mainDiagnosis || '—')}
+                        {item.source === 'ai-unavailable' ? (
+                          <span className="text-slate-500 italic text-xs">AI tạm thời không khả dụng</span>
+                        ) : (
+                          item.result?.mainDiagnosis || item.mainDiagnosis || '—'
+                        )}
                       </span>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
@@ -1046,7 +1050,7 @@ export default function AIDiagnosisPage() {
                 </div>
                 <div className="bg-white p-3 rounded-xl border border-slate-200/60 shadow-sm">
                   <p className="text-[10px] uppercase font-bold text-slate-400 tracking-wider mb-1">Loại cây</p>
-                  <p className="text-sm font-semibold text-slate-700">{selectedDiagnosis.cropType}</p>
+                  <p className="text-sm font-semibold text-slate-700">{selectedDiagnosis.cropType || '—'}</p>
                 </div>
                 <div className="bg-white p-3 rounded-xl border border-slate-200/60 shadow-sm">
                   <p className="text-[10px] uppercase font-bold text-slate-400 tracking-wider mb-1">Khu canh tác</p>

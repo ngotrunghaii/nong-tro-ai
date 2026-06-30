@@ -73,10 +73,12 @@ export default function OverviewCropStatus({ areas }) {
 
       // Handle Area Size
       let areaText = 'DT: Chưa cập nhật';
-      if (area.area || area.areaSize) {
-        const val = area.area || area.areaSize;
-        const unit = area.size?.unit || 'm²';
-        areaText = `DT: ${val.toLocaleString('vi-VN')} ${unit}`;
+      if (area.areaSize) {
+        const val = Number(area.areaSize);
+        const unit = area.areaUnit || 'm²';
+        areaText = `DT: ${isNaN(val) ? area.areaSize : val.toLocaleString('vi-VN')} ${unit}`;
+      } else if (area.area && typeof area.area === 'string') {
+        areaText = `DT: ${area.area}`;
       }
 
       return {

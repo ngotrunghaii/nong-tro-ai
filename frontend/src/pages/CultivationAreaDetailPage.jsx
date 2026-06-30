@@ -190,21 +190,23 @@ export default function CultivationAreaDetailPage() {
           <h1 className="text-3xl font-extrabold text-slate-900 mb-2">{area.name}</h1>
           <div className="flex items-center gap-2 text-slate-500 mb-6">
             <MapPin size={18} className="text-emerald-600" />
-            <span className="text-base">{area.location}</span>
+            <span className="text-base">{area.location || 'Chưa cập nhật vị trí'}</span>
           </div>
           
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-6">
             <div>
               <p className="text-xs font-bold uppercase tracking-wide text-slate-400 mb-1 flex items-center gap-1.5"><Sprout size={14}/> Cây trồng</p>
-              <p className="text-lg font-extrabold text-slate-800">{CROP_LABELS[area.cropType] || area.cropType}</p>
+              <p className="text-lg font-extrabold text-slate-800">{CROP_LABELS[area.cropType] || area.cropType || '---'}</p>
             </div>
             <div>
               <p className="text-xs font-bold uppercase tracking-wide text-slate-400 mb-1 flex items-center gap-1.5"><Ruler size={14}/> Diện tích</p>
-              <p className="text-lg font-extrabold text-slate-800">{area.areaSize} {area.areaUnit || 'ha'}</p>
+              <p className="text-lg font-extrabold text-slate-800">
+                {area.areaSize ? `${Number(area.areaSize).toLocaleString('vi-VN')} ${area.areaUnit || 'ha'}` : '---'}
+              </p>
             </div>
             <div>
               <p className="text-xs font-bold uppercase tracking-wide text-slate-400 mb-1 flex items-center gap-1.5"><Leaf size={14}/> Giai đoạn</p>
-              <p className="text-lg font-extrabold text-emerald-600">{STAGE_LABELS[area.currentStage] || area.currentStage}</p>
+              <p className="text-lg font-extrabold text-emerald-600">{STAGE_LABELS[area.currentStage] || area.currentStage || '---'}</p>
             </div>
           </div>
         </div>

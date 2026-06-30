@@ -432,7 +432,7 @@ export default function CostsHarvestsPage() {
                     <tr key={h.id || h._id} className="hover:bg-slate-50 transition-colors group">
                       <td className="px-5 py-4 font-semibold text-slate-800">{selectedAreaName}</td>
                       <td className="px-3 py-4 text-slate-600">{h.title}</td>
-                      <td className="px-3 py-4 text-right text-slate-700 font-medium">{h.quantity.toLocaleString()}</td>
+                      <td className="px-3 py-4 text-right text-slate-700 font-medium">{(h.quantity || 0).toLocaleString('vi-VN')}</td>
                       <td className="px-3 py-4 text-right text-slate-600">{fmt(h.unitPrice)}</td>
                       <td className="px-3 py-4 text-right font-bold text-emerald-700">{fmt(h.totalRevenue)}</td>
                       <td className="px-3 py-4 text-center text-slate-500">{formatDate(h.harvestDate)}</td>
