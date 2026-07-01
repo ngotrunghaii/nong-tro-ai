@@ -105,6 +105,14 @@ Dùng khi liên quan đến bảo mật:
 
 ---
 
+## [2026-07-01] - Cập nhật Bộ tài liệu nền (Documentation)
+
+### Added
+- Thêm bộ tài liệu nền cho dự án Nông Trợ AI gồm tổng quan, kiến trúc, API, database, UI/UX và kịch bản demo.
+- Thêm checklist kiểm thử tổng thể phục vụ demo và bảo vệ đồ án (`TEST_CHECKLIST.md`).
+
+---
+
 ## [2026-07-01] - Thêm trang Hướng dẫn sử dụng
 
 ### Added
