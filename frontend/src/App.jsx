@@ -13,6 +13,7 @@ import FarmingLogsPage from './pages/FarmingLogsPage'
 import WeatherPage from './pages/WeatherPage'
 import AIDiagnosisPage from './pages/AIDiagnosisPage'
 import ReportsPage from './pages/ReportsPage'
+import HelpPage from './pages/HelpPage'
 import { AuthProvider } from './contexts/AuthContext'
 import ProtectedRoute from './routes/ProtectedRoute'
 
@@ -36,6 +37,7 @@ function App() {
           <Route path="/weather" element={<WeatherPage />} />
           <Route path="/ai-diagnosis" element={<AIDiagnosisPage />} />
           <Route path="/reports" element={<ReportsPage />} />
+          <Route path="/help" element={<HelpPage />} />
         </Route>
       </Routes>
     </AuthProvider>

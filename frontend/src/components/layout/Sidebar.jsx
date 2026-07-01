@@ -10,7 +10,8 @@ import {
   Camera, 
   Wheat, 
   FileText,
-  Leaf
+  Leaf,
+  HelpCircle
 } from 'lucide-react';
 
 const MENU_ITEMS = [
@@ -21,6 +22,7 @@ const MENU_ITEMS = [
   { name: 'Thời tiết', path: '/weather', icon: CloudSun },
   { name: 'Chẩn đoán AI', path: '/ai-diagnosis', icon: Camera },
   { name: 'Báo cáo', path: '/reports', icon: FileText },
+  { name: 'Hướng dẫn', path: '/help', icon: HelpCircle },
 ];
 
 export default function Sidebar() {

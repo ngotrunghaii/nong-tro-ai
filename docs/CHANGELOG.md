@@ -105,6 +105,13 @@ Dùng khi liên quan đến bảo mật:
 
 ---
 
+## [2026-07-01] - Thêm trang Hướng dẫn sử dụng
+
+### Added
+- Thêm trang Hướng dẫn sử dụng giúp người dùng mới nắm quy trình quản lý canh tác và sử dụng các module chính.
+
+---
+
 ## [2026-06-30] - Thêm script seed dữ liệu demo
 
 ### Added
