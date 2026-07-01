@@ -111,6 +111,8 @@ Dùng khi liên quan đến bảo mật:
 - Thêm bộ tài liệu nền cho dự án Nông Trợ AI gồm tổng quan, kiến trúc, API, database, UI/UX và kịch bản demo.
 - Thêm checklist kiểm thử tổng thể phục vụ demo và bảo vệ đồ án (`TEST_CHECKLIST.md`).
 - Thêm script seed dữ liệu demo (`seedDemoData.js`) để hoàn chỉnh dữ liệu (3 khu canh tác, chi phí, thu hoạch, nhật ký, AI) phục vụ demo đồ án.
+- Hoàn thiện tìm kiếm nhanh trên topbar (thêm dropdown gợi ý điều hướng trang).
+- Tinh chỉnh trang Tổng quan: format tiền tròn số, Việt hóa hiển thị dữ liệu (cây trồng, phân bón...), hiển thị đúng diện tích, và làm thân thiện tiêu đề các hoạt động gần đây.
 
 ---
 

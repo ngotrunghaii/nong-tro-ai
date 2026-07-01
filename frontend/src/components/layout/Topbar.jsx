@@ -1,11 +1,26 @@
-import React from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Menu, LogOut, Bell, Search } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 
+const SEARCH_OPTIONS = [
+  { keywords: ['tổng quan', 'dashboard', 'overview'], path: '/overview', label: 'Tổng quan' },
+  { keywords: ['khu', 'khu canh tác', 'vườn', 'ruộng', 'rẫy', 'cultivation'], path: '/cultivation-areas', label: 'Khu canh tác' },
+  { keywords: ['chi phí', 'thu hoạch', 'tiền', 'doanh thu', 'cost', 'harvest'], path: '/costs-harvests', label: 'Chi phí & Thu hoạch' },
+  { keywords: ['nhật ký', 'chăm sóc', 'tưới', 'bón phân', 'làm cỏ', 'log', 'farming'], path: '/farming-logs', label: 'Nhật ký canh tác' },
+  { keywords: ['thời tiết', 'mưa', 'nhiệt độ', 'độ ẩm', 'weather'], path: '/weather', label: 'Thời tiết' },
+  { keywords: ['chẩn đoán', 'ai', 'bệnh cây', 'ảnh', 'diagnosis'], path: '/ai-diagnosis', label: 'Chẩn đoán AI' },
+  { keywords: ['báo cáo', 'lợi nhuận', 'pdf', 'report'], path: '/reports', label: 'Báo cáo' },
+  { keywords: ['hướng dẫn', 'trợ giúp', 'help', 'guide'], path: '/help', label: 'Hướng dẫn sử dụng' }
+];
+
 export default function Topbar() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  
+  const [searchTerm, setSearchTerm] = useState('');
+  const [showDropdown, setShowDropdown] = useState(false);
+  const searchRef = useRef(null);
 
   const userName = user?.fullName || 'Nông dân';
   const userRole = user?.role === 'admin' ? 'Quản trị viên' : 'Tài khoản Farmer';
@@ -19,6 +34,44 @@ export default function Topbar() {
     return name.charAt(0).toUpperCase();
   };
 
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (searchRef.current && !searchRef.current.contains(event.target)) {
+        setShowDropdown(false);
+      }
+    };
+    const handleEsc = (event) => {
+      if (event.key === 'Escape') {
+        setShowDropdown(false);
+        searchRef.current?.querySelector('input')?.blur();
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleEsc);
+    };
+  }, []);
+
+  const filteredOptions = SEARCH_OPTIONS.filter(opt => 
+    opt.keywords.some(k => k.includes(searchTerm.toLowerCase()))
+  );
+
+  const handleSelectOption = (path) => {
+    navigate(path);
+    setSearchTerm('');
+    setShowDropdown(false);
+  };
+
+  const handleKeyDown = (e) => {
+    if (e.key === 'Enter') {
+      if (filteredOptions.length > 0) {
+        handleSelectOption(filteredOptions[0].path);
+      }
+    }
+  };
+
   return (
     <header className="h-16 bg-white border-b border-slate-200 flex items-center justify-between px-4 sm:px-6 shrink-0 sticky top-0 z-20">
       {/* Mobile Menu Button */}
@@ -30,16 +83,46 @@ export default function Topbar() {
       </div>
 
       {/* Global Search Bar with Ctrl+K hint */}
-      <div className="hidden md:flex flex-1 items-center max-w-md bg-slate-100 rounded-xl px-4 py-2 ml-4 border border-slate-200 focus-within:border-emerald-400 focus-within:bg-white transition-all gap-2">
+      <div ref={searchRef} className="hidden md:flex flex-1 items-center max-w-md bg-slate-100 rounded-xl px-4 py-2 ml-4 border border-slate-200 focus-within:border-emerald-400 focus-within:bg-white transition-all gap-2 relative">
         <Search size={15} className="text-slate-400 shrink-0" />
         <input 
           type="text" 
           placeholder="Tìm kiếm nhanh..." 
           className="bg-transparent border-none outline-none text-sm w-full text-slate-700 placeholder-slate-400"
+          value={searchTerm}
+          onChange={(e) => {
+            setSearchTerm(e.target.value);
+            setShowDropdown(true);
+          }}
+          onFocus={() => setShowDropdown(true)}
+          onKeyDown={handleKeyDown}
         />
         <kbd className="hidden sm:inline-flex items-center gap-0.5 px-2 py-0.5 text-[10px] font-bold text-slate-400 bg-slate-200 rounded-md border border-slate-300 shrink-0 font-mono">
           Ctrl + K
         </kbd>
+
+        {/* Dropdown */}
+        {showDropdown && searchTerm.length > 0 && (
+          <div className="absolute top-full left-0 w-full mt-2 bg-white border border-slate-200 rounded-lg shadow-lg overflow-hidden z-50">
+            {filteredOptions.length > 0 ? (
+              <ul className="py-1">
+                {filteredOptions.map((opt, idx) => (
+                  <li 
+                    key={idx}
+                    className="px-4 py-2 text-sm text-slate-700 hover:bg-emerald-50 hover:text-emerald-700 cursor-pointer transition-colors"
+                    onClick={() => handleSelectOption(opt.path)}
+                  >
+                    {opt.label}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <div className="px-4 py-3 text-sm text-slate-500 text-center">
+                Không tìm thấy mục phù hợp
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       <div className="flex-1 md:hidden"></div>

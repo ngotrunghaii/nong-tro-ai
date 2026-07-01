@@ -1,6 +1,7 @@
 import React from 'react';
 import { ArrowRight, MapPin } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { formatArea, getVietnameseName } from '../../utils/formatUtils';
 
 const MOCK_CROPS = [
   {
@@ -10,7 +11,7 @@ const MOCK_CROPS = [
     barColor: '#10b981',
     bgColor: '#d1fae5',
     avatarGrad: 'from-emerald-600 to-emerald-400',
-    emoji: '🌳',
+    emoji: '🍈',
     areaText: 'DT: 10.000 m²',
   },
   {
@@ -30,7 +31,7 @@ const MOCK_CROPS = [
     barColor: '#f59e0b',
     bgColor: '#fef3c7',
     avatarGrad: 'from-amber-500 to-yellow-400',
-    emoji: '🌿',
+    emoji: '🍠',
     areaText: 'DT: Chưa cập nhật',
   },
 ];
@@ -58,25 +59,28 @@ export default function OverviewCropStatus({ areas }) {
 
       const typeStr = (area.cropType || '').toLowerCase();
       if (typeStr.includes('sầu riêng')) {
-        emoji = '🌳';
+        emoji = '🍈';
       } else if (typeStr.includes('lúa') || typeStr.includes('rice')) {
         emoji = '🌾';
         avatarGrad = 'from-blue-500 to-cyan-400';
         barColor = '#3b82f6';
         bgColor = '#dbeafe';
       } else if (typeStr.includes('mì') || typeStr.includes('sắn') || typeStr.includes('cassava')) {
-        emoji = '🌿';
+        emoji = '🍠';
         avatarGrad = 'from-amber-500 to-yellow-400';
         barColor = '#f59e0b';
         bgColor = '#fef3c7';
+      } else if (typeStr.includes('bắp') || typeStr.includes('corn')) {
+        emoji = '🌽';
+        avatarGrad = 'from-yellow-400 to-amber-500';
+        barColor = '#eab308';
+        bgColor = '#fef08a';
       }
 
       // Handle Area Size
       let areaText = 'DT: Chưa cập nhật';
       if (area.areaSize) {
-        const val = Number(area.areaSize);
-        const unit = area.areaUnit || 'm²';
-        areaText = `DT: ${isNaN(val) ? area.areaSize : val.toLocaleString('vi-VN')} ${unit}`;
+        areaText = `DT: ${formatArea(area.areaSize, area.areaUnit || 'm2')}`;
       } else if (area.area && typeof area.area === 'string') {
         areaText = `DT: ${area.area}`;
       }
@@ -84,7 +88,7 @@ export default function OverviewCropStatus({ areas }) {
       return {
         id: area._id,
         name: area.name || 'Khu canh tác',
-        cropType: translateCropType(area.cropType),
+        cropType: getVietnameseName(area.cropType) || translateCropType(area.cropType),
         stage: area.status === 'warning' ? 'Cần chú ý' : area.status === 'completed' ? 'Đã thu hoạch' : 'Phát triển',
         pct: area.status === 'completed' ? 100 : area.status === 'warning' ? 50 : 75,
         barColor,

@@ -12,6 +12,7 @@ import OverviewCropStatus from '../components/overview/OverviewCropStatus';
 import OverviewQuickActions from '../components/overview/OverviewQuickActions';
 
 import OverviewRecentDiagnosis from '../components/overview/OverviewRecentDiagnosis';
+import { formatMoney, formatQuantity } from '../utils/formatUtils';
 
 export default function OverviewPage() {
   const { user } = useAuth();
@@ -99,21 +100,21 @@ export default function OverviewPage() {
         />
         <OverviewStatCard
           title="Tổng chi phí"
-          value={`${stats.totalCost.toLocaleString('vi-VN')} đ`}
+          value={formatMoney(stats.totalCost)}
           subtext="Cho tất cả khu"
           icon={Wallet}
           accent="amber"
         />
         <OverviewStatCard
           title="Tổng thu hoạch"
-          value={stats.totalHarvestQuantity >= 1000 ? `${(stats.totalHarvestQuantity / 1000).toLocaleString('vi-VN')} tấn` : `${(stats.totalHarvestQuantity || 0).toLocaleString('vi-VN')} kg`}
-          subtext={`Doanh thu: ${stats.totalHarvest.toLocaleString('vi-VN')} đ`}
+          value={stats.totalHarvestQuantity >= 1000 ? formatQuantity(stats.totalHarvestQuantity / 1000, 'tấn') : formatQuantity(stats.totalHarvestQuantity, 'kg')}
+          subtext={`Doanh thu: ${formatMoney(stats.totalHarvest)}`}
           icon={Calendar}
           accent="blue"
         />
         <OverviewStatCard
           title="Lợi nhuận tạm tính"
-          value={`${stats.estimatedProfit > 0 ? '+' : ''}${stats.estimatedProfit.toLocaleString('vi-VN')} đ`}
+          value={`${stats.estimatedProfit > 0 ? '+' : ''}${formatMoney(stats.estimatedProfit)}`}
           subtext="Tính tới hiện tại"
           icon={AlertTriangle}
           accent={stats.estimatedProfit >= 0 ? "emerald" : "red"}
