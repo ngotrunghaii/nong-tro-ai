@@ -63,8 +63,8 @@ export default function LoginPage() {
       <div className="max-w-md w-full bg-white rounded-xl shadow-sm border border-slate-100 p-8">
         {/* Header */}
         <div className="flex flex-col items-center mb-8 text-center">
-          <div className="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mb-4">
-            <Leaf size={32} />
+          <div style={{ width: 90, height: 90, borderRadius: 22, background: '#ecfdf5', border: '1px solid #d1fae5', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 16 }}>
+            <img src="/logo-nth-icon.png" alt="Nông Trợ AI" style={{ width: '80%', height: '80%', objectFit: 'contain' }} />
           </div>
           <h1 className="text-2xl font-bold text-slate-900 mb-2">Đăng nhập Nông Trợ AI</h1>
           <p className="text-slate-500 text-sm">

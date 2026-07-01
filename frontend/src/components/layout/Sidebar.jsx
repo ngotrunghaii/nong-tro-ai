@@ -31,17 +31,24 @@ export default function Sidebar() {
   const location = useLocation();
 
   return (
-    <aside className="w-64 bg-white border-r border-slate-200 flex flex-col hidden md:flex shrink-0">
+    <aside className="w-64 bg-white border-r flex flex-col hidden md:flex shrink-0" style={{ borderColor: '#e5e7eb' }}>
       {/* Logo Area */}
-      <div className="h-16 flex items-center px-6 border-b border-slate-100">
-        <div className="w-8 h-8 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mr-3">
-          <Leaf size={18} />
+      <div style={{ height: 76, display: 'flex', alignItems: 'center', padding: '0 20px', borderBottom: '1px solid #e5e7eb', flexShrink: 0, gap: 14 }}>
+        <div style={{ width: 52, height: 52, borderRadius: 14, background: '#ecfdf5', border: '1px solid #d1fae5', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+          <img
+            src="/logo-nth-icon.png"
+            alt="Nông Trợ AI"
+            style={{ width: '84%', height: '84%', objectFit: 'contain' }}
+          />
         </div>
-        <span className="text-lg font-bold text-slate-900 tracking-tight">Nông Trợ AI</span>
+        <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', minWidth: 0 }}>
+          <span style={{ fontSize: 17, fontWeight: 800, color: '#0f172a', letterSpacing: '-0.02em', lineHeight: 1.15 }}>Nông Trợ AI</span>
+          <span style={{ fontSize: 11, fontWeight: 600, color: '#059669', textTransform: 'uppercase', letterSpacing: '0.06em', marginTop: 4 }}>Quản lý canh tác</span>
+        </div>
       </div>
 
       {/* Navigation */}
-      <nav className="flex-1 overflow-y-auto py-4 px-3 space-y-1">
+      <nav className="flex-1 overflow-y-auto py-4 px-3 space-y-0.5">
         {MENU_ITEMS.map((item) => {
           const isActive =
             item.path !== '#' &&
@@ -53,15 +60,22 @@ export default function Sidebar() {
             <Link
               key={item.name}
               to={item.path}
-              className={`flex items-center px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-200 ${
-                isActive 
-                  ? 'bg-emerald-50 text-emerald-700' 
-                  : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-              }`}
+              className="group flex items-center transition-all duration-150"
+              style={{
+                padding: '11px 14px',
+                borderRadius: 10,
+                fontSize: 14,
+                fontWeight: isActive ? 600 : 500,
+                color: isActive ? '#047857' : '#475569',
+                background: isActive ? '#ecfdf5' : 'transparent',
+                border: isActive ? '1px solid #d1fae5' : '1px solid transparent',
+              }}
+              onMouseEnter={(e) => { if (!isActive) { e.currentTarget.style.background = '#f8fafc'; e.currentTarget.style.color = '#0f172a'; }}}
+              onMouseLeave={(e) => { if (!isActive) { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = '#475569'; }}}
             >
               <Icon 
                 size={18} 
-                className={`mr-3 transition-colors ${isActive ? 'text-emerald-600' : 'text-slate-400 group-hover:text-slate-500'}`} 
+                style={{ marginRight: 12, color: isActive ? '#059669' : '#94a3b8', transition: 'color 0.15s' }}
               />
               {item.name}
             </Link>
@@ -69,11 +83,11 @@ export default function Sidebar() {
         })}
       </nav>
       
-      {/* Footer Area (Optional) */}
-      <div className="p-4 border-t border-slate-100">
-        <div className="bg-emerald-50 rounded-lg p-3 text-xs text-emerald-800 border border-emerald-100">
-          <p className="font-semibold mb-1">Mùa vụ tốt lành!</p>
-          <p className="text-emerald-600/80">Phiên bản 1.0.0</p>
+      {/* Footer Area */}
+      <div style={{ padding: '12px 14px', borderTop: '1px solid #f1f5f9' }}>
+        <div style={{ background: '#f8fafc', borderRadius: 10, padding: '10px 12px', fontSize: 11, border: '1px solid #f1f5f9' }}>
+          <p style={{ fontWeight: 700, color: '#334155', marginBottom: 2 }}>Hệ thống Nông Trợ AI</p>
+          <p style={{ color: '#94a3b8', fontWeight: 500 }}>Phiên bản demo 1.0.0</p>
         </div>
       </div>
     </aside>

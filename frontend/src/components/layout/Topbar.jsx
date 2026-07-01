@@ -11,37 +11,34 @@ const SEARCH_OPTIONS = [
   { keywords: ['thời tiết', 'mưa', 'nhiệt độ', 'độ ẩm', 'weather'], path: '/weather', label: 'Thời tiết' },
   { keywords: ['chẩn đoán', 'ai', 'bệnh cây', 'ảnh', 'diagnosis'], path: '/ai-diagnosis', label: 'Chẩn đoán AI' },
   { keywords: ['báo cáo', 'lợi nhuận', 'pdf', 'report'], path: '/reports', label: 'Báo cáo' },
-  { keywords: ['hướng dẫn', 'trợ giúp', 'help', 'guide'], path: '/help', label: 'Hướng dẫn sử dụng' }
+  { keywords: ['hồ sơ', 'tài khoản', 'profile'], path: '/profile', label: 'Hồ sơ cá nhân' },
+  { keywords: ['hướng dẫn', 'trợ giúp', 'help', 'guide'], path: '/help', label: 'Hướng dẫn sử dụng' },
 ];
 
 export default function Topbar() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
-  
+
   const [searchTerm, setSearchTerm] = useState('');
   const [showDropdown, setShowDropdown] = useState(false);
   const searchRef = useRef(null);
 
   const userName = user?.fullName || 'Nông dân';
-  const userRole = user?.role === 'admin' ? 'Quản trị viên' : 'Tài khoản Farmer';
+  const userRole = user?.role === 'admin' ? 'Quản trị viên' : 'Nông hộ';
 
   const handleLogout = () => {
     logout();
     navigate('/login', { replace: true });
   };
 
-  const getInitial = (name) => {
-    return name.charAt(0).toUpperCase();
-  };
+  const getInitial = (name) => name.charAt(0).toUpperCase();
 
   useEffect(() => {
-    const handleClickOutside = (event) => {
-      if (searchRef.current && !searchRef.current.contains(event.target)) {
-        setShowDropdown(false);
-      }
+    const handleClickOutside = (e) => {
+      if (searchRef.current && !searchRef.current.contains(e.target)) setShowDropdown(false);
     };
-    const handleEsc = (event) => {
-      if (event.key === 'Escape') {
+    const handleEsc = (e) => {
+      if (e.key === 'Escape') {
         setShowDropdown(false);
         searchRef.current?.querySelector('input')?.blur();
       }
@@ -54,7 +51,7 @@ export default function Topbar() {
     };
   }, []);
 
-  const filteredOptions = SEARCH_OPTIONS.filter(opt => 
+  const filteredOptions = SEARCH_OPTIONS.filter(opt =>
     opt.keywords.some(k => k.includes(searchTerm.toLowerCase()))
   );
 
@@ -65,16 +62,17 @@ export default function Topbar() {
   };
 
   const handleKeyDown = (e) => {
-    if (e.key === 'Enter') {
-      if (filteredOptions.length > 0) {
-        handleSelectOption(filteredOptions[0].path);
-      }
+    if (e.key === 'Enter' && filteredOptions.length > 0) {
+      handleSelectOption(filteredOptions[0].path);
     }
   };
 
   return (
-    <header className="h-16 bg-white border-b border-slate-200 flex items-center justify-between px-4 sm:px-6 shrink-0 sticky top-0 z-20">
-      {/* Mobile Menu Button */}
+    <header
+      className="bg-white border-b shrink-0 sticky top-0 z-20 flex items-center justify-between"
+      style={{ height: 76, paddingLeft: 24, paddingRight: 24, borderColor: '#e5e7eb' }}
+    >
+      {/* Mobile brand */}
       <div className="flex items-center md:hidden">
         <button className="text-slate-500 hover:text-emerald-600 p-2 rounded-md hover:bg-emerald-50 transition-colors">
           <Menu size={20} />
@@ -82,34 +80,76 @@ export default function Topbar() {
         <span className="ml-3 font-bold text-slate-900">Nông Trợ AI</span>
       </div>
 
-      {/* Global Search Bar with Ctrl+K hint */}
-      <div ref={searchRef} className="hidden md:flex flex-1 items-center max-w-md bg-slate-100 rounded-xl px-4 py-2 ml-4 border border-slate-200 focus-within:border-emerald-400 focus-within:bg-white transition-all gap-2 relative">
-        <Search size={15} className="text-slate-400 shrink-0" />
-        <input 
-          type="text" 
-          placeholder="Tìm kiếm nhanh..." 
-          className="bg-transparent border-none outline-none text-sm w-full text-slate-700 placeholder-slate-400"
-          value={searchTerm}
-          onChange={(e) => {
-            setSearchTerm(e.target.value);
-            setShowDropdown(true);
+      {/* Search Bar */}
+      <div
+        ref={searchRef}
+        className="hidden md:flex items-center relative"
+        style={{ width: 500, maxWidth: '100%' }}
+      >
+        <div
+          className="flex items-center w-full gap-2 border transition-all"
+          style={{
+            height: 44,
+            borderRadius: 14,
+            backgroundColor: '#f8fafc',
+            borderColor: '#e2e8f0',
+            paddingLeft: 14,
+            paddingRight: 10,
           }}
           onFocus={() => setShowDropdown(true)}
-          onKeyDown={handleKeyDown}
-        />
-        <kbd className="hidden sm:inline-flex items-center gap-0.5 px-2 py-0.5 text-[10px] font-bold text-slate-400 bg-slate-200 rounded-md border border-slate-300 shrink-0 font-mono">
-          Ctrl + K
-        </kbd>
+        >
+          <Search size={16} className="text-slate-400 shrink-0" />
+          <input
+            type="text"
+            placeholder="Tìm kiếm nhanh..."
+            className="bg-transparent border-none outline-none text-sm w-full text-slate-700 placeholder-slate-400 font-medium"
+            style={{ outline: 'none', boxShadow: 'none' }}
+            value={searchTerm}
+            onChange={(e) => {
+              setSearchTerm(e.target.value);
+              setShowDropdown(true);
+            }}
+            onFocus={() => setShowDropdown(true)}
+            onKeyDown={handleKeyDown}
+          />
+          <kbd
+            className="hidden sm:inline-flex items-center font-mono shrink-0"
+            style={{
+              fontSize: 11,
+              fontWeight: 700,
+              color: '#94a3b8',
+              background: '#f1f5f9',
+              border: '1px solid #e2e8f0',
+              borderRadius: 6,
+              padding: '3px 8px',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            Ctrl + K
+          </kbd>
+        </div>
 
         {/* Dropdown */}
         {showDropdown && searchTerm.length > 0 && (
-          <div className="absolute top-full left-0 w-full mt-2 bg-white border border-slate-200 rounded-lg shadow-lg overflow-hidden z-50">
+          <div
+            className="absolute bg-white overflow-hidden z-50"
+            style={{
+              top: '100%',
+              left: 0,
+              width: '100%',
+              marginTop: 6,
+              border: '1px solid #f1f5f9',
+              borderRadius: 14,
+              boxShadow: '0 8px 24px rgba(0,0,0,0.07)',
+            }}
+          >
             {filteredOptions.length > 0 ? (
-              <ul className="py-1">
+              <ul style={{ paddingTop: 6, paddingBottom: 6 }}>
                 {filteredOptions.map((opt, idx) => (
-                  <li 
+                  <li
                     key={idx}
-                    className="px-4 py-2 text-sm text-slate-700 hover:bg-emerald-50 hover:text-emerald-700 cursor-pointer transition-colors"
+                    className="cursor-pointer transition-colors hover:bg-emerald-50 hover:text-emerald-700 text-slate-700"
+                    style={{ padding: '9px 16px', fontSize: 14, fontWeight: 500 }}
                     onClick={() => handleSelectOption(opt.path)}
                   >
                     {opt.label}
@@ -117,7 +157,7 @@ export default function Topbar() {
                 ))}
               </ul>
             ) : (
-              <div className="px-4 py-3 text-sm text-slate-500 text-center">
+              <div style={{ padding: '16px', fontSize: 14, color: '#94a3b8', textAlign: 'center' }}>
                 Không tìm thấy mục phù hợp
               </div>
             )}
@@ -125,41 +165,95 @@ export default function Topbar() {
         )}
       </div>
 
-      <div className="flex-1 md:hidden"></div>
+      {/* Spacer mobile */}
+      <div className="flex-1 md:hidden" />
 
-      {/* Right Side Tools */}
-      <div className="flex items-center space-x-3 sm:space-x-4">
-        {/* Notification Button */}
-        <button className="relative text-slate-400 hover:text-emerald-600 p-2 rounded-full hover:bg-emerald-50 transition-colors">
-          <Bell size={20} />
-          <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-red-500 rounded-full border-2 border-white"></span>
-        </button>
+      {/* Right: Notification + User */}
+      <div className="flex items-center" style={{ gap: 8 }}>
 
-        {/* User Profile */}
-        <div className="flex items-center pl-3 sm:pl-4 border-l border-slate-200">
-          <div 
-            onClick={() => navigate('/profile')}
-            className="flex items-center cursor-pointer hover:bg-slate-50 px-2 py-1 rounded-lg transition-colors"
+        {/* Notification */}
+        <div className="relative group">
+          <button
+            className="flex items-center justify-center text-slate-400 hover:text-emerald-600 transition-colors hover:bg-slate-50"
+            style={{ width: 40, height: 40, borderRadius: 10 }}
+            title="Thông báo"
           >
-            <div className="flex flex-col items-end mr-3 hidden sm:flex">
-              <span className="text-sm font-bold text-slate-800">{userName}</span>
-              <span className="text-[11px] font-medium text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full mt-0.5">{userRole}</span>
+            <Bell size={19} />
+          </button>
+
+          <div
+            className="absolute bg-white opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all z-50"
+            style={{
+              top: '100%',
+              right: 0,
+              marginTop: 8,
+              width: 248,
+              border: '1px solid #f1f5f9',
+              borderRadius: 14,
+              boxShadow: '0 8px 24px rgba(0,0,0,0.08)',
+            }}
+          >
+            <div style={{ padding: '12px 16px', borderBottom: '1px solid #f8fafc' }}>
+              <span style={{ fontSize: 13, fontWeight: 700, color: '#1e293b' }}>Thông báo</span>
             </div>
-            
-            <div className="w-9 h-9 rounded-full bg-emerald-600 flex items-center justify-center text-white font-semibold text-sm shadow-sm cursor-pointer hover:bg-emerald-700 transition-colors">
-              {getInitial(userName)}
+            <div style={{ padding: '20px 16px', textAlign: 'center' }}>
+              <span style={{ fontSize: 13, color: '#94a3b8' }}>Hiện chưa có thông báo mới.</span>
             </div>
           </div>
-
-          <button 
-            onClick={handleLogout}
-            className="ml-3 sm:ml-4 flex items-center text-slate-500 hover:text-red-600 px-3 py-1.5 rounded-lg hover:bg-red-50 transition-colors border border-transparent hover:border-red-100"
-            title="Đăng xuất"
-          >
-            <LogOut size={18} className="sm:mr-2" />
-            <span className="hidden sm:inline text-sm font-medium">Đăng xuất</span>
-          </button>
         </div>
+
+        {/* Divider */}
+        <div style={{ width: 1, height: 28, background: '#e2e8f0', margin: '0 4px' }} />
+
+        {/* User card — click → /profile */}
+        <div
+          className="flex items-center cursor-pointer transition-colors hover:bg-slate-50"
+          style={{ borderRadius: 12, padding: '5px 8px 5px 6px', gap: 10 }}
+          onClick={() => navigate('/profile')}
+        >
+          {/* Avatar */}
+          <div
+            className="flex items-center justify-center text-white font-semibold shrink-0"
+            style={{
+              width: 38,
+              height: 38,
+              borderRadius: '50%',
+              background: '#059669',
+              fontSize: 15,
+            }}
+          >
+            {getInitial(userName)}
+          </div>
+
+          {/* Name + role */}
+          <div className="hidden sm:flex flex-col" style={{ lineHeight: 1 }}>
+            <span style={{ fontSize: 14, fontWeight: 700, color: '#0f172a', whiteSpace: 'nowrap' }}>
+              {userName}
+            </span>
+            <span
+              style={{
+                fontSize: 11,
+                fontWeight: 600,
+                color: '#10b981',
+                textTransform: 'uppercase',
+                letterSpacing: '0.05em',
+                marginTop: 4,
+              }}
+            >
+              {userRole}
+            </span>
+          </div>
+        </div>
+
+        {/* Logout */}
+        <button
+          onClick={handleLogout}
+          className="flex items-center justify-center text-slate-400 hover:text-red-500 transition-colors hover:bg-red-50"
+          style={{ width: 38, height: 38, borderRadius: 10 }}
+          title="Đăng xuất"
+        >
+          <LogOut size={17} />
+        </button>
       </div>
     </header>
   );

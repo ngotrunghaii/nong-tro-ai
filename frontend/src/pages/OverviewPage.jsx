@@ -85,7 +85,7 @@ export default function OverviewPage() {
   const recentDiagnoses = dashboardData?.recentDiagnoses || [];
 
   return (
-    <div className="space-y-6 bg-slate-50 min-h-screen p-4 md:p-6 lg:p-8">
+    <div className="space-y-5 bg-slate-50 min-h-screen">
       {/* ── HERO ─────────────────────────────────────────────────────── */}
       <OverviewHero userName={userName} weatherData={weatherData} stats={stats} attentionItems={attentionItems} />
 

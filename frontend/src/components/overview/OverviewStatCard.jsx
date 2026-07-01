@@ -33,25 +33,33 @@ export default function OverviewStatCard({ title, value, subtext, icon: Icon, ac
   const cfg = ACCENT_CONFIG[accent];
 
   return (
-    <div className={`bg-white rounded-2xl border border-slate-200 border-l-4 ${cfg.border} shadow-sm hover:shadow-md transition-all overflow-hidden flex flex-col`}>
-      <div className="px-5 pt-5 pb-3 flex-1">
-        <div className="flex items-start justify-between mb-3">
-          <p className="text-[11px] font-black uppercase tracking-widest text-slate-500">{title}</p>
-          <div className={`w-9 h-9 rounded-xl flex items-center justify-center ${cfg.icon} shrink-0`}>
+    <div
+      className="bg-white overflow-hidden flex flex-col transition-all"
+      style={{
+        borderRadius: 14,
+        border: '1px solid #f1f5f9',
+        borderLeft: `3px solid ${cfg.sparkColor}`,
+        boxShadow: '0 1px 4px rgba(0,0,0,0.04)',
+      }}
+    >
+      <div style={{ padding: '20px 20px 16px' }} className="flex-1">
+        <div className="flex items-start justify-between mb-4">
+          <p style={{ fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#64748b' }}>{title}</p>
+          <div className={`w-9 h-9 md:w-10 md:h-10 rounded-xl flex items-center justify-center ${cfg.icon} shrink-0`}>
             <Icon size={18} />
           </div>
         </div>
-        <p className="text-3xl font-black text-slate-900 leading-none tracking-tight mb-1.5">{value}</p>
-        <p className="text-xs text-slate-500">{subtext}</p>
+        <p style={{ fontSize: 28, fontWeight: 800, color: '#0f172a', lineHeight: 1, letterSpacing: '-0.02em', marginBottom: 6 }}>{value}</p>
+        <p style={{ fontSize: 13, color: '#94a3b8' }}>{subtext}</p>
         {trend && (
-          <p className={`mt-2 text-xs font-bold flex items-center gap-1 ${trend.positive ? 'text-emerald-600' : 'text-red-500'}`}>
-            <span>{trend.positive ? '↑' : '↑'}</span>
+          <p className={`mt-2 text-[13px] font-bold flex items-center gap-1 ${trend.positive ? 'text-emerald-600' : 'text-red-500'}`}>
+            <span>{trend.positive ? '↑' : '↓'}</span>
             {trend.text}
           </p>
         )}
       </div>
       {/* Sparkline at bottom */}
-      <div className="px-2 pb-0 mt-auto opacity-80">
+      <div style={{ padding: '0 6px', opacity: 0.7 }} className="mt-auto">
         <Sparkline color={cfg.sparkColor} positive={cfg.positive} />
       </div>
     </div>

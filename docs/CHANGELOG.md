@@ -116,6 +116,15 @@ Dùng khi liên quan đến bảo mật:
 - Thêm trang Hồ sơ cá nhân (`/profile`) và sửa điều hướng từ Topbar.
 - Tinh chỉnh nội dung và bố cục trang Hồ sơ cá nhân để giao diện tự nhiên hơn khi demo.
 - Chốt giao diện bản demo: tinh chỉnh padding Tổng quan, làm mềm active state của Sidebar, ẩn số liệu giả của tình hình cây trồng và chốt format tròn số cho toàn hệ thống trước khi đóng băng sản phẩm.
+- Tinh chỉnh nhận diện thương hiệu: nâng cấp giao diện logo, topbar, thanh tìm kiếm, thông báo, user area và sidebar footer để giao diện tinh tế, chuyên nghiệp và bớt cảm giác template.
+- Cập nhật brand sidebar bằng logo NTH, bỏ chữ Nông Trợ AI trên sidebar và tinh chỉnh khoảng cách phần nhận diện thương hiệu. Thay logo trang Đăng nhập và Đăng ký.
+- Điều chỉnh logo NTH hiển thị lớn rõ (170×60px) ở vùng brand header, căn trái, không bị crop hoặc ép nhỏ như icon.
+- Thay logo banner ngang bằng logo NTH rút gọn (logo-nth-icon.png) phù hợp sidebar (48px trong khung bo góc) và trang đăng nhập/đăng ký (90px).
+- Thay logo banner ngang bằng logo NTH rút gọn (logo-nth-icon.png) phù hợp sidebar (48px trong khung bo góc) và trang đăng nhập/đăng ký (90px).
+- Tinh chỉnh kích thước và khoảng cách logo sidebar: tăng gap 10px, căn dọc chuẩn, chỉnh font-weight và màu sắc chữ thương hiệu.
+- Tinh chỉnh header/topbar (h=70px), brand sidebar (logo 50px), search 460px bo tròn 14px, cụm tài khoản gom gọn và spacing cân đối để hoàn thiện giao diện bản demo.
+- Tinh chỉnh giao diện tổng thể bản demo: đồng bộ topbar/sidebar 72px, làm nhẹ hero banner overlay, tinh chỉnh KPI card (shadow mềm, border tinh tế, font nhỏ hơn), giảm spacing nội dung.
+- Tăng kích thước hiển thị UI tổng thể (sidebar, topbar, cards, hero banner, timeline) để giao diện dễ đọc, rõ ràng và phù hợp demo khóa luận hơn.
 
 ---
 
