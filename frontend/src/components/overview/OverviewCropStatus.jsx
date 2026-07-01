@@ -11,7 +11,7 @@ const MOCK_CROPS = [
     barColor: '#10b981',
     bgColor: '#d1fae5',
     avatarGrad: 'from-emerald-600 to-emerald-400',
-    emoji: '🍈',
+    emoji: '🌳',
     areaText: 'DT: 10.000 m²',
   },
   {
@@ -26,13 +26,13 @@ const MOCK_CROPS = [
   },
   {
     name: 'Mì / Sắn',
-    stage: 'Phát triển',
+    stage: 'Phát triển ổn định',
     pct: 45,
     barColor: '#f59e0b',
     bgColor: '#fef3c7',
     avatarGrad: 'from-amber-500 to-yellow-400',
     emoji: '🍠',
-    areaText: 'DT: Chưa cập nhật',
+    areaText: null,
   },
 ];
 
@@ -59,7 +59,7 @@ export default function OverviewCropStatus({ areas }) {
 
       const typeStr = (area.cropType || '').toLowerCase();
       if (typeStr.includes('sầu riêng')) {
-        emoji = '🍈';
+        emoji = '🌳';
       } else if (typeStr.includes('lúa') || typeStr.includes('rice')) {
         emoji = '🌾';
         avatarGrad = 'from-blue-500 to-cyan-400';
@@ -78,19 +78,32 @@ export default function OverviewCropStatus({ areas }) {
       }
 
       // Handle Area Size
-      let areaText = 'DT: Chưa cập nhật';
+      let areaText = null;
       if (area.areaSize) {
         areaText = `DT: ${formatArea(area.areaSize, area.areaUnit || 'm2')}`;
       } else if (area.area && typeof area.area === 'string') {
         areaText = `DT: ${area.area}`;
       }
 
+      let stageText = 'Đang theo dõi';
+      let fakePct = 40;
+      if (area.status === 'warning') {
+        stageText = 'Cần cập nhật nhật ký';
+        fakePct = 50;
+      } else if (area.status === 'completed') {
+        stageText = 'Đã thu hoạch';
+        fakePct = 100;
+      } else {
+        stageText = 'Phát triển ổn định';
+        fakePct = 75;
+      }
+
       return {
         id: area._id,
         name: area.name || 'Khu canh tác',
         cropType: getVietnameseName(area.cropType) || translateCropType(area.cropType),
-        stage: area.status === 'warning' ? 'Cần chú ý' : area.status === 'completed' ? 'Đã thu hoạch' : 'Phát triển',
-        pct: area.status === 'completed' ? 100 : area.status === 'warning' ? 50 : 75,
+        stage: stageText,
+        pct: fakePct,
         barColor,
         bgColor,
         avatarGrad,
@@ -125,11 +138,14 @@ export default function OverviewCropStatus({ areas }) {
                     <span className="text-sm font-extrabold text-slate-800 line-clamp-1">{crop.name}</span>
                     <div className="text-[11px] text-slate-500 mt-0.5 flex items-center gap-1.5 flex-wrap">
                       <span className="font-medium text-slate-600">{crop.cropType || crop.name}</span>
-                      <span className="text-slate-300">•</span>
-                      <span>{crop.areaText}</span>
+                      {crop.areaText && (
+                        <>
+                          <span className="text-slate-300">•</span>
+                          <span>{crop.areaText}</span>
+                        </>
+                      )}
                     </div>
                   </div>
-                  <span className="text-sm font-black text-slate-700 ml-2 shrink-0">{crop.pct}%</span>
                 </div>
                 
                 {crop.location && crop.location !== 'Chưa cập nhật vị trí' && (
@@ -140,13 +156,13 @@ export default function OverviewCropStatus({ areas }) {
                 )}
                 
                 <div className="flex items-center gap-2 mt-2">
-                  <div className="flex-1 h-2 rounded-full overflow-hidden" style={{ backgroundColor: crop.bgColor }}>
+                  <div className="flex-1 h-1.5 rounded-full overflow-hidden" style={{ backgroundColor: crop.bgColor }}>
                     <div
-                      className="h-full rounded-full transition-all duration-700"
+                      className="h-full rounded-full transition-all duration-700 opacity-70"
                       style={{ width: `${crop.pct}%`, backgroundColor: crop.barColor }}
                     />
                   </div>
-                  <span className="text-[10px] font-semibold text-slate-500 w-16 text-right shrink-0">{crop.stage}</span>
+                  <span className="text-[10px] font-medium text-slate-500 w-auto shrink-0">{crop.stage}</span>
                 </div>
               </div>
             </div>

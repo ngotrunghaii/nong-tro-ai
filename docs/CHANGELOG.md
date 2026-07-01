@@ -113,6 +113,9 @@ Dùng khi liên quan đến bảo mật:
 - Thêm script seed dữ liệu demo (`seedDemoData.js`) để hoàn chỉnh dữ liệu (3 khu canh tác, chi phí, thu hoạch, nhật ký, AI) phục vụ demo đồ án.
 - Hoàn thiện tìm kiếm nhanh trên topbar (thêm dropdown gợi ý điều hướng trang).
 - Tinh chỉnh trang Tổng quan: format tiền tròn số, Việt hóa hiển thị dữ liệu (cây trồng, phân bón...), hiển thị đúng diện tích, và làm thân thiện tiêu đề các hoạt động gần đây.
+- Thêm trang Hồ sơ cá nhân (`/profile`) và sửa điều hướng từ Topbar.
+- Tinh chỉnh nội dung và bố cục trang Hồ sơ cá nhân để giao diện tự nhiên hơn khi demo.
+- Chốt giao diện bản demo: tinh chỉnh padding Tổng quan, làm mềm active state của Sidebar, ẩn số liệu giả của tình hình cây trồng và chốt format tròn số cho toàn hệ thống trước khi đóng băng sản phẩm.
 
 ---
 

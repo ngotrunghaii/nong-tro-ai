@@ -137,13 +137,18 @@ export default function Topbar() {
 
         {/* User Profile */}
         <div className="flex items-center pl-3 sm:pl-4 border-l border-slate-200">
-          <div className="flex flex-col items-end mr-3 hidden sm:flex">
-            <span className="text-sm font-bold text-slate-800">{userName}</span>
-            <span className="text-[11px] font-medium text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full mt-0.5">{userRole}</span>
-          </div>
-          
-          <div className="w-9 h-9 rounded-full bg-emerald-600 flex items-center justify-center text-white font-semibold text-sm shadow-sm cursor-pointer hover:bg-emerald-700 transition-colors">
-            {getInitial(userName)}
+          <div 
+            onClick={() => navigate('/profile')}
+            className="flex items-center cursor-pointer hover:bg-slate-50 px-2 py-1 rounded-lg transition-colors"
+          >
+            <div className="flex flex-col items-end mr-3 hidden sm:flex">
+              <span className="text-sm font-bold text-slate-800">{userName}</span>
+              <span className="text-[11px] font-medium text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full mt-0.5">{userRole}</span>
+            </div>
+            
+            <div className="w-9 h-9 rounded-full bg-emerald-600 flex items-center justify-center text-white font-semibold text-sm shadow-sm cursor-pointer hover:bg-emerald-700 transition-colors">
+              {getInitial(userName)}
+            </div>
           </div>
 
           <button 

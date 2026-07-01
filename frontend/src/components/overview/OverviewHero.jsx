@@ -49,7 +49,7 @@ export default function OverviewHero({ userName, weatherData, stats, attentionIt
       <div className="relative z-10 flex min-h-[320px] lg:min-h-[340px]">
 
         {/* Left: text + CTAs */}
-        <div className="flex flex-col justify-center px-8 lg:px-14 py-10 w-full lg:w-[55%]">
+        <div className="flex flex-col justify-center px-8 lg:px-14 pt-14 pb-10 w-full lg:w-[55%]">
 
           {/* Eyebrow */}
           <div className="flex items-center gap-2 mb-4">

@@ -11,7 +11,8 @@ import {
   Wheat, 
   FileText,
   Leaf,
-  HelpCircle
+  HelpCircle,
+  User
 } from 'lucide-react';
 
 const MENU_ITEMS = [
@@ -22,6 +23,7 @@ const MENU_ITEMS = [
   { name: 'Thời tiết', path: '/weather', icon: CloudSun },
   { name: 'Chẩn đoán AI', path: '/ai-diagnosis', icon: Camera },
   { name: 'Báo cáo', path: '/reports', icon: FileText },
+  { name: 'Hồ sơ', path: '/profile', icon: User },
   { name: 'Hướng dẫn', path: '/help', icon: HelpCircle },
 ];
 
@@ -53,8 +55,8 @@ export default function Sidebar() {
               to={item.path}
               className={`flex items-center px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-200 ${
                 isActive 
-                  ? 'bg-emerald-50 text-emerald-800 shadow-sm border border-emerald-100' 
-                  : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent'
+                  ? 'bg-emerald-50 text-emerald-700' 
+                  : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
               }`}
             >
               <Icon 
