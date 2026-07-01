@@ -110,6 +110,9 @@ Dùng khi liên quan đến bảo mật:
 ### Added
 - Thêm trang Hướng dẫn sử dụng giúp người dùng mới nắm quy trình quản lý canh tác và sử dụng các module chính.
 
+### Changed
+- Tinh chỉnh giao diện trang Hướng dẫn sử dụng, sửa spacing/header và cải thiện layout card.
+
 ---
 
 ## [2026-06-30] - Thêm script seed dữ liệu demo
