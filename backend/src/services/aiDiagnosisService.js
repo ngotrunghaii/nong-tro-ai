@@ -13,23 +13,20 @@ const AI_TOTAL_TIMEOUT_MS = 15000;
 
 const aiUnavailableFallback = () => {
   return {
-    status: 'AI Vision tạm thời không khả dụng',
+    status: 'Tạm thời không khả dụng',
     severity: 'low',
-    mainDiagnosis: 'Chưa thể chẩn đoán từ ảnh',
-    possibleCause:
-      'Hệ thống AI Vision đang quá tải hoặc không phản hồi, không nên đưa ra kết luận dựa trên dự phòng.',
+    mainDiagnosis: 'AI Vision tạm thời không khả dụng',
+    possibleCause: 'Dịch vụ AI đang quá tải hoặc phản hồi quá lâu.',
     confidence: 0,
     diseaseCandidates: [],
-    observations: ['Chưa có kết quả phân tích hình ảnh từ AI Vision.'],
+    observations: [],
     recommendations: [
-      'Thử phân tích lại sau vài phút.',
-      'Chụp ảnh rõ hơn ở vùng lá/thân/quả bị bệnh.',
-      'Bổ sung mô tả triệu chứng như màu lá, đốm bệnh, sâu hại, thời gian xuất hiện.',
-      'Liên hệ kỹ thuật viên nếu cây bệnh lan nhanh.',
+      'Vui lòng thử lại sau vài phút.',
+      'Có thể thử ảnh rõ hơn, dung lượng nhỏ hơn hoặc chỉ tải 1 ảnh.',
+      'Nếu cây có dấu hiệu bệnh lan nhanh, nên liên hệ cán bộ kỹ thuật nông nghiệp.',
     ],
     preventionTips: [],
-    whenToAskExpert:
-      'Nếu cây héo nhanh, bệnh lan rộng hoặc ảnh hưởng năng suất, nên hỏi kỹ thuật viên nông nghiệp.',
+    whenToAskExpert: '',
     disclaimer: DISCLAIMER,
   };
 };
@@ -279,7 +276,7 @@ export const analyzePlantDiseaseWithGemini = async ({
       };
     }
   } catch (err) {
-    const reason = err.message === 'AI_TIMEOUT' ? 'timeout (12s)' : 'all models failed';
+    const reason = err.message === 'AI_TIMEOUT' ? 'timeout' : 'all models failed';
     console.error(`[aiDiagnosis] AI Vision unavailable (${reason}). Returning ai-unavailable fallback.`);
     return {
       result: aiUnavailableFallback(),

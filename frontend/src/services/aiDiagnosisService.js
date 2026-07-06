@@ -7,6 +7,7 @@ import apiClient from './apiClient';
 export const createAiDiagnosis = async (formData) => {
   const response = await apiClient.post('/ai-diagnosis', formData, {
     headers: { 'Content-Type': 'multipart/form-data' },
+    timeout: 30000, // Tăng timeout cho AI Diagnosis để chờ Gemini xử lý (Backend timeout là 15s + upload ảnh)
   });
   return response.data;
 };

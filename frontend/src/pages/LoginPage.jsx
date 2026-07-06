@@ -83,10 +83,7 @@ export default function LoginPage() {
         {status === 'success' && (
           <div className="mb-6 flex p-3 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-100 items-start">
             <CheckCircle size={20} className="mr-3 shrink-0 mt-0.5" />
-            <div className="flex flex-col">
-              <p className="text-sm font-medium">{successMsg}</p>
-              <p className="text-xs text-emerald-600 mt-1">Token đã được lưu vào localStorage. Bạn có thể kiểm tra ở phần Application của DevTools.</p>
-            </div>
+            <p className="text-sm font-medium">{successMsg}</p>
           </div>
         )}
 

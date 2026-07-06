@@ -513,7 +513,7 @@ export default function AIDiagnosisPage() {
                       <option disabled>Chưa có khu canh tác</option>
                     ) : (
                       areas.map((a) => (
-                        <option key={a._id} value={a._id}>
+                        <option key={a.id || a._id} value={a.id || a._id}>
                           {a.name}
                         </option>
                       ))
@@ -690,10 +690,10 @@ export default function AIDiagnosisPage() {
                       <AlertTriangle size={16} className="text-amber-500 shrink-0 mt-0.5" />
                       <div>
                         <p className="text-xs font-bold text-amber-800 mb-0.5">
-                          Hệ thống chưa thể chẩn đoán
+                          AI tạm thời không khả dụng
                         </p>
                         <p className="text-xs text-amber-700 leading-relaxed">
-                          AI Vision đang quá tải hoặc không phản hồi nên hệ thống chưa thể chẩn đoán chính xác từ ảnh này.
+                          Dịch vụ chẩn đoán AI đang quá tải hoặc phản hồi chậm. Vui lòng thử lại sau vài phút.
                         </p>
                       </div>
                     </div>

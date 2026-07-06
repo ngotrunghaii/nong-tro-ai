@@ -3,6 +3,7 @@ import CultivationArea from '../models/CultivationArea.js';
 import { analyzePlantDiseaseWithGemini, ruleBasedFallback, checkAiHealth } from '../services/aiDiagnosisService.js';
 import { uploadImageBuffer } from '../services/cloudinaryService.js';
 import { successResponse, errorResponse } from '../utils/apiResponse.js';
+import mongoose from 'mongoose';
 
 // ─── Helper: verify cultivation area ownership ─────────────────────────────────
 
@@ -51,26 +52,42 @@ export const createDiagnosis = async (req, res) => {
       return errorResponse(res, 'Chỉ được upload tối đa 3 ảnh.', [], 400);
     }
 
+    const ALLOWED_MIME_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+    for (const f of files) {
+      if (!ALLOWED_MIME_TYPES.includes(f.mimetype)) {
+        return errorResponse(res, 'Định dạng ảnh không hợp lệ. Vui lòng dùng JPG, PNG hoặc WEBP.', [], 400);
+      }
+    }
+
     // Verify cultivation area ownership if provided
     if (cultivationAreaId) {
+      if (!mongoose.Types.ObjectId.isValid(cultivationAreaId)) {
+        return errorResponse(res, 'Khu canh tác không hợp lệ.', [], 400);
+      }
       await verifyCultivationArea(cultivationAreaId, userId);
     }
 
-    // Upload tất cả ảnh lên Cloudinary
-    const uploadedImages = await Promise.all(
-      files.map(async (f) => {
-        const uploadResult = await uploadImageBuffer(f.buffer, {
-          folder: `${process.env.CLOUDINARY_FOLDER || 'nongtro-ai'}/ai-diagnosis`,
-        });
-        return {
-          url: uploadResult.secureUrl,
-          publicId: uploadResult.publicId,
-          originalName: f.originalname || uploadResult.originalFilename,
-          size: uploadResult.bytes,
-          mimeType: f.mimetype || uploadResult.format,
-        };
-      })
-    );
+    let uploadedImages;
+    try {
+      // Upload tất cả ảnh lên Cloudinary
+      uploadedImages = await Promise.all(
+        files.map(async (f) => {
+          const uploadResult = await uploadImageBuffer(f.buffer, {
+            folder: `${process.env.CLOUDINARY_FOLDER || 'nongtro-ai'}/ai-diagnosis`,
+          });
+          return {
+            url: uploadResult.secureUrl,
+            publicId: uploadResult.publicId,
+            originalName: f.originalname || uploadResult.originalFilename,
+            size: uploadResult.bytes,
+            mimeType: f.mimetype || uploadResult.format,
+          };
+        })
+      );
+    } catch (uploadErr) {
+      console.error('[aiDiagnosis] Cloudinary upload error:', uploadErr.message);
+      return errorResponse(res, 'Không thể tải ảnh lên hệ thống lưu trữ. Vui lòng thử lại.', [], 500);
+    }
 
     // Gọi Gemini Vision (tự fallback nếu lỗi)
     const { result, source, aiModel, rawAiResponse } =

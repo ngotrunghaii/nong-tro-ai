@@ -1,1261 +1,1283 @@
-# CHANGELOG - Nông Trợ AI
+﻿# CHANGELOG - NÃ´ng Trá»£ AI
 
-## 1. Thông tin tài liệu
+## 1. ThÃ´ng tin tÃ i liá»‡u
 
-### Tên hệ thống
+### TÃªn há»‡ thá»‘ng
 
-**Nông Trợ AI**
+**NÃ´ng Trá»£ AI**
 
-### Tên đề tài
+### TÃªn Ä‘á» tÃ i
 
-**Thiết kế và xây dựng hệ thống web hỗ trợ quản lý canh tác cho hộ nông dân đa cây trồng**
+**Thiáº¿t káº¿ vÃ  xÃ¢y dá»±ng há»‡ thá»‘ng web há»— trá»£ quáº£n lÃ½ canh tÃ¡c cho há»™ nÃ´ng dÃ¢n Ä‘a cÃ¢y trá»“ng**
 
-### Mục đích
+### Má»¥c Ä‘Ã­ch
 
-Tài liệu này dùng để ghi lại lịch sử thay đổi của dự án trong quá trình phát triển.
+TÃ i liá»‡u nÃ y dÃ¹ng Ä‘á»ƒ ghi láº¡i lá»‹ch sá»­ thay Ä‘á»•i cá»§a dá»± Ã¡n trong quÃ¡ trÃ¬nh phÃ¡t triá»ƒn.
 
-Mỗi thay đổi quan trọng về tài liệu, kiến trúc, database, API, giao diện, backend, frontend, kiểm thử hoặc triển khai đều cần được ghi nhận tại đây.
+Má»—i thay Ä‘á»•i quan trá»ng vá» tÃ i liá»‡u, kiáº¿n trÃºc, database, API, giao diá»‡n, backend, frontend, kiá»ƒm thá»­ hoáº·c triá»ƒn khai Ä‘á»u cáº§n Ä‘Æ°á»£c ghi nháº­n táº¡i Ä‘Ã¢y.
 
 ---
 
-## 2. Quy ước ghi changelog
+## 2. Quy Æ°á»›c ghi changelog
 
-Mỗi lần cập nhật nên ghi theo mẫu:
+Má»—i láº§n cáº­p nháº­t nÃªn ghi theo máº«u:
 
 ```md
-## [Ngày] - Tên thay đổi
+## [NgÃ y] - TÃªn thay Ä‘á»•i
 
 ### Added
-- Nội dung mới được thêm.
+- Ná»™i dung má»›i Ä‘Æ°á»£c thÃªm.
 
 ### Changed
-- Nội dung đã được thay đổi.
+- Ná»™i dung Ä‘Ã£ Ä‘Æ°á»£c thay Ä‘á»•i.
 
 ### Fixed
-- Lỗi đã được sửa.
+- Lá»—i Ä‘Ã£ Ä‘Æ°á»£c sá»­a.
 
 ### Removed
-- Nội dung đã bị loại bỏ.
+- Ná»™i dung Ä‘Ã£ bá»‹ loáº¡i bá».
 
 ### Notes
-- Ghi chú thêm nếu có.
+- Ghi chÃº thÃªm náº¿u cÃ³.
 ```
 
-Không bắt buộc mục nào cũng phải có. Chỉ ghi mục phù hợp với thay đổi thực tế.
+KhÃ´ng báº¯t buá»™c má»¥c nÃ o cÅ©ng pháº£i cÃ³. Chá»‰ ghi má»¥c phÃ¹ há»£p vá»›i thay Ä‘á»•i thá»±c táº¿.
 
 ---
 
-## 3. Ý nghĩa các nhóm thay đổi
+## 3. Ã nghÄ©a cÃ¡c nhÃ³m thay Ä‘á»•i
 
 ### Added
 
-Dùng khi thêm mới:
+DÃ¹ng khi thÃªm má»›i:
 
-* Tài liệu mới.
-* Module mới.
-* API mới.
-* Database model mới.
-* Trang giao diện mới.
-* Component mới.
-* Tính năng mới.
+* TÃ i liá»‡u má»›i.
+* Module má»›i.
+* API má»›i.
+* Database model má»›i.
+* Trang giao diá»‡n má»›i.
+* Component má»›i.
+* TÃ­nh nÄƒng má»›i.
 
 ### Changed
 
-Dùng khi chỉnh sửa:
+DÃ¹ng khi chá»‰nh sá»­a:
 
-* Cập nhật yêu cầu.
-* Đổi cấu trúc API.
-* Đổi field database.
-* Đổi layout UI.
-* Cải tiến logic.
-* Điều chỉnh nội dung tài liệu.
+* Cáº­p nháº­t yÃªu cáº§u.
+* Äá»•i cáº¥u trÃºc API.
+* Äá»•i field database.
+* Äá»•i layout UI.
+* Cáº£i tiáº¿n logic.
+* Äiá»u chá»‰nh ná»™i dung tÃ i liá»‡u.
 
 ### Fixed
 
-Dùng khi sửa lỗi:
+DÃ¹ng khi sá»­a lá»—i:
 
-* Lỗi frontend.
-* Lỗi backend.
-* Lỗi validate.
-* Lỗi tính toán.
-* Lỗi phân quyền.
-* Lỗi giao diện.
-* Lỗi tài liệu sai thông tin.
+* Lá»—i frontend.
+* Lá»—i backend.
+* Lá»—i validate.
+* Lá»—i tÃ­nh toÃ¡n.
+* Lá»—i phÃ¢n quyá»n.
+* Lá»—i giao diá»‡n.
+* Lá»—i tÃ i liá»‡u sai thÃ´ng tin.
 
 ### Removed
 
-Dùng khi loại bỏ:
+DÃ¹ng khi loáº¡i bá»:
 
-* Chức năng không còn dùng.
-* Field không cần thiết.
-* API cũ.
-* Code dư.
-* Tài liệu hoặc nội dung không đúng phạm vi.
+* Chá»©c nÄƒng khÃ´ng cÃ²n dÃ¹ng.
+* Field khÃ´ng cáº§n thiáº¿t.
+* API cÅ©.
+* Code dÆ°.
+* TÃ i liá»‡u hoáº·c ná»™i dung khÃ´ng Ä‘Ãºng pháº¡m vi.
 
 ### Security
 
-Dùng khi liên quan đến bảo mật:
+DÃ¹ng khi liÃªn quan Ä‘áº¿n báº£o máº­t:
 
-* Sửa lỗi phân quyền.
-* Ẩn dữ liệu nhạy cảm.
+* Sá»­a lá»—i phÃ¢n quyá»n.
+* áº¨n dá»¯ liá»‡u nháº¡y cáº£m.
 
-* Không commit file `.env`.
-* Thêm middleware xác thực.
-* Thêm kiểm tra quyền sở hữu dữ liệu.
-
----
-
-## [2026-07-01] - Cập nhật Bộ tài liệu nền (Documentation)
-
-### Added
-- Thêm bộ tài liệu nền cho dự án Nông Trợ AI gồm tổng quan, kiến trúc, API, database, UI/UX và kịch bản demo.
-- Thêm checklist kiểm thử tổng thể phục vụ demo và bảo vệ đồ án (`TEST_CHECKLIST.md`).
-- Thêm script seed dữ liệu demo (`seedDemoData.js`) để hoàn chỉnh dữ liệu (3 khu canh tác, chi phí, thu hoạch, nhật ký, AI) phục vụ demo đồ án.
-- Hoàn thiện tìm kiếm nhanh trên topbar (thêm dropdown gợi ý điều hướng trang).
-- Tinh chỉnh trang Tổng quan: format tiền tròn số, Việt hóa hiển thị dữ liệu (cây trồng, phân bón...), hiển thị đúng diện tích, và làm thân thiện tiêu đề các hoạt động gần đây.
-- Thêm trang Hồ sơ cá nhân (`/profile`) và sửa điều hướng từ Topbar.
-- Tinh chỉnh nội dung và bố cục trang Hồ sơ cá nhân để giao diện tự nhiên hơn khi demo.
-- Chốt giao diện bản demo: tinh chỉnh padding Tổng quan, làm mềm active state của Sidebar, ẩn số liệu giả của tình hình cây trồng và chốt format tròn số cho toàn hệ thống trước khi đóng băng sản phẩm.
-- Tinh chỉnh nhận diện thương hiệu: nâng cấp giao diện logo, topbar, thanh tìm kiếm, thông báo, user area và sidebar footer để giao diện tinh tế, chuyên nghiệp và bớt cảm giác template.
-- Cập nhật brand sidebar bằng logo NTH, bỏ chữ Nông Trợ AI trên sidebar và tinh chỉnh khoảng cách phần nhận diện thương hiệu. Thay logo trang Đăng nhập và Đăng ký.
-- Điều chỉnh logo NTH hiển thị lớn rõ (170×60px) ở vùng brand header, căn trái, không bị crop hoặc ép nhỏ như icon.
-- Thay logo banner ngang bằng logo NTH rút gọn (logo-nth-icon.png) phù hợp sidebar (48px trong khung bo góc) và trang đăng nhập/đăng ký (90px).
-- Thay logo banner ngang bằng logo NTH rút gọn (logo-nth-icon.png) phù hợp sidebar (48px trong khung bo góc) và trang đăng nhập/đăng ký (90px).
-- Tinh chỉnh kích thước và khoảng cách logo sidebar: tăng gap 10px, căn dọc chuẩn, chỉnh font-weight và màu sắc chữ thương hiệu.
-- Tinh chỉnh header/topbar (h=70px), brand sidebar (logo 50px), search 460px bo tròn 14px, cụm tài khoản gom gọn và spacing cân đối để hoàn thiện giao diện bản demo.
-- Tinh chỉnh giao diện tổng thể bản demo: đồng bộ topbar/sidebar 72px, làm nhẹ hero banner overlay, tinh chỉnh KPI card (shadow mềm, border tinh tế, font nhỏ hơn), giảm spacing nội dung.
-- Tăng kích thước hiển thị UI tổng thể (sidebar, topbar, cards, hero banner, timeline) để giao diện dễ đọc, rõ ràng và phù hợp demo khóa luận hơn.
+* KhÃ´ng commit file `.env`.
+* ThÃªm middleware xÃ¡c thá»±c.
+* ThÃªm kiá»ƒm tra quyá»n sá»Ÿ há»¯u dá»¯ liá»‡u.
 
 ---
 
-## [2026-07-01] - Thêm trang Hướng dẫn sử dụng
-
-### Added
-- Thêm trang Hướng dẫn sử dụng giúp người dùng mới nắm quy trình quản lý canh tác và sử dụng các module chính.
+## [2026-07-02] - Cáº£i thiá»‡n xá»­ lÃ½ khi AI Diagnosis quÃ¡ táº£i/timeout
 
 ### Changed
-- Tinh chỉnh giao diện trang Hướng dẫn sử dụng, sửa spacing/header và cải thiện layout card.
+- Backend: Tráº£ response success `201` vá»›i payload fallback rÃµ rÃ ng thay vÃ¬ lá»—i 500 khi Gemini tráº£ 503, 429 hoáº·c timeout. Log rÃµ model bá»‹ lá»—i, lÃ½ do vÃ  viá»‡c Ä‘Ã£ tráº£ fallback. Äá»•i tráº¡ng thÃ¡i fallback thÃ nh "Táº¡m thá»i khÃ´ng kháº£ dá»¥ng".
+- Frontend: KhÃ´ng hiá»ƒn thá»‹ alert Ä‘á» lá»—i "KhÃ´ng thá»ƒ phÃ¢n tÃ­ch áº£nh" khi backend tráº£ vá» payload fallback AI unavailable. 
+- Frontend: Cáº­p nháº­t giao diá»‡n fallback thÃ nh box thÃ´ng bÃ¡o mÃ u vÃ ng nháº¡t thÃ¢n thiá»‡n: â€œAI táº¡m thá»i khÃ´ng kháº£ dá»¥ngâ€ vÃ  hiá»ƒn thá»‹ cÃ¡c gá»£i Ã½ xá»­ lÃ½ khi khÃ´ng cÃ³ cháº©n Ä‘oÃ¡n.
+- Frontend: Äáº£m báº£o nÃºt "PhÃ¢n tÃ­ch báº±ng AI" táº¯t tráº¡ng thÃ¡i loading bÃ¬nh thÆ°á»ng vÃ  cho phÃ©p ngÆ°á»i dÃ¹ng báº¥m thá»­ láº¡i.
 
 ---
 
-## [2026-06-30] - Thêm script seed dữ liệu demo
+## [2026-07-01] - Cáº­p nháº­t Bá»™ tÃ i liá»‡u ná»n (Documentation)
 
 ### Added
-- Backend: Thêm script `seedDemoData.js` để seed dữ liệu demo thực tế (khu canh tác, chi phí, thu hoạch, nhật ký, AI) phục vụ kiểm thử và trình bày đồ án.
-- Backend: Thêm lệnh `npm run seed:demo` vào `package.json`.
+- ThÃªm bá»™ tÃ i liá»‡u ná»n cho dá»± Ã¡n NÃ´ng Trá»£ AI gá»“m tá»•ng quan, kiáº¿n trÃºc, API, database, UI/UX vÃ  ká»‹ch báº£n demo.
+- ThÃªm checklist kiá»ƒm thá»­ tá»•ng thá»ƒ phá»¥c vá»¥ demo vÃ  báº£o vá»‡ Ä‘á»“ Ã¡n (`TEST_CHECKLIST.md`).
+- ThÃªm script seed dá»¯ liá»‡u demo (`seedDemoData.js`) Ä‘á»ƒ hoÃ n chá»‰nh dá»¯ liá»‡u (3 khu canh tÃ¡c, chi phÃ­, thu hoáº¡ch, nháº­t kÃ½, AI) phá»¥c vá»¥ demo Ä‘á»“ Ã¡n.
+- HoÃ n thiá»‡n tÃ¬m kiáº¿m nhanh trÃªn topbar (thÃªm dropdown gá»£i Ã½ Ä‘iá»u hÆ°á»›ng trang).
+- Tinh chá»‰nh trang Tá»•ng quan: format tiá»n trÃ²n sá»‘, Viá»‡t hÃ³a hiá»ƒn thá»‹ dá»¯ liá»‡u (cÃ¢y trá»“ng, phÃ¢n bÃ³n...), hiá»ƒn thá»‹ Ä‘Ãºng diá»‡n tÃ­ch, vÃ  lÃ m thÃ¢n thiá»‡n tiÃªu Ä‘á» cÃ¡c hoáº¡t Ä‘á»™ng gáº§n Ä‘Ã¢y.
+- ThÃªm trang Há»“ sÆ¡ cÃ¡ nhÃ¢n (`/profile`) vÃ  sá»­a Ä‘iá»u hÆ°á»›ng tá»« Topbar.
+- Tinh chá»‰nh ná»™i dung vÃ  bá»‘ cá»¥c trang Há»“ sÆ¡ cÃ¡ nhÃ¢n Ä‘á»ƒ giao diá»‡n tá»± nhiÃªn hÆ¡n khi demo.
+- Chá»‘t giao diá»‡n báº£n demo: tinh chá»‰nh padding Tá»•ng quan, lÃ m má»m active state cá»§a Sidebar, áº©n sá»‘ liá»‡u giáº£ cá»§a tÃ¬nh hÃ¬nh cÃ¢y trá»“ng vÃ  chá»‘t format trÃ²n sá»‘ cho toÃ n há»‡ thá»‘ng trÆ°á»›c khi Ä‘Ã³ng bÄƒng sáº£n pháº©m.
+- Tinh chá»‰nh nháº­n diá»‡n thÆ°Æ¡ng hiá»‡u: nÃ¢ng cáº¥p giao diá»‡n logo, topbar, thanh tÃ¬m kiáº¿m, thÃ´ng bÃ¡o, user area vÃ  sidebar footer Ä‘á»ƒ giao diá»‡n tinh táº¿, chuyÃªn nghiá»‡p vÃ  bá»›t cáº£m giÃ¡c template.
+- Cáº­p nháº­t brand sidebar báº±ng logo NTH, bá» chá»¯ NÃ´ng Trá»£ AI trÃªn sidebar vÃ  tinh chá»‰nh khoáº£ng cÃ¡ch pháº§n nháº­n diá»‡n thÆ°Æ¡ng hiá»‡u. Thay logo trang ÄÄƒng nháº­p vÃ  ÄÄƒng kÃ½.
+- Äiá»u chá»‰nh logo NTH hiá»ƒn thá»‹ lá»›n rÃµ (170Ã—60px) á»Ÿ vÃ¹ng brand header, cÄƒn trÃ¡i, khÃ´ng bá»‹ crop hoáº·c Ã©p nhá» nhÆ° icon.
+- Thay logo banner ngang báº±ng logo NTH rÃºt gá»n (logo-nth-icon.png) phÃ¹ há»£p sidebar (48px trong khung bo gÃ³c) vÃ  trang Ä‘Äƒng nháº­p/Ä‘Äƒng kÃ½ (90px).
+- Thay logo banner ngang báº±ng logo NTH rÃºt gá»n (logo-nth-icon.png) phÃ¹ há»£p sidebar (48px trong khung bo gÃ³c) vÃ  trang Ä‘Äƒng nháº­p/Ä‘Äƒng kÃ½ (90px).
+- Tinh chá»‰nh kÃ­ch thÆ°á»›c vÃ  khoáº£ng cÃ¡ch logo sidebar: tÄƒng gap 10px, cÄƒn dá»c chuáº©n, chá»‰nh font-weight vÃ  mÃ u sáº¯c chá»¯ thÆ°Æ¡ng hiá»‡u.
+- Tinh chá»‰nh header/topbar (h=70px), brand sidebar (logo 50px), search 460px bo trÃ²n 14px, cá»¥m tÃ i khoáº£n gom gá»n vÃ  spacing cÃ¢n Ä‘á»‘i Ä‘á»ƒ hoÃ n thiá»‡n giao diá»‡n báº£n demo.
+- Tinh chá»‰nh giao diá»‡n tá»•ng thá»ƒ báº£n demo: Ä‘á»“ng bá»™ topbar/sidebar 72px, lÃ m nháº¹ hero banner overlay, tinh chá»‰nh KPI card (shadow má»m, border tinh táº¿, font nhá» hÆ¡n), giáº£m spacing ná»™i dung.
+- TÄƒng kÃ­ch thÆ°á»›c hiá»ƒn thá»‹ UI tá»•ng thá»ƒ (sidebar, topbar, cards, hero banner, timeline) Ä‘á»ƒ giao diá»‡n dá»… Ä‘á»c, rÃµ rÃ ng vÃ  phÃ¹ há»£p demo khÃ³a luáº­n hÆ¡n.
 
 ---
 
-## [2026-06-30] - Thêm lại Chatbot trợ lý Nông Trợ AI
+## [2026-07-01] - ThÃªm trang HÆ°á»›ng dáº«n sá»­ dá»¥ng
 
 ### Added
-- Frontend: Thêm lại Chatbot trợ lý Nông Trợ AI dạng floating widget với phản hồi mẫu ở góc phải dưới.
-- Frontend: Bổ sung component `FloatingChatbot` và helper `chatbotResponses` hỗ trợ trả lời theo từ khóa.
+- ThÃªm trang HÆ°á»›ng dáº«n sá»­ dá»¥ng giÃºp ngÆ°á»i dÃ¹ng má»›i náº¯m quy trÃ¬nh quáº£n lÃ½ canh tÃ¡c vÃ  sá»­ dá»¥ng cÃ¡c module chÃ­nh.
+
+### Changed
+- Tinh chá»‰nh giao diá»‡n trang HÆ°á»›ng dáº«n sá»­ dá»¥ng, sá»­a spacing/header vÃ  cáº£i thiá»‡n layout card.
 
 ---
 
-## [2026-06-30] - Polish tổng thể hệ thống trước demo
+## [2026-06-30] - ThÃªm script seed dá»¯ liá»‡u demo
+
+### Added
+- Backend: ThÃªm script `seedDemoData.js` Ä‘á»ƒ seed dá»¯ liá»‡u demo thá»±c táº¿ (khu canh tÃ¡c, chi phÃ­, thu hoáº¡ch, nháº­t kÃ½, AI) phá»¥c vá»¥ kiá»ƒm thá»­ vÃ  trÃ¬nh bÃ y Ä‘á»“ Ã¡n.
+- Backend: ThÃªm lá»‡nh `npm run seed:demo` vÃ o `package.json`.
+
+---
+
+## [2026-06-30] - ThÃªm láº¡i Chatbot trá»£ lÃ½ NÃ´ng Trá»£ AI
+
+### Added
+- Frontend: ThÃªm láº¡i Chatbot trá»£ lÃ½ NÃ´ng Trá»£ AI dáº¡ng floating widget vá»›i pháº£n há»“i máº«u á»Ÿ gÃ³c pháº£i dÆ°á»›i.
+- Frontend: Bá»• sung component `FloatingChatbot` vÃ  helper `chatbotResponses` há»— trá»£ tráº£ lá»i theo tá»« khÃ³a.
+
+---
+
+## [2026-06-30] - Polish tá»•ng thá»ƒ há»‡ thá»‘ng trÆ°á»›c demo
 
 ### Fixed & Improved
-- **Chuẩn hóa hiển thị dữ liệu**: Loại bỏ hoàn toàn các trường hợp hiển thị `undefined`, `null`, `NaN` trên frontend tất cả trang.
-- **Việt hóa nội dung**: Chuẩn hóa loại hoạt động (fertilizer → Bón phân, weeding → Làm cỏ,...) và loại cây trồng (rice → Lúa, cassava → Mì / Sắn,...) trên tất cả các trang.
-- **Trang Khu canh tác (Chi tiết)**: Sửa hiển thị `areaSize`, `location`, `cropType`, `currentStage` khi thiếu dữ liệu — hiển thị `---` hoặc `Chưa cập nhật vị trí` thay vì undefined.
-- **Card Khu canh tác**: Sửa `location`, `area`, `cropType` hiển thị fallback rõ ràng khi null.
-- **Trang Chi phí & Thu hoạch**: Sửa `h.quantity.toLocaleString()` có thể crash khi null — thêm guard `(h.quantity || 0)`.
-- **Trang Chẩn đoán AI**: Sửa `cropType` hiển thị `—` khi null thay vì để trống. Chuẩn hóa hiển thị `AI tạm thời không khả dụng` khi `source === 'ai-unavailable'`.
-- **Trang Thời tiết**: Sửa `updatedAt` từ ISO string thô thành giờ đọc được (`HH:mm`).
-- **OverviewCropStatus**: Sửa lỗi `areaText` — tránh gọi `.toLocaleString()` trên string.
-- **Backend Dashboard**: Thêm `totalHarvestQuantity` vào response API `/api/dashboard/overview` để card "Tổng thu hoạch" hiển thị đúng sản lượng thực tế (kg/tấn).
-- **Sidebar**: Xác nhận active menu dùng `bg-emerald-50 text-emerald-800 border border-emerald-100` — không có viền đen, không cần thay đổi.
+- **Chuáº©n hÃ³a hiá»ƒn thá»‹ dá»¯ liá»‡u**: Loáº¡i bá» hoÃ n toÃ n cÃ¡c trÆ°á»ng há»£p hiá»ƒn thá»‹ `undefined`, `null`, `NaN` trÃªn frontend táº¥t cáº£ trang.
+- **Viá»‡t hÃ³a ná»™i dung**: Chuáº©n hÃ³a loáº¡i hoáº¡t Ä‘á»™ng (fertilizer â†’ BÃ³n phÃ¢n, weeding â†’ LÃ m cá»,...) vÃ  loáº¡i cÃ¢y trá»“ng (rice â†’ LÃºa, cassava â†’ MÃ¬ / Sáº¯n,...) trÃªn táº¥t cáº£ cÃ¡c trang.
+- **Trang Khu canh tÃ¡c (Chi tiáº¿t)**: Sá»­a hiá»ƒn thá»‹ `areaSize`, `location`, `cropType`, `currentStage` khi thiáº¿u dá»¯ liá»‡u â€” hiá»ƒn thá»‹ `---` hoáº·c `ChÆ°a cáº­p nháº­t vá»‹ trÃ­` thay vÃ¬ undefined.
+- **Card Khu canh tÃ¡c**: Sá»­a `location`, `area`, `cropType` hiá»ƒn thá»‹ fallback rÃµ rÃ ng khi null.
+- **Trang Chi phÃ­ & Thu hoáº¡ch**: Sá»­a `h.quantity.toLocaleString()` cÃ³ thá»ƒ crash khi null â€” thÃªm guard `(h.quantity || 0)`.
+- **Trang Cháº©n Ä‘oÃ¡n AI**: Sá»­a `cropType` hiá»ƒn thá»‹ `â€”` khi null thay vÃ¬ Ä‘á»ƒ trá»‘ng. Chuáº©n hÃ³a hiá»ƒn thá»‹ `AI táº¡m thá»i khÃ´ng kháº£ dá»¥ng` khi `source === 'ai-unavailable'`.
+- **Trang Thá»i tiáº¿t**: Sá»­a `updatedAt` tá»« ISO string thÃ´ thÃ nh giá» Ä‘á»c Ä‘Æ°á»£c (`HH:mm`).
+- **OverviewCropStatus**: Sá»­a lá»—i `areaText` â€” trÃ¡nh gá»i `.toLocaleString()` trÃªn string.
+- **Backend Dashboard**: ThÃªm `totalHarvestQuantity` vÃ o response API `/api/dashboard/overview` Ä‘á»ƒ card "Tá»•ng thu hoáº¡ch" hiá»ƒn thá»‹ Ä‘Ãºng sáº£n lÆ°á»£ng thá»±c táº¿ (kg/táº¥n).
+- **Sidebar**: XÃ¡c nháº­n active menu dÃ¹ng `bg-emerald-50 text-emerald-800 border border-emerald-100` â€” khÃ´ng cÃ³ viá»n Ä‘en, khÃ´ng cáº§n thay Ä‘á»•i.
 
 ---
 
-## [2026-06-30] - Sửa lỗi hiển thị trang Tổng quan và Việt hóa
+## [2026-06-30] - Sá»­a lá»—i hiá»ƒn thá»‹ trang Tá»•ng quan vÃ  Viá»‡t hÃ³a
 
 ### Fixed
-- Frontend: Sửa card "Tổng thu hoạch" trên trang Tổng quan để hiển thị đúng sản lượng (kg hoặc tấn) thay vì doanh thu. Đưa doanh thu xuống phần mô tả phụ.
-- Frontend: Việt hóa toàn bộ loại hoạt động (Bón phân, Làm cỏ, Tưới nước,...) trong phần "Hoạt động gần đây".
-- Frontend: Việt hóa loại cây trồng (Lúa, Mì / Sắn, Bắp,...) và xử lý hiển thị chuẩn cho "Tình hình cây trồng" (diện tích, vị trí).
-- Frontend: Thêm component "Chẩn đoán AI gần đây" để hiển thị trực quan các kết quả AI mới nhất, kèm ảnh placeholder khi không có ảnh thực tế hoặc khi AI không khả dụng.
+- Frontend: Sá»­a card "Tá»•ng thu hoáº¡ch" trÃªn trang Tá»•ng quan Ä‘á»ƒ hiá»ƒn thá»‹ Ä‘Ãºng sáº£n lÆ°á»£ng (kg hoáº·c táº¥n) thay vÃ¬ doanh thu. ÄÆ°a doanh thu xuá»‘ng pháº§n mÃ´ táº£ phá»¥.
+- Frontend: Viá»‡t hÃ³a toÃ n bá»™ loáº¡i hoáº¡t Ä‘á»™ng (BÃ³n phÃ¢n, LÃ m cá», TÆ°á»›i nÆ°á»›c,...) trong pháº§n "Hoáº¡t Ä‘á»™ng gáº§n Ä‘Ã¢y".
+- Frontend: Viá»‡t hÃ³a loáº¡i cÃ¢y trá»“ng (LÃºa, MÃ¬ / Sáº¯n, Báº¯p,...) vÃ  xá»­ lÃ½ hiá»ƒn thá»‹ chuáº©n cho "TÃ¬nh hÃ¬nh cÃ¢y trá»“ng" (diá»‡n tÃ­ch, vá»‹ trÃ­).
+- Frontend: ThÃªm component "Cháº©n Ä‘oÃ¡n AI gáº§n Ä‘Ã¢y" Ä‘á»ƒ hiá»ƒn thá»‹ trá»±c quan cÃ¡c káº¿t quáº£ AI má»›i nháº¥t, kÃ¨m áº£nh placeholder khi khÃ´ng cÃ³ áº£nh thá»±c táº¿ hoáº·c khi AI khÃ´ng kháº£ dá»¥ng.
 
 ---
 
-## [2026-06-30] - Khôi phục giao diện Tổng quan
+## [2026-06-30] - KhÃ´i phá»¥c giao diá»‡n Tá»•ng quan
 
 ### Changed
-- Frontend: Khôi phục lại giao diện cũ trang Tổng quan (`OverviewPage.jsx`) bao gồm các component `OverviewHero`, `OverviewStatCard`, `OverviewActivityTimeline`, `OverviewTaskPanel`, `OverviewCropStatus`, `OverviewQuickActions`.
-- Frontend: Gắn và nối dữ liệu thật từ API `GET /api/dashboard/overview` vào các component layout cũ để đảm bảo vẫn dùng số liệu thực mà không phá vỡ UI nguyên bản đẹp mắt.
-- Frontend: Xử lý fallback an toàn (dữ liệu mock) nếu thiếu dữ liệu từ API trên các thẻ và danh sách.
+- Frontend: KhÃ´i phá»¥c láº¡i giao diá»‡n cÅ© trang Tá»•ng quan (`OverviewPage.jsx`) bao gá»“m cÃ¡c component `OverviewHero`, `OverviewStatCard`, `OverviewActivityTimeline`, `OverviewTaskPanel`, `OverviewCropStatus`, `OverviewQuickActions`.
+- Frontend: Gáº¯n vÃ  ná»‘i dá»¯ liá»‡u tháº­t tá»« API `GET /api/dashboard/overview` vÃ o cÃ¡c component layout cÅ© Ä‘á»ƒ Ä‘áº£m báº£o váº«n dÃ¹ng sá»‘ liá»‡u thá»±c mÃ  khÃ´ng phÃ¡ vá»¡ UI nguyÃªn báº£n Ä‘áº¹p máº¯t.
+- Frontend: Xá»­ lÃ½ fallback an toÃ n (dá»¯ liá»‡u mock) náº¿u thiáº¿u dá»¯ liá»‡u tá»« API trÃªn cÃ¡c tháº» vÃ  danh sÃ¡ch.
 
 ---
 
-## [2026-06-29] - Nâng cấp trang Tổng quan với dữ liệu thật
+## [2026-06-29] - NÃ¢ng cáº¥p trang Tá»•ng quan vá»›i dá»¯ liá»‡u tháº­t
 
 ### Added
-- Backend: Tạo controller `dashboardController.js` và API `GET /api/dashboard/overview` để tổng hợp số liệu tổng quan (Khu canh tác, chi phí, thu hoạch, hoạt động gần đây, chẩn đoán AI và các cảnh báo) cho trang Dashboard.
-- Frontend: Cập nhật toàn diện trang Tổng quan (`OverviewPage.jsx`) sử dụng dữ liệu thực tế thay cho dữ liệu mẫu. 
-- Frontend: Trình bày giao diện trực quan và chuyên nghiệp với các khối chức năng: Các chỉ số KPI chính, Thời tiết hôm nay, Các khu canh tác cần theo dõi, Lịch sử hoạt động canh tác/thu chi và Chẩn đoán AI mới nhất. Xử lý trạng thái Loading, Lỗi và Dữ liệu trống thân thiện.
+- Backend: Táº¡o controller `dashboardController.js` vÃ  API `GET /api/dashboard/overview` Ä‘á»ƒ tá»•ng há»£p sá»‘ liá»‡u tá»•ng quan (Khu canh tÃ¡c, chi phÃ­, thu hoáº¡ch, hoáº¡t Ä‘á»™ng gáº§n Ä‘Ã¢y, cháº©n Ä‘oÃ¡n AI vÃ  cÃ¡c cáº£nh bÃ¡o) cho trang Dashboard.
+- Frontend: Cáº­p nháº­t toÃ n diá»‡n trang Tá»•ng quan (`OverviewPage.jsx`) sá»­ dá»¥ng dá»¯ liá»‡u thá»±c táº¿ thay cho dá»¯ liá»‡u máº«u. 
+- Frontend: TrÃ¬nh bÃ y giao diá»‡n trá»±c quan vÃ  chuyÃªn nghiá»‡p vá»›i cÃ¡c khá»‘i chá»©c nÄƒng: CÃ¡c chá»‰ sá»‘ KPI chÃ­nh, Thá»i tiáº¿t hÃ´m nay, CÃ¡c khu canh tÃ¡c cáº§n theo dÃµi, Lá»‹ch sá»­ hoáº¡t Ä‘á»™ng canh tÃ¡c/thu chi vÃ  Cháº©n Ä‘oÃ¡n AI má»›i nháº¥t. Xá»­ lÃ½ tráº¡ng thÃ¡i Loading, Lá»—i vÃ  Dá»¯ liá»‡u trá»‘ng thÃ¢n thiá»‡n.
 
 ### Fixed
-- Backend: Sửa lỗi API `/api/dashboard/overview` trả về 404 do thiếu đăng ký route trong `app.js`. Đã bổ sung `app.use('/api/dashboard', dashboardRoutes)`.
-- Frontend: Sửa lỗi trang Tổng quan bị treo loading vô hạn do lỗi destructuring state và API thời tiết không phản hồi.
-- Frontend: Thêm global timeout 10 giây cho `apiClient` để ngăn các request bị treo. Bổ sung fallback an toàn cho tất cả số liệu trên Dashboard.
+- Backend: Sá»­a lá»—i API `/api/dashboard/overview` tráº£ vá» 404 do thiáº¿u Ä‘Äƒng kÃ½ route trong `app.js`. ÄÃ£ bá»• sung `app.use('/api/dashboard', dashboardRoutes)`.
+- Frontend: Sá»­a lá»—i trang Tá»•ng quan bá»‹ treo loading vÃ´ háº¡n do lá»—i destructuring state vÃ  API thá»i tiáº¿t khÃ´ng pháº£n há»“i.
+- Frontend: ThÃªm global timeout 10 giÃ¢y cho `apiClient` Ä‘á»ƒ ngÄƒn cÃ¡c request bá»‹ treo. Bá»• sung fallback an toÃ n cho táº¥t cáº£ sá»‘ liá»‡u trÃªn Dashboard.
 
-## [2026-06-29] - Cải tiến chức năng Xuất báo cáo PDF
+## [2026-06-29] - Cáº£i tiáº¿n chá»©c nÄƒng Xuáº¥t bÃ¡o cÃ¡o PDF
 
 ### Changed
-- Frontend: Làm lại chức năng xuất báo cáo theo mẫu HTML Print để giữ tiếng Việt và cải thiện bố cục báo cáo (giống báo cáo quản lý thực tế hơn).
-- Frontend: Thay thế bản PDF tạo bằng jsPDF/autotable thô cứng bằng phương pháp tạo CSS Print Template, render sang window print ẩn. Cải thiện thẩm mỹ, màu sắc báo cáo chuyên nghiệp.
-- Frontend: Tinh chỉnh mẫu in báo cáo theo phong cách văn bản quản lý/hành chính, loại bỏ hoàn toàn các thành phần giao diện web (card, badge, nền xanh lớn). Bổ sung các bảng thông tin tổng hợp rõ ràng và phần ký nhận cuối trang, tự động lấy tên người dùng từ hệ thống.
+- Frontend: LÃ m láº¡i chá»©c nÄƒng xuáº¥t bÃ¡o cÃ¡o theo máº«u HTML Print Ä‘á»ƒ giá»¯ tiáº¿ng Viá»‡t vÃ  cáº£i thiá»‡n bá»‘ cá»¥c bÃ¡o cÃ¡o (giá»‘ng bÃ¡o cÃ¡o quáº£n lÃ½ thá»±c táº¿ hÆ¡n).
+- Frontend: Thay tháº¿ báº£n PDF táº¡o báº±ng jsPDF/autotable thÃ´ cá»©ng báº±ng phÆ°Æ¡ng phÃ¡p táº¡o CSS Print Template, render sang window print áº©n. Cáº£i thiá»‡n tháº©m má»¹, mÃ u sáº¯c bÃ¡o cÃ¡o chuyÃªn nghiá»‡p.
+- Frontend: Tinh chá»‰nh máº«u in bÃ¡o cÃ¡o theo phong cÃ¡ch vÄƒn báº£n quáº£n lÃ½/hÃ nh chÃ­nh, loáº¡i bá» hoÃ n toÃ n cÃ¡c thÃ nh pháº§n giao diá»‡n web (card, badge, ná»n xanh lá»›n). Bá»• sung cÃ¡c báº£ng thÃ´ng tin tá»•ng há»£p rÃµ rÃ ng vÃ  pháº§n kÃ½ nháº­n cuá»‘i trang, tá»± Ä‘á»™ng láº¥y tÃªn ngÆ°á»i dÃ¹ng tá»« há»‡ thá»‘ng.
 
-## [2026-06-28] - Sửa lỗi Xuất PDF Báo cáo
+## [2026-06-28] - Sá»­a lá»—i Xuáº¥t PDF BÃ¡o cÃ¡o
 
 ### Fixed
-- Frontend: Sửa lỗi crash khi xuất báo cáo PDF do cấu trúc dữ liệu mảng trả về rỗng (empty array). Bổ sung hàm phòng hờ `Array.isArray` và render các dòng hiển thị "Chưa có dữ liệu" an toàn.
-- Frontend: Cập nhật thư viện `jspdf-autotable` theo cú pháp import ổn định `import autoTable from 'jspdf-autotable'` và gọi hàm độc lập để tránh lỗi undefined method trên object `doc` của jsPDF. Bổ sung bắt lỗi Console chi tiết.
+- Frontend: Sá»­a lá»—i crash khi xuáº¥t bÃ¡o cÃ¡o PDF do cáº¥u trÃºc dá»¯ liá»‡u máº£ng tráº£ vá» rá»—ng (empty array). Bá»• sung hÃ m phÃ²ng há» `Array.isArray` vÃ  render cÃ¡c dÃ²ng hiá»ƒn thá»‹ "ChÆ°a cÃ³ dá»¯ liá»‡u" an toÃ n.
+- Frontend: Cáº­p nháº­t thÆ° viá»‡n `jspdf-autotable` theo cÃº phÃ¡p import á»•n Ä‘á»‹nh `import autoTable from 'jspdf-autotable'` vÃ  gá»i hÃ m Ä‘á»™c láº­p Ä‘á»ƒ trÃ¡nh lá»—i undefined method trÃªn object `doc` cá»§a jsPDF. Bá»• sung báº¯t lá»—i Console chi tiáº¿t.
 
 ---
 
-## [2026-06-28] - Tích hợp API Báo cáo Tổng quan
+## [2026-06-28] - TÃ­ch há»£p API BÃ¡o cÃ¡o Tá»•ng quan
 
 ### Added
-- Backend: Tạo API `GET /api/reports/overview` tổng hợp số liệu từ các collections `CultivationArea`, `Expense`, `Harvest`, `FarmingLog`, `AiDiagnosis`.
-- Backend: Tạo thư mục `reportRoutes`, `reportController`, và `reportService` xử lý logic gom nhóm doanh thu, chi phí, và đưa ra nhận định AI tự động.
-- Frontend: Cập nhật trang `/reports` kết nối với API thực tế qua `axios`. Thay thế toàn bộ dữ liệu tĩnh (mock data) bằng dữ liệu động theo thời gian, loại cây, và khu vực.
-- Frontend: Tối ưu hoá PDF xuất ra sử dụng chính xác dữ liệu từ bộ lọc đang hiển thị thay vì xuất dữ liệu mẫu. Xử lý trạng thái Empty, Loading Skeleton mượt mà.
+- Backend: Táº¡o API `GET /api/reports/overview` tá»•ng há»£p sá»‘ liá»‡u tá»« cÃ¡c collections `CultivationArea`, `Expense`, `Harvest`, `FarmingLog`, `AiDiagnosis`.
+- Backend: Táº¡o thÆ° má»¥c `reportRoutes`, `reportController`, vÃ  `reportService` xá»­ lÃ½ logic gom nhÃ³m doanh thu, chi phÃ­, vÃ  Ä‘Æ°a ra nháº­n Ä‘á»‹nh AI tá»± Ä‘á»™ng.
+- Frontend: Cáº­p nháº­t trang `/reports` káº¿t ná»‘i vá»›i API thá»±c táº¿ qua `axios`. Thay tháº¿ toÃ n bá»™ dá»¯ liá»‡u tÄ©nh (mock data) báº±ng dá»¯ liá»‡u Ä‘á»™ng theo thá»i gian, loáº¡i cÃ¢y, vÃ  khu vá»±c.
+- Frontend: Tá»‘i Æ°u hoÃ¡ PDF xuáº¥t ra sá»­ dá»¥ng chÃ­nh xÃ¡c dá»¯ liá»‡u tá»« bá»™ lá»c Ä‘ang hiá»ƒn thá»‹ thay vÃ¬ xuáº¥t dá»¯ liá»‡u máº«u. Xá»­ lÃ½ tráº¡ng thÃ¡i Empty, Loading Skeleton mÆ°á»£t mÃ .
 
 ---
 
-## [2026-06-28] - Chức năng xuất PDF Báo cáo Canh tác
+## [2026-06-28] - Chá»©c nÄƒng xuáº¥t PDF BÃ¡o cÃ¡o Canh tÃ¡c
 
 ### Added
-- Frontend: Tích hợp thư viện `jspdf` và `jspdf-autotable` để xuất báo cáo PDF chuyên nghiệp.
-- Frontend: Thêm tiện ích xuất báo cáo (`exportReportPdf.js`), tổ chức lại dữ liệu trong `ReportsPage.jsx` thành object `reportData` thống nhất.
-- Frontend: PDF xuất ra có đầy đủ Header hệ thống, Điều kiện báo cáo, Tóm tắt, Bảng tổng quan, Bảng khu canh tác, Cơ cấu chi phí và Nhận định quản lý. Text trên PDF được xử lý loại bỏ dấu tiếng Việt để tương thích chuẩn với JS PDF.
+- Frontend: TÃ­ch há»£p thÆ° viá»‡n `jspdf` vÃ  `jspdf-autotable` Ä‘á»ƒ xuáº¥t bÃ¡o cÃ¡o PDF chuyÃªn nghiá»‡p.
+- Frontend: ThÃªm tiá»‡n Ã­ch xuáº¥t bÃ¡o cÃ¡o (`exportReportPdf.js`), tá»• chá»©c láº¡i dá»¯ liá»‡u trong `ReportsPage.jsx` thÃ nh object `reportData` thá»‘ng nháº¥t.
+- Frontend: PDF xuáº¥t ra cÃ³ Ä‘áº§y Ä‘á»§ Header há»‡ thá»‘ng, Äiá»u kiá»‡n bÃ¡o cÃ¡o, TÃ³m táº¯t, Báº£ng tá»•ng quan, Báº£ng khu canh tÃ¡c, CÆ¡ cáº¥u chi phÃ­ vÃ  Nháº­n Ä‘á»‹nh quáº£n lÃ½. Text trÃªn PDF Ä‘Æ°á»£c xá»­ lÃ½ loáº¡i bá» dáº¥u tiáº¿ng Viá»‡t Ä‘á»ƒ tÆ°Æ¡ng thÃ­ch chuáº©n vá»›i JS PDF.
 
 ---
 
-## [2026-06-28] - Báo cáo Tổng quan Canh tác
+## [2026-06-28] - BÃ¡o cÃ¡o Tá»•ng quan Canh tÃ¡c
 
 ### Added
-- Frontend: Tạo trang Báo cáo tổng quan (`/reports`) với dữ liệu mẫu tĩnh.
-- Frontend: Tích hợp thư viện `recharts` để vẽ biểu đồ chi phí/doanh thu (BarChart) và cơ cấu chi phí (PieChart).
-- Frontend: Xây dựng giao diện thẻ thống kê tổng quan, bảng hiệu quả từng khu canh tác, và khối nhận định/cảnh báo từ hệ thống.
-- Frontend: Cập nhật Sidebar navigation và App router cho trang báo cáo.
-- Frontend: Tinh chỉnh giao diện trang Báo cáo để chuyên nghiệp, thực tế và đồng bộ hơn với hệ thống Nông Trợ AI (bớt màu mè, layout thực tế, giảm bo góc quá đà).
-- Frontend: Sửa lại thiết kế Sidebar active menu để hiển thị tinh tế hơn.
+- Frontend: Táº¡o trang BÃ¡o cÃ¡o tá»•ng quan (`/reports`) vá»›i dá»¯ liá»‡u máº«u tÄ©nh.
+- Frontend: TÃ­ch há»£p thÆ° viá»‡n `recharts` Ä‘á»ƒ váº½ biá»ƒu Ä‘á»“ chi phÃ­/doanh thu (BarChart) vÃ  cÆ¡ cáº¥u chi phÃ­ (PieChart).
+- Frontend: XÃ¢y dá»±ng giao diá»‡n tháº» thá»‘ng kÃª tá»•ng quan, báº£ng hiá»‡u quáº£ tá»«ng khu canh tÃ¡c, vÃ  khá»‘i nháº­n Ä‘á»‹nh/cáº£nh bÃ¡o tá»« há»‡ thá»‘ng.
+- Frontend: Cáº­p nháº­t Sidebar navigation vÃ  App router cho trang bÃ¡o cÃ¡o.
+- Frontend: Tinh chá»‰nh giao diá»‡n trang BÃ¡o cÃ¡o Ä‘á»ƒ chuyÃªn nghiá»‡p, thá»±c táº¿ vÃ  Ä‘á»“ng bá»™ hÆ¡n vá»›i há»‡ thá»‘ng NÃ´ng Trá»£ AI (bá»›t mÃ u mÃ¨, layout thá»±c táº¿, giáº£m bo gÃ³c quÃ¡ Ä‘Ã ).
+- Frontend: Sá»­a láº¡i thiáº¿t káº¿ Sidebar active menu Ä‘á»ƒ hiá»ƒn thá»‹ tinh táº¿ hÆ¡n.
 
 ---
 
-## [2026-06-28] - Hoàn thiện Lịch sử Chẩn đoán AI
+## [2026-06-28] - HoÃ n thiá»‡n Lá»‹ch sá»­ Cháº©n Ä‘oÃ¡n AI
 
 ### Added
-- Frontend: Cập nhật giao diện modal Xem chi tiết cho lịch sử chẩn đoán, hỗ trợ xem thông tin bệnh, lưới hình ảnh, mức độ nghiêm trọng và gợi ý.
-- Frontend: Hỗ trợ hiển thị riêng biệt giữa kết quả chẩn đoán thật (`ai-vision`) và trạng thái lỗi/không khả dụng (`ai-unavailable`).
-- Frontend & Backend: Cung cấp tính năng xóa mềm (archivedAt) lịch sử chẩn đoán ngay từ bảng danh sách hoặc trong modal chi tiết.
+- Frontend: Cáº­p nháº­t giao diá»‡n modal Xem chi tiáº¿t cho lá»‹ch sá»­ cháº©n Ä‘oÃ¡n, há»— trá»£ xem thÃ´ng tin bá»‡nh, lÆ°á»›i hÃ¬nh áº£nh, má»©c Ä‘á»™ nghiÃªm trá»ng vÃ  gá»£i Ã½.
+- Frontend: Há»— trá»£ hiá»ƒn thá»‹ riÃªng biá»‡t giá»¯a káº¿t quáº£ cháº©n Ä‘oÃ¡n tháº­t (`ai-vision`) vÃ  tráº¡ng thÃ¡i lá»—i/khÃ´ng kháº£ dá»¥ng (`ai-unavailable`).
+- Frontend & Backend: Cung cáº¥p tÃ­nh nÄƒng xÃ³a má»m (archivedAt) lá»‹ch sá»­ cháº©n Ä‘oÃ¡n ngay tá»« báº£ng danh sÃ¡ch hoáº·c trong modal chi tiáº¿t.
 
 ---
 
-## [2026-06-28] - Hỗ trợ phân tích nhiều ảnh cho Chẩn đoán AI
+## [2026-06-28] - Há»— trá»£ phÃ¢n tÃ­ch nhiá»u áº£nh cho Cháº©n Ä‘oÃ¡n AI
 
 ### Added
-- Backend: Nâng cấp API `POST /api/ai-diagnosis` để nhận tối đa 3 ảnh (field `images`) trong một lần gửi.
-- Backend: Cập nhật prompt Gemini để AI hiểu và so sánh nhiều ảnh của cùng một cây.
-- Backend: Cập nhật schema `AiDiagnosis` thêm trường `images` (mảng) lưu nhiều ảnh.
-- Frontend: Cải tiến giao diện chọn ảnh, hỗ trợ chọn nhiều ảnh (tối đa 3), hiển thị grid preview cho từng ảnh.
-- Frontend: Gửi `formData` với nhiều field `images`. Thêm hiển thị thông báo "Đã phân tích X ảnh" trong trang kết quả và danh sách lịch sử.
+- Backend: NÃ¢ng cáº¥p API `POST /api/ai-diagnosis` Ä‘á»ƒ nháº­n tá»‘i Ä‘a 3 áº£nh (field `images`) trong má»™t láº§n gá»­i.
+- Backend: Cáº­p nháº­t prompt Gemini Ä‘á»ƒ AI hiá»ƒu vÃ  so sÃ¡nh nhiá»u áº£nh cá»§a cÃ¹ng má»™t cÃ¢y.
+- Backend: Cáº­p nháº­t schema `AiDiagnosis` thÃªm trÆ°á»ng `images` (máº£ng) lÆ°u nhiá»u áº£nh.
+- Frontend: Cáº£i tiáº¿n giao diá»‡n chá»n áº£nh, há»— trá»£ chá»n nhiá»u áº£nh (tá»‘i Ä‘a 3), hiá»ƒn thá»‹ grid preview cho tá»«ng áº£nh.
+- Frontend: Gá»­i `formData` vá»›i nhiá»u field `images`. ThÃªm hiá»ƒn thá»‹ thÃ´ng bÃ¡o "ÄÃ£ phÃ¢n tÃ­ch X áº£nh" trong trang káº¿t quáº£ vÃ  danh sÃ¡ch lá»‹ch sá»­.
 
 ---
 
-## [2026-06-28] - Cải thiện giám sát và tối ưu mô hình Chẩn đoán AI
+## [2026-06-28] - Cáº£i thiá»‡n giÃ¡m sÃ¡t vÃ  tá»‘i Æ°u mÃ´ hÃ¬nh Cháº©n Ä‘oÃ¡n AI
 
 ### Added
-- Backend: Thêm API `GET /api/ai-diagnosis/health` để kiểm tra trạng thái khả dụng của AI Vision.
-- Frontend: Tích hợp gọi API health check, hiển thị badge trạng thái AI ở góc trang và cảnh báo trước khi người dùng tải ảnh lên. Thêm nút "Kiểm tra lại AI".
+- Backend: ThÃªm API `GET /api/ai-diagnosis/health` Ä‘á»ƒ kiá»ƒm tra tráº¡ng thÃ¡i kháº£ dá»¥ng cá»§a AI Vision.
+- Frontend: TÃ­ch há»£p gá»i API health check, hiá»ƒn thá»‹ badge tráº¡ng thÃ¡i AI á»Ÿ gÃ³c trang vÃ  cáº£nh bÃ¡o trÆ°á»›c khi ngÆ°á»i dÃ¹ng táº£i áº£nh lÃªn. ThÃªm nÃºt "Kiá»ƒm tra láº¡i AI".
 
 ### Changed
-- Backend: Loại bỏ `gemini-2.0-flash` khỏi hệ thống vì lỗi thời. Sử dụng `gemini-2.5-flash` làm model chính và `gemini-3.5-flash` làm model dự phòng.
-- Backend: Cấu hình `maxOutputTokens: 1000` và tắt `thinkingBudget` để tối ưu latency, tổng thời gian chờ timeout tăng nhẹ lên 15s.
+- Backend: Loáº¡i bá» `gemini-2.0-flash` khá»i há»‡ thá»‘ng vÃ¬ lá»—i thá»i. Sá»­ dá»¥ng `gemini-2.5-flash` lÃ m model chÃ­nh vÃ  `gemini-3.5-flash` lÃ m model dá»± phÃ²ng.
+- Backend: Cáº¥u hÃ¬nh `maxOutputTokens: 1000` vÃ  táº¯t `thinkingBudget` Ä‘á»ƒ tá»‘i Æ°u latency, tá»•ng thá»i gian chá» timeout tÄƒng nháº¹ lÃªn 15s.
 
 ---
 
-## [2026-06-28] - Sửa lỗi lưu dữ liệu khi AI Vision quá tải
+## [2026-06-28] - Sá»­a lá»—i lÆ°u dá»¯ liá»‡u khi AI Vision quÃ¡ táº£i
 
 ### Fixed
-- Backend: Thêm giá trị `ai-unavailable` vào enum `source` của model `AiDiagnosis` để không bị lỗi 500 Validation Error.
-- Backend: Cập nhật API trả về `success: true` cùng message "AI Vision tạm thời không khả dụng, vui lòng thử lại sau" khi rơi vào trường hợp fallback.
+- Backend: ThÃªm giÃ¡ trá»‹ `ai-unavailable` vÃ o enum `source` cá»§a model `AiDiagnosis` Ä‘á»ƒ khÃ´ng bá»‹ lá»—i 500 Validation Error.
+- Backend: Cáº­p nháº­t API tráº£ vá» `success: true` cÃ¹ng message "AI Vision táº¡m thá»i khÃ´ng kháº£ dá»¥ng, vui lÃ²ng thá»­ láº¡i sau" khi rÆ¡i vÃ o trÆ°á»ng há»£p fallback.
 
 ---
 
-## [2026-06-28] - Nâng cấp độ tin cậy Chẩn đoán AI, xử lý minh bạch khi AI Vision không khả dụng.
+## [2026-06-28] - NÃ¢ng cáº¥p Ä‘á»™ tin cáº­y Cháº©n Ä‘oÃ¡n AI, xá»­ lÃ½ minh báº¡ch khi AI Vision khÃ´ng kháº£ dá»¥ng.
 
 ### Changed
-- Backend: Hủy bỏ `ruleBasedFallback`, thay bằng `aiUnavailableFallback`. Trả về `source = "ai-unavailable"`, `confidence = 0` thay vì cố tình đoán bừa.
-- Backend: Cải tiến Prompt nghiêm ngặt hơn — yêu cầu AI trả về "Không đủ dữ liệu để kết luận" nếu ảnh mờ/không rõ, không đoán bệnh bừa bãi.
-- Backend: Bắt buộc `diseaseCandidates` và `observations` phải có nội dung nếu AI trả kết quả thành công, nếu không sẽ chuyển sang fallback không khả dụng.
-- Backend: Giảm `confidence` xuống tối đa 40% nếu kích thước file ảnh quá nhỏ (< 10KB).
-- Frontend: Thay đổi giao diện khi `source === 'ai-unavailable'` — hiển thị badge "AI tạm thời không khả dụng", không hiển thị Confidence Ring, đổi nội dung History thành "Chưa chẩn đoán".
-- Frontend: Thêm nhắc nhở nhẹ nếu người dùng không nhập Mô tả triệu chứng, và thêm lời khuyên "Để kết quả chính xác hơn, nên tải 2-3 ảnh rõ" dưới nút Phân tích.
-- Frontend: Tăng thời gian chờ cảnh báo chậm lên 10 giây.
+- Backend: Há»§y bá» `ruleBasedFallback`, thay báº±ng `aiUnavailableFallback`. Tráº£ vá» `source = "ai-unavailable"`, `confidence = 0` thay vÃ¬ cá»‘ tÃ¬nh Ä‘oÃ¡n bá»«a.
+- Backend: Cáº£i tiáº¿n Prompt nghiÃªm ngáº·t hÆ¡n â€” yÃªu cáº§u AI tráº£ vá» "KhÃ´ng Ä‘á»§ dá»¯ liá»‡u Ä‘á»ƒ káº¿t luáº­n" náº¿u áº£nh má»/khÃ´ng rÃµ, khÃ´ng Ä‘oÃ¡n bá»‡nh bá»«a bÃ£i.
+- Backend: Báº¯t buá»™c `diseaseCandidates` vÃ  `observations` pháº£i cÃ³ ná»™i dung náº¿u AI tráº£ káº¿t quáº£ thÃ nh cÃ´ng, náº¿u khÃ´ng sáº½ chuyá»ƒn sang fallback khÃ´ng kháº£ dá»¥ng.
+- Backend: Giáº£m `confidence` xuá»‘ng tá»‘i Ä‘a 40% náº¿u kÃ­ch thÆ°á»›c file áº£nh quÃ¡ nhá» (< 10KB).
+- Frontend: Thay Ä‘á»•i giao diá»‡n khi `source === 'ai-unavailable'` â€” hiá»ƒn thá»‹ badge "AI táº¡m thá»i khÃ´ng kháº£ dá»¥ng", khÃ´ng hiá»ƒn thá»‹ Confidence Ring, Ä‘á»•i ná»™i dung History thÃ nh "ChÆ°a cháº©n Ä‘oÃ¡n".
+- Frontend: ThÃªm nháº¯c nhá»Ÿ nháº¹ náº¿u ngÆ°á»i dÃ¹ng khÃ´ng nháº­p MÃ´ táº£ triá»‡u chá»©ng, vÃ  thÃªm lá»i khuyÃªn "Äá»ƒ káº¿t quáº£ chÃ­nh xÃ¡c hÆ¡n, nÃªn táº£i 2-3 áº£nh rÃµ" dÆ°á»›i nÃºt PhÃ¢n tÃ­ch.
+- Frontend: TÄƒng thá»i gian chá» cáº£nh bÃ¡o cháº­m lÃªn 10 giÃ¢y.
 
 ---
 
-## [2026-06-28] - Tối ưu tốc độ Chẩn đoán AI, chuyển model nhanh khi Gemini quá tải.
+## [2026-06-28] - Tá»‘i Æ°u tá»‘c Ä‘á»™ Cháº©n Ä‘oÃ¡n AI, chuyá»ƒn model nhanh khi Gemini quÃ¡ táº£i.
 
 ### Changed
-- Backend: Đổi chiến lược retry — mỗi model chỉ thử **1 lần**, chuyển model tiếp theo ngay khi gặp lỗi 429/500/503/504 (không delay, không retry cùng model).
-- Backend: Thêm **timeout tổng 12 giây** — nếu quá 12s tự động fallback mà không treo server.
-- Backend: Tối ưu prompt — gọn hơn, giới hạn output: recommendations≤4, diseaseCandidates≤3, observations≤4, preventionTips≤3.
-- Backend: Bật `thinkingBudget: 0` để tắt thinking cho flash models, giảm latency.
-- Backend: Log ngắn gọn: ghi model đang gọi, model nào lỗi, chuyển model nào, khi nào fallback.
-- Frontend: Timer 8s — nếu API chưa trả sau 8s, đổi text phụ thành cảnh báo "AI đang xử lý hơi lâu...".
-- Frontend: `finally` dọn timer, tắt loading và `analyzingTooLong` chắc chắn.
+- Backend: Äá»•i chiáº¿n lÆ°á»£c retry â€” má»—i model chá»‰ thá»­ **1 láº§n**, chuyá»ƒn model tiáº¿p theo ngay khi gáº·p lá»—i 429/500/503/504 (khÃ´ng delay, khÃ´ng retry cÃ¹ng model).
+- Backend: ThÃªm **timeout tá»•ng 12 giÃ¢y** â€” náº¿u quÃ¡ 12s tá»± Ä‘á»™ng fallback mÃ  khÃ´ng treo server.
+- Backend: Tá»‘i Æ°u prompt â€” gá»n hÆ¡n, giá»›i háº¡n output: recommendationsâ‰¤4, diseaseCandidatesâ‰¤3, observationsâ‰¤4, preventionTipsâ‰¤3.
+- Backend: Báº­t `thinkingBudget: 0` Ä‘á»ƒ táº¯t thinking cho flash models, giáº£m latency.
+- Backend: Log ngáº¯n gá»n: ghi model Ä‘ang gá»i, model nÃ o lá»—i, chuyá»ƒn model nÃ o, khi nÃ o fallback.
+- Frontend: Timer 8s â€” náº¿u API chÆ°a tráº£ sau 8s, Ä‘á»•i text phá»¥ thÃ nh cáº£nh bÃ¡o "AI Ä‘ang xá»­ lÃ½ hÆ¡i lÃ¢u...".
+- Frontend: `finally` dá»n timer, táº¯t loading vÃ  `analyzingTooLong` cháº¯c cháº¯n.
 
 ---
 
-## [2026-06-28] - Sửa loading Chẩn đoán AI, thêm retry Gemini và hiển thị fallback rõ ràng.
+## [2026-06-28] - Sá»­a loading Cháº©n Ä‘oÃ¡n AI, thÃªm retry Gemini vÃ  hiá»ƒn thá»‹ fallback rÃµ rÃ ng.
 
 
 ### Fixed
-- Frontend: Sửa lỗi loading quay hoài sau khi API trả kết quả — nguyên nhân do đọc sai cấu trúc response (`res.data.data` thay vì `res.data`).
-- Frontend: Đảm bảo `setIsAnalyzing(false)` luôn chạy trong `finally` dù thành công hay lỗi.
+- Frontend: Sá»­a lá»—i loading quay hoÃ i sau khi API tráº£ káº¿t quáº£ â€” nguyÃªn nhÃ¢n do Ä‘á»c sai cáº¥u trÃºc response (`res.data.data` thay vÃ¬ `res.data`).
+- Frontend: Äáº£m báº£o `setIsAnalyzing(false)` luÃ´n cháº¡y trong `finally` dÃ¹ thÃ nh cÃ´ng hay lá»—i.
 
 ### Added
-- Backend: Retry Gemini tối đa 2 lần (chờ 1.8s mỗi lần) khi gặp lỗi 429/500/503.
-- Backend: Hỗ trợ `GEMINI_FALLBACK_MODEL` — thử model dự phòng sau khi model chính thất bại.
-- Backend: Cải thiện `ruleBasedFallback` khi không có mô tả triệu chứng — message rõ hơn về tình trạng AI quá tải.
-- Frontend: Cảnh báo fallback chi tiết hơn: "Gemini AI đang quá tải... Hãy thử lại sau vài phút."
-- Backend: Cập nhật `.env.example` với biến `GEMINI_FALLBACK_MODEL=gemini-2.0-flash`.
+- Backend: Retry Gemini tá»‘i Ä‘a 2 láº§n (chá» 1.8s má»—i láº§n) khi gáº·p lá»—i 429/500/503.
+- Backend: Há»— trá»£ `GEMINI_FALLBACK_MODEL` â€” thá»­ model dá»± phÃ²ng sau khi model chÃ­nh tháº¥t báº¡i.
+- Backend: Cáº£i thiá»‡n `ruleBasedFallback` khi khÃ´ng cÃ³ mÃ´ táº£ triá»‡u chá»©ng â€” message rÃµ hÆ¡n vá» tÃ¬nh tráº¡ng AI quÃ¡ táº£i.
+- Frontend: Cáº£nh bÃ¡o fallback chi tiáº¿t hÆ¡n: "Gemini AI Ä‘ang quÃ¡ táº£i... HÃ£y thá»­ láº¡i sau vÃ i phÃºt."
+- Backend: Cáº­p nháº­t `.env.example` vá»›i biáº¿n `GEMINI_FALLBACK_MODEL=gemini-2.0-flash`.
 
 ---
 
-## [2026-06-28] - Nối trang Chẩn đoán AI với API thật.
-
-
-### Added
-- Frontend: Tạo `aiDiagnosisService.js` với `createAiDiagnosis`, `getAiDiagnoses`, `getAiDiagnosisById`, `deleteAiDiagnosis` — dùng `apiClient` hiện có.
-- Frontend: Upload ảnh thật với preview `URL.createObjectURL`, validate định dạng (JPG/PNG/WEBP) và dung lượng (≤ 5MB), có nút X xóa ảnh.
-- Frontend: Dropdown khu canh tác lấy từ `GET /api/cultivation-areas` thật. Hiển thị "Chưa có khu canh tác" nếu danh sách rỗng.
-- Frontend: Gọi `POST /api/ai-diagnosis` khi bấm "Phân tích bằng AI", hiển thị kết quả AI thật (mainDiagnosis, diseaseCandidates, observations, recommendations, preventionTips, whenToAskExpert, disclaimer).
-- Frontend: Badge "✦ AI Vision" hoặc "⚡ Dự phòng" theo `source`, cảnh báo khi fallback.
-- Frontend: Phần "3 khả năng nghi ngờ" với thanh confidence bar.
-- Frontend: Phần "Phòng ngừa" và "Khi nào cần hỏi chuyên gia" hiển thị nếu có dữ liệu.
-- Frontend: Lịch sử chẩn đoán lấy từ `GET /api/ai-diagnosis` thật, hiển thị ảnh thumbnail, ngày giờ, kết quả, mức độ. Nút "Xem chi tiết" scroll lên và load lại kết quả.
-- Frontend: Loading skeleton khi tải lịch sử, loading spinner khi phân tích, error message thân thiện.
-
----
-
-## [2026-06-28] - Nâng cấp backend Chẩn đoán AI Vision với Gemini.
+## [2026-06-28] - Ná»‘i trang Cháº©n Ä‘oÃ¡n AI vá»›i API tháº­t.
 
 
 ### Added
-- Backend: Nâng cấp model `AiDiagnosis` với schema đầy đủ: `mainDiagnosis`, `diseaseCandidates`, `preventionTips`, `whenToAskExpert`, `aiProvider`, `aiModel`, `source` enum (`ai-vision` / `rule-based-fallback`), `rawAiResponse`.
-- Backend: Tạo `aiDiagnosisService.js` tích hợp Gemini Vision API (`@google/genai`) — tải ảnh từ Cloudinary, gửi ảnh base64 + prompt tiếng Việt sang Gemini để chẩn đoán sâu bệnh cây trồng.
-- Backend: Cơ chế fallback rule-based tự động khi `GEMINI_API_KEY` chưa set hoặc Gemini gọi thất bại — backend không crash.
-- Backend: Cập nhật `aiDiagnosisController.js` sử dụng Gemini Vision service, `successResponse`/`errorResponse` chuẩn project, phân trang cho GET danh sách.
-- Backend: Cài đặt package `@google/genai` (Gemini SDK chính thức của Google).
-- Backend: Cập nhật `.env.example` với biến `GEMINI_API_KEY` và `GEMINI_MODEL`.
-- Backend: Sửa bug `express.StepRouter` trong `aiDiagnosisRoutes.js`.
+- Frontend: Táº¡o `aiDiagnosisService.js` vá»›i `createAiDiagnosis`, `getAiDiagnoses`, `getAiDiagnosisById`, `deleteAiDiagnosis` â€” dÃ¹ng `apiClient` hiá»‡n cÃ³.
+- Frontend: Upload áº£nh tháº­t vá»›i preview `URL.createObjectURL`, validate Ä‘á»‹nh dáº¡ng (JPG/PNG/WEBP) vÃ  dung lÆ°á»£ng (â‰¤ 5MB), cÃ³ nÃºt X xÃ³a áº£nh.
+- Frontend: Dropdown khu canh tÃ¡c láº¥y tá»« `GET /api/cultivation-areas` tháº­t. Hiá»ƒn thá»‹ "ChÆ°a cÃ³ khu canh tÃ¡c" náº¿u danh sÃ¡ch rá»—ng.
+- Frontend: Gá»i `POST /api/ai-diagnosis` khi báº¥m "PhÃ¢n tÃ­ch báº±ng AI", hiá»ƒn thá»‹ káº¿t quáº£ AI tháº­t (mainDiagnosis, diseaseCandidates, observations, recommendations, preventionTips, whenToAskExpert, disclaimer).
+- Frontend: Badge "âœ¦ AI Vision" hoáº·c "âš¡ Dá»± phÃ²ng" theo `source`, cáº£nh bÃ¡o khi fallback.
+- Frontend: Pháº§n "3 kháº£ nÄƒng nghi ngá»" vá»›i thanh confidence bar.
+- Frontend: Pháº§n "PhÃ²ng ngá»«a" vÃ  "Khi nÃ o cáº§n há»i chuyÃªn gia" hiá»ƒn thá»‹ náº¿u cÃ³ dá»¯ liá»‡u.
+- Frontend: Lá»‹ch sá»­ cháº©n Ä‘oÃ¡n láº¥y tá»« `GET /api/ai-diagnosis` tháº­t, hiá»ƒn thá»‹ áº£nh thumbnail, ngÃ y giá», káº¿t quáº£, má»©c Ä‘á»™. NÃºt "Xem chi tiáº¿t" scroll lÃªn vÃ  load láº¡i káº¿t quáº£.
+- Frontend: Loading skeleton khi táº£i lá»‹ch sá»­, loading spinner khi phÃ¢n tÃ­ch, error message thÃ¢n thiá»‡n.
 
 ---
 
+## [2026-06-28] - NÃ¢ng cáº¥p backend Cháº©n Ä‘oÃ¡n AI Vision vá»›i Gemini.
 
-## [2026-06-24] - Tạo giao diện trang Chẩn đoán AI theo mockup đã chốt.
 
 ### Added
-- Frontend: Tạo trang `/ai-diagnosis` (component `AIDiagnosisPage.jsx`) với đầy đủ các section:
-  - Header banner có badge "CHẨN ĐOÁN", tiêu đề, mô tả, minh họa icon AI, nút "Lịch sử chẩn đoán".
-  - Card upload ảnh: vùng kéo thả nét đứt, nút "Chọn ảnh", preview ảnh mẫu với trạng thái "Đã phân tích xong".
-  - Form thông tin bổ sung: dropdown khu canh tác, loại cây, textarea mô tả triệu chứng (đếm ký tự 0/300), nút "Phân tích bằng AI".
-  - Kết quả chẩn đoán mẫu: box tóm tắt nền vàng nhạt (trạng thái, mức độ, độ tin cậy 82%), khối "Nhận định", khối "Gợi ý xử lý" với icon check xanh, cảnh báo tham khảo.
-  - Bảng "Lịch sử chẩn đoán gần đây" với 3 dòng dữ liệu mẫu, badge mức độ theo màu (Cao/Trung bình/Thấp), nút "Xem chi tiết", link "Xem tất cả lịch sử".
-- Frontend: Cập nhật route `/ai-diagnosis` trong `App.jsx`.
-- Frontend: Cập nhật `Sidebar.jsx` để nối liên kết "Chẩn đoán AI" tới trang `/ai-diagnosis`.
-- Tất cả dữ liệu là mock/local, không gọi API thật, không upload ảnh thật.
+- Backend: NÃ¢ng cáº¥p model `AiDiagnosis` vá»›i schema Ä‘áº§y Ä‘á»§: `mainDiagnosis`, `diseaseCandidates`, `preventionTips`, `whenToAskExpert`, `aiProvider`, `aiModel`, `source` enum (`ai-vision` / `rule-based-fallback`), `rawAiResponse`.
+- Backend: Táº¡o `aiDiagnosisService.js` tÃ­ch há»£p Gemini Vision API (`@google/genai`) â€” táº£i áº£nh tá»« Cloudinary, gá»­i áº£nh base64 + prompt tiáº¿ng Viá»‡t sang Gemini Ä‘á»ƒ cháº©n Ä‘oÃ¡n sÃ¢u bá»‡nh cÃ¢y trá»“ng.
+- Backend: CÆ¡ cháº¿ fallback rule-based tá»± Ä‘á»™ng khi `GEMINI_API_KEY` chÆ°a set hoáº·c Gemini gá»i tháº¥t báº¡i â€” backend khÃ´ng crash.
+- Backend: Cáº­p nháº­t `aiDiagnosisController.js` sá»­ dá»¥ng Gemini Vision service, `successResponse`/`errorResponse` chuáº©n project, phÃ¢n trang cho GET danh sÃ¡ch.
+- Backend: CÃ i Ä‘áº·t package `@google/genai` (Gemini SDK chÃ­nh thá»©c cá»§a Google).
+- Backend: Cáº­p nháº­t `.env.example` vá»›i biáº¿n `GEMINI_API_KEY` vÃ  `GEMINI_MODEL`.
+- Backend: Sá»­a bug `express.StepRouter` trong `aiDiagnosisRoutes.js`.
 
 ---
 
-## [2026-06-24] - Thêm quản lý tọa độ vĩ độ/kinh độ cho khu canh tác phục vụ xem thời tiết theo khu.
+
+## [2026-06-24] - Táº¡o giao diá»‡n trang Cháº©n Ä‘oÃ¡n AI theo mockup Ä‘Ã£ chá»‘t.
+
+### Added
+- Frontend: Táº¡o trang `/ai-diagnosis` (component `AIDiagnosisPage.jsx`) vá»›i Ä‘áº§y Ä‘á»§ cÃ¡c section:
+  - Header banner cÃ³ badge "CHáº¨N ÄOÃN", tiÃªu Ä‘á», mÃ´ táº£, minh há»a icon AI, nÃºt "Lá»‹ch sá»­ cháº©n Ä‘oÃ¡n".
+  - Card upload áº£nh: vÃ¹ng kÃ©o tháº£ nÃ©t Ä‘á»©t, nÃºt "Chá»n áº£nh", preview áº£nh máº«u vá»›i tráº¡ng thÃ¡i "ÄÃ£ phÃ¢n tÃ­ch xong".
+  - Form thÃ´ng tin bá»• sung: dropdown khu canh tÃ¡c, loáº¡i cÃ¢y, textarea mÃ´ táº£ triá»‡u chá»©ng (Ä‘áº¿m kÃ½ tá»± 0/300), nÃºt "PhÃ¢n tÃ­ch báº±ng AI".
+  - Káº¿t quáº£ cháº©n Ä‘oÃ¡n máº«u: box tÃ³m táº¯t ná»n vÃ ng nháº¡t (tráº¡ng thÃ¡i, má»©c Ä‘á»™, Ä‘á»™ tin cáº­y 82%), khá»‘i "Nháº­n Ä‘á»‹nh", khá»‘i "Gá»£i Ã½ xá»­ lÃ½" vá»›i icon check xanh, cáº£nh bÃ¡o tham kháº£o.
+  - Báº£ng "Lá»‹ch sá»­ cháº©n Ä‘oÃ¡n gáº§n Ä‘Ã¢y" vá»›i 3 dÃ²ng dá»¯ liá»‡u máº«u, badge má»©c Ä‘á»™ theo mÃ u (Cao/Trung bÃ¬nh/Tháº¥p), nÃºt "Xem chi tiáº¿t", link "Xem táº¥t cáº£ lá»‹ch sá»­".
+- Frontend: Cáº­p nháº­t route `/ai-diagnosis` trong `App.jsx`.
+- Frontend: Cáº­p nháº­t `Sidebar.jsx` Ä‘á»ƒ ná»‘i liÃªn káº¿t "Cháº©n Ä‘oÃ¡n AI" tá»›i trang `/ai-diagnosis`.
+- Táº¥t cáº£ dá»¯ liá»‡u lÃ  mock/local, khÃ´ng gá»i API tháº­t, khÃ´ng upload áº£nh tháº­t.
+
+---
+
+## [2026-06-24] - ThÃªm quáº£n lÃ½ tá»a Ä‘á»™ vÄ© Ä‘á»™/kinh Ä‘á»™ cho khu canh tÃ¡c phá»¥c vá»¥ xem thá»i tiáº¿t theo khu.
 
 ### Changed
-- Frontend: Cập nhật form tạo và sửa khu canh tác (`CultivationAreaForm`), thay thế trường tọa độ chuỗi thành 2 input Vĩ độ (latitude) và Kinh độ (longitude) riêng biệt.
-- Frontend: Cập nhật `CultivationAreaCreatePage` và `CultivationAreaEditPage` để thêm validation giá trị tọa độ (-90 đến 90 cho vĩ độ, -180 đến 180 cho kinh độ) và tự động trích xuất / append tọa độ vào `FormData` gửi lên API.
-- Frontend: Cập nhật `CultivationAreaDetailPage` để hiển thị tọa độ Vĩ độ, Kinh độ rõ ràng. Nếu chưa có tọa độ sẽ hiển thị "Chưa có tọa độ".
+- Frontend: Cáº­p nháº­t form táº¡o vÃ  sá»­a khu canh tÃ¡c (`CultivationAreaForm`), thay tháº¿ trÆ°á»ng tá»a Ä‘á»™ chuá»—i thÃ nh 2 input VÄ© Ä‘á»™ (latitude) vÃ  Kinh Ä‘á»™ (longitude) riÃªng biá»‡t.
+- Frontend: Cáº­p nháº­t `CultivationAreaCreatePage` vÃ  `CultivationAreaEditPage` Ä‘á»ƒ thÃªm validation giÃ¡ trá»‹ tá»a Ä‘á»™ (-90 Ä‘áº¿n 90 cho vÄ© Ä‘á»™, -180 Ä‘áº¿n 180 cho kinh Ä‘á»™) vÃ  tá»± Ä‘á»™ng trÃ­ch xuáº¥t / append tá»a Ä‘á»™ vÃ o `FormData` gá»­i lÃªn API.
+- Frontend: Cáº­p nháº­t `CultivationAreaDetailPage` Ä‘á»ƒ hiá»ƒn thá»‹ tá»a Ä‘á»™ VÄ© Ä‘á»™, Kinh Ä‘á»™ rÃµ rÃ ng. Náº¿u chÆ°a cÃ³ tá»a Ä‘á»™ sáº½ hiá»ƒn thá»‹ "ChÆ°a cÃ³ tá»a Ä‘á»™".
 
 ---
 
-## [2026-06-24] - Liên kết trang Thời tiết với khu canh tác thật và hỗ trợ tọa độ.
+## [2026-06-24] - LiÃªn káº¿t trang Thá»i tiáº¿t vá»›i khu canh tÃ¡c tháº­t vÃ  há»— trá»£ tá»a Ä‘á»™.
 
 ### Changed
-- Backend: Cập nhật model `CultivationArea` thêm `latitude` và `longitude`.
-- Backend: Cập nhật API tạo/sửa khu canh tác cho phép lưu tọa độ.
-- Backend: Cập nhật API `GET /api/weather/overview` lấy tọa độ thật theo `cultivationAreaId`, kiểm tra quyền sở hữu, hỗ trợ fallback mặc định nếu khu chưa có tọa độ kèm thông báo warning. Bổ sung `protect` middleware cho route.
-- Frontend: Cập nhật trang `WeatherPage` load danh sách khu canh tác thật từ API.
-- Frontend: Gửi `cultivationAreaId` khi fetch thời tiết và hiển thị warning nếu dùng tọa độ mặc định.
+- Backend: Cáº­p nháº­t model `CultivationArea` thÃªm `latitude` vÃ  `longitude`.
+- Backend: Cáº­p nháº­t API táº¡o/sá»­a khu canh tÃ¡c cho phÃ©p lÆ°u tá»a Ä‘á»™.
+- Backend: Cáº­p nháº­t API `GET /api/weather/overview` láº¥y tá»a Ä‘á»™ tháº­t theo `cultivationAreaId`, kiá»ƒm tra quyá»n sá»Ÿ há»¯u, há»— trá»£ fallback máº·c Ä‘á»‹nh náº¿u khu chÆ°a cÃ³ tá»a Ä‘á»™ kÃ¨m thÃ´ng bÃ¡o warning. Bá»• sung `protect` middleware cho route.
+- Frontend: Cáº­p nháº­t trang `WeatherPage` load danh sÃ¡ch khu canh tÃ¡c tháº­t tá»« API.
+- Frontend: Gá»­i `cultivationAreaId` khi fetch thá»i tiáº¿t vÃ  hiá»ƒn thá»‹ warning náº¿u dÃ¹ng tá»a Ä‘á»™ máº·c Ä‘á»‹nh.
 
 ---
 
-## [2026-06-24] - Cập nhật hiển thị Nguy cơ mưa hôm nay trên trang Thời tiết.
+## [2026-06-24] - Cáº­p nháº­t hiá»ƒn thá»‹ Nguy cÆ¡ mÆ°a hÃ´m nay trÃªn trang Thá»i tiáº¿t.
 
 ### Changed
-- Frontend: Cập nhật biến `rainChanceToday` lấy giá trị lớn nhất giữa xác suất mưa hiện tại và dự báo mưa lớn nhất trong ngày để hiển thị thông tin chính xác.
-- Frontend: Đổi label card chỉ số từ "Khả năng mưa" thành "Nguy cơ mưa hôm nay" để người nông dân dễ hiểu và không thấy mâu thuẫn với thông số dự báo mưa.
+- Frontend: Cáº­p nháº­t biáº¿n `rainChanceToday` láº¥y giÃ¡ trá»‹ lá»›n nháº¥t giá»¯a xÃ¡c suáº¥t mÆ°a hiá»‡n táº¡i vÃ  dá»± bÃ¡o mÆ°a lá»›n nháº¥t trong ngÃ y Ä‘á»ƒ hiá»ƒn thá»‹ thÃ´ng tin chÃ­nh xÃ¡c.
+- Frontend: Äá»•i label card chá»‰ sá»‘ tá»« "Kháº£ nÄƒng mÆ°a" thÃ nh "Nguy cÆ¡ mÆ°a hÃ´m nay" Ä‘á»ƒ ngÆ°á»i nÃ´ng dÃ¢n dá»… hiá»ƒu vÃ  khÃ´ng tháº¥y mÃ¢u thuáº«n vá»›i thÃ´ng sá»‘ dá»± bÃ¡o mÆ°a.
 
 ---
 
-## [2026-06-24] - Cập nhật logic khuyến nghị và cảnh báo thời tiết.
+## [2026-06-24] - Cáº­p nháº­t logic khuyáº¿n nghá»‹ vÃ  cáº£nh bÃ¡o thá»i tiáº¿t.
 
 ### Changed
-- Backend: Sửa logic khuyến nghị thời tiết để xét cả dự báo mưa trong ngày (lấy giá trị lớn nhất giữa hiện tại và dự báo lượng mưa cao nhất trong ngày).
-- Backend: Cập nhật các mức cảnh báo và gợi ý canh tác chi tiết hơn dựa trên rủi ro mưa, độ ẩm, nhiệt độ và sức gió theo đúng nghiệp vụ nông nghiệp (tránh phun thuốc, theo dõi nấm bệnh, tưới đúng giờ, v.v.).
-- Backend: Parse dữ liệu dự báo 5 ngày trước khi tạo khuyến nghị để lấy được thông tin bao quát hơn về ngày hôm nay.
+- Backend: Sá»­a logic khuyáº¿n nghá»‹ thá»i tiáº¿t Ä‘á»ƒ xÃ©t cáº£ dá»± bÃ¡o mÆ°a trong ngÃ y (láº¥y giÃ¡ trá»‹ lá»›n nháº¥t giá»¯a hiá»‡n táº¡i vÃ  dá»± bÃ¡o lÆ°á»£ng mÆ°a cao nháº¥t trong ngÃ y).
+- Backend: Cáº­p nháº­t cÃ¡c má»©c cáº£nh bÃ¡o vÃ  gá»£i Ã½ canh tÃ¡c chi tiáº¿t hÆ¡n dá»±a trÃªn rá»§i ro mÆ°a, Ä‘á»™ áº©m, nhiá»‡t Ä‘á»™ vÃ  sá»©c giÃ³ theo Ä‘Ãºng nghiá»‡p vá»¥ nÃ´ng nghiá»‡p (trÃ¡nh phun thuá»‘c, theo dÃµi náº¥m bá»‡nh, tÆ°á»›i Ä‘Ãºng giá», v.v.).
+- Backend: Parse dá»¯ liá»‡u dá»± bÃ¡o 5 ngÃ y trÆ°á»›c khi táº¡o khuyáº¿n nghá»‹ Ä‘á»ƒ láº¥y Ä‘Æ°á»£c thÃ´ng tin bao quÃ¡t hÆ¡n vá» ngÃ y hÃ´m nay.
 
 ---
 
-## [2026-06-24] - Nối giao diện trang Thời tiết với API backend thật.
+## [2026-06-24] - Ná»‘i giao diá»‡n trang Thá»i tiáº¿t vá»›i API backend tháº­t.
 
 ### Changed
-- Frontend: Tạo `weatherService.js` để gọi API lấy thời tiết.
-- Frontend: Cập nhật `WeatherPage.jsx` để gọi API `GET /api/weather/overview` thông qua `weatherService` thay vì dùng dữ liệu mock.
-- Frontend: Thay thế dữ liệu mẫu bằng dữ liệu thật từ API OpenWeather, bao gồm thời tiết hiện tại, dự báo 5 ngày, cảnh báo và gợi ý canh tác.
-- Frontend: Hiển thị trạng thái loading khi đang lấy dữ liệu và trạng thái lỗi (kèm dữ liệu mẫu fallback) nếu API gọi thất bại.
-- Frontend: Gắn sự kiện `Cập nhật` để tải lại dữ liệu thời tiết thực tế.
+- Frontend: Táº¡o `weatherService.js` Ä‘á»ƒ gá»i API láº¥y thá»i tiáº¿t.
+- Frontend: Cáº­p nháº­t `WeatherPage.jsx` Ä‘á»ƒ gá»i API `GET /api/weather/overview` thÃ´ng qua `weatherService` thay vÃ¬ dÃ¹ng dá»¯ liá»‡u mock.
+- Frontend: Thay tháº¿ dá»¯ liá»‡u máº«u báº±ng dá»¯ liá»‡u tháº­t tá»« API OpenWeather, bao gá»“m thá»i tiáº¿t hiá»‡n táº¡i, dá»± bÃ¡o 5 ngÃ y, cáº£nh bÃ¡o vÃ  gá»£i Ã½ canh tÃ¡c.
+- Frontend: Hiá»ƒn thá»‹ tráº¡ng thÃ¡i loading khi Ä‘ang láº¥y dá»¯ liá»‡u vÃ  tráº¡ng thÃ¡i lá»—i (kÃ¨m dá»¯ liá»‡u máº«u fallback) náº¿u API gá»i tháº¥t báº¡i.
+- Frontend: Gáº¯n sá»± kiá»‡n `Cáº­p nháº­t` Ä‘á»ƒ táº£i láº¡i dá»¯ liá»‡u thá»i tiáº¿t thá»±c táº¿.
 
 ---
 
-## [2026-06-24] - Sửa lỗi backend weather API và xử lý dữ liệu OpenWeather an toàn hơn.
+## [2026-06-24] - Sá»­a lá»—i backend weather API vÃ  xá»­ lÃ½ dá»¯ liá»‡u OpenWeather an toÃ n hÆ¡n.
 
 ### Fixed
-- Backend: Sửa `weatherService.js` để xử lý lỗi API forecast một cách an toàn mà không làm sập API current weather, thêm log lỗi chi tiết không chứa API key.
-- Backend: Cập nhật `weatherController.js` với logic parse dữ liệu chặt chẽ hơn cho các thuộc tính `current` và `forecast` để tránh lỗi sập server khi OpenWeather trả thiếu dữ liệu.
-- Backend: API `GET /api/weather/overview` giờ đây trả về thành công kèm theo current weather ngay cả khi forecast gặp lỗi.
+- Backend: Sá»­a `weatherService.js` Ä‘á»ƒ xá»­ lÃ½ lá»—i API forecast má»™t cÃ¡ch an toÃ n mÃ  khÃ´ng lÃ m sáº­p API current weather, thÃªm log lá»—i chi tiáº¿t khÃ´ng chá»©a API key.
+- Backend: Cáº­p nháº­t `weatherController.js` vá»›i logic parse dá»¯ liá»‡u cháº·t cháº½ hÆ¡n cho cÃ¡c thuá»™c tÃ­nh `current` vÃ  `forecast` Ä‘á»ƒ trÃ¡nh lá»—i sáº­p server khi OpenWeather tráº£ thiáº¿u dá»¯ liá»‡u.
+- Backend: API `GET /api/weather/overview` giá» Ä‘Ã¢y tráº£ vá» thÃ nh cÃ´ng kÃ¨m theo current weather ngay cáº£ khi forecast gáº·p lá»—i.
 
 ---
 
-## [2026-06-23] - Thêm backend API thời tiết tích hợp OpenWeatherMap.
+## [2026-06-23] - ThÃªm backend API thá»i tiáº¿t tÃ­ch há»£p OpenWeatherMap.
 
 ### Added
-- Backend: Thêm `weatherService.js` để gọi API lấy thời tiết hiện tại và dự báo 5 ngày từ OpenWeatherMap.
-- Backend: Thêm `weatherController.js` với logic phân tích dữ liệu, tự động tạo khuyến nghị canh tác (dựa trên mưa, độ ẩm, nhiệt độ, gió) và cảnh báo.
-- Backend: Thêm API `GET /api/weather/overview` lấy thông tin tổng quan, hỗ trợ param `lat`, `lon`, `locationName` (fallback mặc định Bến chò).
-- Backend: Cập nhật `.env.example` với biến `OPENWEATHER_API_KEY`.
-- Backend: Mount route `/api/weather` vào `app.js`.
+- Backend: ThÃªm `weatherService.js` Ä‘á»ƒ gá»i API láº¥y thá»i tiáº¿t hiá»‡n táº¡i vÃ  dá»± bÃ¡o 5 ngÃ y tá»« OpenWeatherMap.
+- Backend: ThÃªm `weatherController.js` vá»›i logic phÃ¢n tÃ­ch dá»¯ liá»‡u, tá»± Ä‘á»™ng táº¡o khuyáº¿n nghá»‹ canh tÃ¡c (dá»±a trÃªn mÆ°a, Ä‘á»™ áº©m, nhiá»‡t Ä‘á»™, giÃ³) vÃ  cáº£nh bÃ¡o.
+- Backend: ThÃªm API `GET /api/weather/overview` láº¥y thÃ´ng tin tá»•ng quan, há»— trá»£ param `lat`, `lon`, `locationName` (fallback máº·c Ä‘á»‹nh Báº¿n chÃ²).
+- Backend: Cáº­p nháº­t `.env.example` vá»›i biáº¿n `OPENWEATHER_API_KEY`.
+- Backend: Mount route `/api/weather` vÃ o `app.js`.
 
 ---
 
-## [2026-06-23] - Nâng cấp giao diện Thời tiết: Thân thiện, sinh động và nghiệp vụ hơn.
+## [2026-06-23] - NÃ¢ng cáº¥p giao diá»‡n Thá»i tiáº¿t: ThÃ¢n thiá»‡n, sinh Ä‘á»™ng vÃ  nghiá»‡p vá»¥ hÆ¡n.
 
 ### Changed
-- Frontend: Tinh chỉnh lại trang `/weather` để giao diện có điểm nhấn, bớt khô cứng nhưng vẫn giữ nét chuyên nghiệp của phần mềm quản trị.
-- Frontend: Làm mềm các card bằng góc bo tròn mềm mại (`rounded-2xl`), shadow cực nhẹ, và nền pastel điểm xuyết.
-- Frontend: Cập nhật Header nhỏ gọn, thêm dropdown số ngày dự báo và icon trực quan.
-- Frontend: Trình bày "Dự báo 5 ngày" thành 5 card ngang (horizontal cards) với thiết kế hiện đại, làm nổi bật ngày hiện tại.
-- Frontend: Trình bày "Gợi ý canh tác hôm nay" trực quan hơn với icon to rõ (giọt nước, lá cây, con bọ) nằm gọn trong các vòng tròn trắng.
-- Frontend: Cảnh báo thời tiết thiết kế lại với card nền vàng nhạt `amber-50`, nội dung rõ ràng, dễ nhìn, không chói mắt.
-- Frontend: Nâng cấp biểu đồ "Diễn biến thời tiết" thành các thanh bar đôi (nhiệt độ & lượng mưa) nằm ngang xếp ngay bên cạnh thứ ngày, tối giản hóa việc xem xu hướng.
-- Frontend: Đồng bộ màu xanh dương nhạt (sky/blue) cho các thông số thời tiết và xanh lá (emerald) cho nông nghiệp.
+- Frontend: Tinh chá»‰nh láº¡i trang `/weather` Ä‘á»ƒ giao diá»‡n cÃ³ Ä‘iá»ƒm nháº¥n, bá»›t khÃ´ cá»©ng nhÆ°ng váº«n giá»¯ nÃ©t chuyÃªn nghiá»‡p cá»§a pháº§n má»m quáº£n trá»‹.
+- Frontend: LÃ m má»m cÃ¡c card báº±ng gÃ³c bo trÃ²n má»m máº¡i (`rounded-2xl`), shadow cá»±c nháº¹, vÃ  ná»n pastel Ä‘iá»ƒm xuyáº¿t.
+- Frontend: Cáº­p nháº­t Header nhá» gá»n, thÃªm dropdown sá»‘ ngÃ y dá»± bÃ¡o vÃ  icon trá»±c quan.
+- Frontend: TrÃ¬nh bÃ y "Dá»± bÃ¡o 5 ngÃ y" thÃ nh 5 card ngang (horizontal cards) vá»›i thiáº¿t káº¿ hiá»‡n Ä‘áº¡i, lÃ m ná»•i báº­t ngÃ y hiá»‡n táº¡i.
+- Frontend: TrÃ¬nh bÃ y "Gá»£i Ã½ canh tÃ¡c hÃ´m nay" trá»±c quan hÆ¡n vá»›i icon to rÃµ (giá»t nÆ°á»›c, lÃ¡ cÃ¢y, con bá») náº±m gá»n trong cÃ¡c vÃ²ng trÃ²n tráº¯ng.
+- Frontend: Cáº£nh bÃ¡o thá»i tiáº¿t thiáº¿t káº¿ láº¡i vá»›i card ná»n vÃ ng nháº¡t `amber-50`, ná»™i dung rÃµ rÃ ng, dá»… nhÃ¬n, khÃ´ng chÃ³i máº¯t.
+- Frontend: NÃ¢ng cáº¥p biá»ƒu Ä‘á»“ "Diá»…n biáº¿n thá»i tiáº¿t" thÃ nh cÃ¡c thanh bar Ä‘Ã´i (nhiá»‡t Ä‘á»™ & lÆ°á»£ng mÆ°a) náº±m ngang xáº¿p ngay bÃªn cáº¡nh thá»© ngÃ y, tá»‘i giáº£n hÃ³a viá»‡c xem xu hÆ°á»›ng.
+- Frontend: Äá»“ng bá»™ mÃ u xanh dÆ°Æ¡ng nháº¡t (sky/blue) cho cÃ¡c thÃ´ng sá»‘ thá»i tiáº¿t vÃ  xanh lÃ¡ (emerald) cho nÃ´ng nghiá»‡p.
 
 ---
 
-## [2026-06-23] - Điều chỉnh trang Thời tiết theo hướng dashboard nông nghiệp thực tế.
+## [2026-06-23] - Äiá»u chá»‰nh trang Thá»i tiáº¿t theo hÆ°á»›ng dashboard nÃ´ng nghiá»‡p thá»±c táº¿.
 
 ### Changed
-- Frontend: Chuyển đổi giao diện trang `/weather` để giảm cảm giác "AI-generated UI" và giống với phần mềm quản lý nông nghiệp thực tế hơn.
-- Frontend: Bỏ các card nổi/gradient trang trí, thay bằng header gọn gàng giống trang "Nhật ký canh tác".
-- Frontend: Cấu trúc lại khối Thời tiết hiện tại thành một card thông tin duy nhất với bảng chỉ số rõ ràng.
-- Frontend: Thêm nhãn mức độ ưu tiên (Cao/Trung bình/Thấp) cho danh sách "Khuyến nghị canh tác".
-- Frontend: Thay đổi "Dự báo 5 ngày" từ dạng card to sang bảng dữ liệu (table) gọn gàng có cột gợi ý đi kèm.
-- Frontend: Cập nhật cảnh báo thời tiết thành list gọn nhẹ, loại bỏ các màu nền quá chói.
-- Frontend: Thay thế biểu đồ cũ bằng bảng "Xu hướng nhiệt độ & lượng mưa" dạng thanh mảnh, mang tính dữ liệu quản lý.
-- Frontend: Cập nhật `weatherMockData.js` với các từ vựng nghiệp vụ nông nghiệp sát thực tế (phun thuốc, nấm lá, bón phân vãi,...).
+- Frontend: Chuyá»ƒn Ä‘á»•i giao diá»‡n trang `/weather` Ä‘á»ƒ giáº£m cáº£m giÃ¡c "AI-generated UI" vÃ  giá»‘ng vá»›i pháº§n má»m quáº£n lÃ½ nÃ´ng nghiá»‡p thá»±c táº¿ hÆ¡n.
+- Frontend: Bá» cÃ¡c card ná»•i/gradient trang trÃ­, thay báº±ng header gá»n gÃ ng giá»‘ng trang "Nháº­t kÃ½ canh tÃ¡c".
+- Frontend: Cáº¥u trÃºc láº¡i khá»‘i Thá»i tiáº¿t hiá»‡n táº¡i thÃ nh má»™t card thÃ´ng tin duy nháº¥t vá»›i báº£ng chá»‰ sá»‘ rÃµ rÃ ng.
+- Frontend: ThÃªm nhÃ£n má»©c Ä‘á»™ Æ°u tiÃªn (Cao/Trung bÃ¬nh/Tháº¥p) cho danh sÃ¡ch "Khuyáº¿n nghá»‹ canh tÃ¡c".
+- Frontend: Thay Ä‘á»•i "Dá»± bÃ¡o 5 ngÃ y" tá»« dáº¡ng card to sang báº£ng dá»¯ liá»‡u (table) gá»n gÃ ng cÃ³ cá»™t gá»£i Ã½ Ä‘i kÃ¨m.
+- Frontend: Cáº­p nháº­t cáº£nh bÃ¡o thá»i tiáº¿t thÃ nh list gá»n nháº¹, loáº¡i bá» cÃ¡c mÃ u ná»n quÃ¡ chÃ³i.
+- Frontend: Thay tháº¿ biá»ƒu Ä‘á»“ cÅ© báº±ng báº£ng "Xu hÆ°á»›ng nhiá»‡t Ä‘á»™ & lÆ°á»£ng mÆ°a" dáº¡ng thanh máº£nh, mang tÃ­nh dá»¯ liá»‡u quáº£n lÃ½.
+- Frontend: Cáº­p nháº­t `weatherMockData.js` vá»›i cÃ¡c tá»« vá»±ng nghiá»‡p vá»¥ nÃ´ng nghiá»‡p sÃ¡t thá»±c táº¿ (phun thuá»‘c, náº¥m lÃ¡, bÃ³n phÃ¢n vÃ£i,...).
 
 ---
 
-## [2026-06-23] - Tinh chỉnh giao diện trang Thời tiết.
+## [2026-06-23] - Tinh chá»‰nh giao diá»‡n trang Thá»i tiáº¿t.
 
 ### Changed
-- Frontend: Thiết kế lại trang `/weather` gọn gàng và giống dashboard chuyên nghiệp hơn.
-- Frontend: Thu nhỏ Hero header, di chuyển thanh lọc lên cùng dòng hoặc liền kề.
-- Frontend: Chia layout 2 cột chính (7-5 hoặc 8-4): Cột trái rộng hiển thị Thời tiết hôm nay và Dự báo 5 ngày dạng lưới 5 ô; Cột phải hẹp hiển thị Cảnh báo thời tiết (dạng danh sách) và Gợi ý canh tác (dạng timeline).
-- Frontend: Biểu đồ được thu gọn chiều cao xuống mức tối thiểu nhưng vẫn rõ ràng.
-- Frontend: Chuẩn hóa font chữ, icon nhỏ vừa phải, màu sắc dịu nhẹ, tránh rối mắt. Cập nhật `weatherMockData.js` với danh sách cảnh báo nhiều dòng.
+- Frontend: Thiáº¿t káº¿ láº¡i trang `/weather` gá»n gÃ ng vÃ  giá»‘ng dashboard chuyÃªn nghiá»‡p hÆ¡n.
+- Frontend: Thu nhá» Hero header, di chuyá»ƒn thanh lá»c lÃªn cÃ¹ng dÃ²ng hoáº·c liá»n ká».
+- Frontend: Chia layout 2 cá»™t chÃ­nh (7-5 hoáº·c 8-4): Cá»™t trÃ¡i rá»™ng hiá»ƒn thá»‹ Thá»i tiáº¿t hÃ´m nay vÃ  Dá»± bÃ¡o 5 ngÃ y dáº¡ng lÆ°á»›i 5 Ã´; Cá»™t pháº£i háº¹p hiá»ƒn thá»‹ Cáº£nh bÃ¡o thá»i tiáº¿t (dáº¡ng danh sÃ¡ch) vÃ  Gá»£i Ã½ canh tÃ¡c (dáº¡ng timeline).
+- Frontend: Biá»ƒu Ä‘á»“ Ä‘Æ°á»£c thu gá»n chiá»u cao xuá»‘ng má»©c tá»‘i thiá»ƒu nhÆ°ng váº«n rÃµ rÃ ng.
+- Frontend: Chuáº©n hÃ³a font chá»¯, icon nhá» vá»«a pháº£i, mÃ u sáº¯c dá»‹u nháº¹, trÃ¡nh rá»‘i máº¯t. Cáº­p nháº­t `weatherMockData.js` vá»›i danh sÃ¡ch cáº£nh bÃ¡o nhiá»u dÃ²ng.
 
 ---
 
-## [2026-06-23] - Tạo giao diện trang Thời tiết với dữ liệu mẫu.
+## [2026-06-23] - Táº¡o giao diá»‡n trang Thá»i tiáº¿t vá»›i dá»¯ liá»‡u máº«u.
 
 ### Added
-- Frontend: Tạo trang `/weather` (component `WeatherPage.jsx`) với các phần: Hero header, 4 thẻ chỉ số nhanh, Bộ lọc, Thời tiết hôm nay, Dự báo 5 ngày, Gợi ý canh tác, Cảnh báo thời tiết, Biểu đồ.
-- Frontend: Tạo file `weatherMockData.js` chứa dữ liệu tĩnh mẫu cho trang Thời tiết (chưa gọi API thật).
-- Frontend: Cập nhật route `/weather` trong `App.jsx`.
-- Frontend: Cập nhật `Sidebar.jsx` để nối liên kết "Thời tiết" tới trang `/weather`.
+- Frontend: Táº¡o trang `/weather` (component `WeatherPage.jsx`) vá»›i cÃ¡c pháº§n: Hero header, 4 tháº» chá»‰ sá»‘ nhanh, Bá»™ lá»c, Thá»i tiáº¿t hÃ´m nay, Dá»± bÃ¡o 5 ngÃ y, Gá»£i Ã½ canh tÃ¡c, Cáº£nh bÃ¡o thá»i tiáº¿t, Biá»ƒu Ä‘á»“.
+- Frontend: Táº¡o file `weatherMockData.js` chá»©a dá»¯ liá»‡u tÄ©nh máº«u cho trang Thá»i tiáº¿t (chÆ°a gá»i API tháº­t).
+- Frontend: Cáº­p nháº­t route `/weather` trong `App.jsx`.
+- Frontend: Cáº­p nháº­t `Sidebar.jsx` Ä‘á»ƒ ná»‘i liÃªn káº¿t "Thá»i tiáº¿t" tá»›i trang `/weather`.
 
 ---
 
-## [2026-06-23] - Thêm sửa và xóa mềm Nhật ký canh tác.
+## [2026-06-23] - ThÃªm sá»­a vÃ  xÃ³a má»m Nháº­t kÃ½ canh tÃ¡c.
 
 ### Added
-- Backend: Thêm API `PUT /api/cultivation-areas/:cultivationAreaId/farming-logs/:logId` để cập nhật nhật ký canh tác.
-- Backend: Thêm API `PATCH /api/cultivation-areas/:cultivationAreaId/farming-logs/:logId/archive` để xóa mềm nhật ký canh tác.
-- Frontend: Bảng Nhật ký canh tác hiển thị dữ liệu thật và nối nút Sửa/Xóa.
-- Frontend: Nút Sửa tải dữ liệu lên form, đổi tiêu đề thành "Sửa nhật ký canh tác", tạm ẩn phần cập nhật ảnh và gửi PUT request khi lưu.
-- Frontend: Nút Xóa hiện hộp thoại xác nhận thân thiện, gửi PATCH archive và tải lại dữ liệu.
+- Backend: ThÃªm API `PUT /api/cultivation-areas/:cultivationAreaId/farming-logs/:logId` Ä‘á»ƒ cáº­p nháº­t nháº­t kÃ½ canh tÃ¡c.
+- Backend: ThÃªm API `PATCH /api/cultivation-areas/:cultivationAreaId/farming-logs/:logId/archive` Ä‘á»ƒ xÃ³a má»m nháº­t kÃ½ canh tÃ¡c.
+- Frontend: Báº£ng Nháº­t kÃ½ canh tÃ¡c hiá»ƒn thá»‹ dá»¯ liá»‡u tháº­t vÃ  ná»‘i nÃºt Sá»­a/XÃ³a.
+- Frontend: NÃºt Sá»­a táº£i dá»¯ liá»‡u lÃªn form, Ä‘á»•i tiÃªu Ä‘á» thÃ nh "Sá»­a nháº­t kÃ½ canh tÃ¡c", táº¡m áº©n pháº§n cáº­p nháº­t áº£nh vÃ  gá»­i PUT request khi lÆ°u.
+- Frontend: NÃºt XÃ³a hiá»‡n há»™p thoáº¡i xÃ¡c nháº­n thÃ¢n thiá»‡n, gá»­i PATCH archive vÃ  táº£i láº¡i dá»¯ liá»‡u.
 
 ---
 
-## [2026-06-22] - Sửa lỗi upload ảnh Cloudinary cho nhật ký canh tác.
+## [2026-06-22] - Sá»­a lá»—i upload áº£nh Cloudinary cho nháº­t kÃ½ canh tÃ¡c.
 
 ### Fixed
-- `backend/src/services/cloudinaryService.js`: Sửa lỗi upload stream của Cloudinary bằng cách import module `stream` của Node.js và sử dụng `stream.Readable` để tạo luồng thay cho `stream.end(buffer)`, giúp upload buffer ổn định hơn từ memoryStorage của multer.
+- `backend/src/services/cloudinaryService.js`: Sá»­a lá»—i upload stream cá»§a Cloudinary báº±ng cÃ¡ch import module `stream` cá»§a Node.js vÃ  sá»­ dá»¥ng `stream.Readable` Ä‘á»ƒ táº¡o luá»“ng thay cho `stream.end(buffer)`, giÃºp upload buffer á»•n Ä‘á»‹nh hÆ¡n tá»« memoryStorage cá»§a multer.
 
 ---
 
-## [2026-06-22] - Sửa lỗi banner Cloudinary còn hiển thị sau khi tạo nhật ký canh tác thành công.
+## [2026-06-22] - Sá»­a lá»—i banner Cloudinary cÃ²n hiá»ƒn thá»‹ sau khi táº¡o nháº­t kÃ½ canh tÃ¡c thÃ nh cÃ´ng.
 
 ### Fixed
-- `backend/src/controllers/farmingLog.controller.js`: Xóa điều kiện kiểm tra cứng `process.env.CLOUDINARY_CLOUD_NAME !== 'cloud_name_cua_ban'` để không chặn nếu file `.env` đã có đủ 3 biến cấu hình.
-- `frontend/src/components/farming-logs/FarmingLogForm.jsx`: Đảm bảo gọi `setSubmitError('')` trong block xử lý thành công trước khi callback `onSave` để clear sạch state lỗi.
+- `backend/src/controllers/farmingLog.controller.js`: XÃ³a Ä‘iá»u kiá»‡n kiá»ƒm tra cá»©ng `process.env.CLOUDINARY_CLOUD_NAME !== 'cloud_name_cua_ban'` Ä‘á»ƒ khÃ´ng cháº·n náº¿u file `.env` Ä‘Ã£ cÃ³ Ä‘á»§ 3 biáº¿n cáº¥u hÃ¬nh.
+- `frontend/src/components/farming-logs/FarmingLogForm.jsx`: Äáº£m báº£o gá»i `setSubmitError('')` trong block xá»­ lÃ½ thÃ nh cÃ´ng trÆ°á»›c khi callback `onSave` Ä‘á»ƒ clear sáº¡ch state lá»—i.
 
 ---
 
-## [2026-06-22] - Sửa lỗi đọc cấu hình Cloudinary khi upload ảnh nhật ký canh tác.
+## [2026-06-22] - Sá»­a lá»—i Ä‘á»c cáº¥u hÃ¬nh Cloudinary khi upload áº£nh nháº­t kÃ½ canh tÃ¡c.
 
 ### Fixed
-- `backend/src/config/cloudinary.js`: Thêm import `env.js` ở đầu file để đảm bảo `dotenv.config()` luôn chạy trước khi cấu hình `cloudinary.config()`. Khắc phục lỗi `process.env` bị `undefined` khiến server báo thiếu cấu hình dù file `.env` đã có.
-- `backend/src/server.js`: Đổi thứ tự import để `env.js` load trước `app.js`.
+- `backend/src/config/cloudinary.js`: ThÃªm import `env.js` á»Ÿ Ä‘áº§u file Ä‘á»ƒ Ä‘áº£m báº£o `dotenv.config()` luÃ´n cháº¡y trÆ°á»›c khi cáº¥u hÃ¬nh `cloudinary.config()`. Kháº¯c phá»¥c lá»—i `process.env` bá»‹ `undefined` khiáº¿n server bÃ¡o thiáº¿u cáº¥u hÃ¬nh dÃ¹ file `.env` Ä‘Ã£ cÃ³.
+- `backend/src/server.js`: Äá»•i thá»© tá»± import Ä‘á»ƒ `env.js` load trÆ°á»›c `app.js`.
 
 ---
 
-## [2026-06-22] - Thêm upload ảnh minh chứng khi tạo nhật ký canh tác.
+## [2026-06-22] - ThÃªm upload áº£nh minh chá»©ng khi táº¡o nháº­t kÃ½ canh tÃ¡c.
 
 
 ### Added
-- `backend/src/middlewares/uploadMiddleware.js`: Thêm `uploadFarmingLogImages` — multer `array('images', 5)`, cùng fileFilter và limit 5MB đã có, xử lý lỗi `LIMIT_FILE_SIZE` và `LIMIT_UNEXPECTED_FILE` tiếng Việt.
-- `backend/src/controllers/farmingLog.controller.js`: Thêm import `uploadImageBuffer`, `deleteImageByPublicId`. `createFarmingLog` kiểm tra `req.files`, upload từng ảnh lên Cloudinary folder `nong-tro-ai/farming-logs`, rollback ảnh đã upload nếu tạo bản ghi lỗi.
-- `backend/src/routes/farmingLog.routes.js`: Gắn `uploadFarmingLogImages` middleware trước `createFarmingLog` trên route `POST`.
+- `backend/src/middlewares/uploadMiddleware.js`: ThÃªm `uploadFarmingLogImages` â€” multer `array('images', 5)`, cÃ¹ng fileFilter vÃ  limit 5MB Ä‘Ã£ cÃ³, xá»­ lÃ½ lá»—i `LIMIT_FILE_SIZE` vÃ  `LIMIT_UNEXPECTED_FILE` tiáº¿ng Viá»‡t.
+- `backend/src/controllers/farmingLog.controller.js`: ThÃªm import `uploadImageBuffer`, `deleteImageByPublicId`. `createFarmingLog` kiá»ƒm tra `req.files`, upload tá»«ng áº£nh lÃªn Cloudinary folder `nong-tro-ai/farming-logs`, rollback áº£nh Ä‘Ã£ upload náº¿u táº¡o báº£n ghi lá»—i.
+- `backend/src/routes/farmingLog.routes.js`: Gáº¯n `uploadFarmingLogImages` middleware trÆ°á»›c `createFarmingLog` trÃªn route `POST`.
 
 ### Changed
 - `frontend/src/components/farming-logs/FarmingLogForm.jsx`:
-  - Bỏ UI "Chưa hỗ trợ upload thật", thay bằng input file thật + drop zone.
-  - Preview thumbnail ảnh đã chọn, nút X bỏ từng ảnh.
-  - Validate định dạng (JPG/PNG/WEBP), kích thước (≤ 5MB), số lượng (≤ 5) trên frontend trước khi submit.
-  - Gửi `FormData` khi có ảnh (multipart/form-data), gửi JSON khi không có ảnh — không set `Content-Type` thủ công.
-  - Nút đổi text: "Đang tải ảnh..." khi có ảnh, "Đang lưu..." khi không có.
-  - Revoke object URLs khi reset form hoặc hủy.
+  - Bá» UI "ChÆ°a há»— trá»£ upload tháº­t", thay báº±ng input file tháº­t + drop zone.
+  - Preview thumbnail áº£nh Ä‘Ã£ chá»n, nÃºt X bá» tá»«ng áº£nh.
+  - Validate Ä‘á»‹nh dáº¡ng (JPG/PNG/WEBP), kÃ­ch thÆ°á»›c (â‰¤ 5MB), sá»‘ lÆ°á»£ng (â‰¤ 5) trÃªn frontend trÆ°á»›c khi submit.
+  - Gá»­i `FormData` khi cÃ³ áº£nh (multipart/form-data), gá»­i JSON khi khÃ´ng cÃ³ áº£nh â€” khÃ´ng set `Content-Type` thá»§ cÃ´ng.
+  - NÃºt Ä‘á»•i text: "Äang táº£i áº£nh..." khi cÃ³ áº£nh, "Äang lÆ°u..." khi khÃ´ng cÃ³.
+  - Revoke object URLs khi reset form hoáº·c há»§y.
 - `frontend/src/components/farming-logs/FarmingLogTable.jsx`:
-  - Cột "Hình ảnh": hiển thị thumbnail nhỏ (32x32px) của ảnh đầu tiên từ `log._raw.images[0].secureUrl` nếu có.
-  - Badge hiển thị số ảnh dạng "N ảnh" thay vì chỉ số.
-  - Không có ảnh: hiển thị "—".
+  - Cá»™t "HÃ¬nh áº£nh": hiá»ƒn thá»‹ thumbnail nhá» (32x32px) cá»§a áº£nh Ä‘áº§u tiÃªn tá»« `log._raw.images[0].secureUrl` náº¿u cÃ³.
+  - Badge hiá»ƒn thá»‹ sá»‘ áº£nh dáº¡ng "N áº£nh" thay vÃ¬ chá»‰ sá»‘.
+  - KhÃ´ng cÃ³ áº£nh: hiá»ƒn thá»‹ "â€”".
 
 ---
 
-## [2026-06-22] - Nối form ghi nhật ký canh tác với API tạo dữ liệu thật.
+## [2026-06-22] - Ná»‘i form ghi nháº­t kÃ½ canh tÃ¡c vá»›i API táº¡o dá»¯ liá»‡u tháº­t.
 
 
 ### Changed
-- Cập nhật `frontend/src/components/farming-logs/FarmingLogForm.jsx`:
-  - Nhận prop `areas` (danh sách khu thật) và `defaultAreaId` từ page thay vì dùng SAMPLE_AREAS hardcode.
-  - Thêm mapping `ACTIVITY_TYPE_ENUM` (label tiếng Việt → API enum) trước khi gửi.
-  - `handleSubmit` gọi `POST /api/cultivation-areas/:cultivationAreaId/farming-logs` bằng `apiClient`.
-  - Thêm `isSubmitting` state: disable toàn bộ inputs và đổi nút thành `Loader2 + "Đang lưu..."` trong khi chờ.
-  - Thêm banner lỗi `submitError` dưới header form khi API trả lỗi.
-  - Validate đủ 4 trường bắt buộc trước khi gửi; lỗi hiện ngay dưới từng field.
-  - Sau khi API thành công: reset form, gọi `onSave()` để page reload bảng.
-  - Upload ảnh giữ nguyên UI placeholder, chưa gửi `images`.
-- Cập nhật `frontend/src/pages/FarmingLogsPage.jsx`:
-  - `handleSave` (sau khi form thành công): hiện toast "Tạo nhật ký canh tác thành công.", đóng form, gọi `fetchLogs` để bảng cập nhật ngay mà không reload trang.
-  - Truyền `areas` và `defaultAreaId={selectedAreaId}` xuống `FarmingLogForm`.
+- Cáº­p nháº­t `frontend/src/components/farming-logs/FarmingLogForm.jsx`:
+  - Nháº­n prop `areas` (danh sÃ¡ch khu tháº­t) vÃ  `defaultAreaId` tá»« page thay vÃ¬ dÃ¹ng SAMPLE_AREAS hardcode.
+  - ThÃªm mapping `ACTIVITY_TYPE_ENUM` (label tiáº¿ng Viá»‡t â†’ API enum) trÆ°á»›c khi gá»­i.
+  - `handleSubmit` gá»i `POST /api/cultivation-areas/:cultivationAreaId/farming-logs` báº±ng `apiClient`.
+  - ThÃªm `isSubmitting` state: disable toÃ n bá»™ inputs vÃ  Ä‘á»•i nÃºt thÃ nh `Loader2 + "Äang lÆ°u..."` trong khi chá».
+  - ThÃªm banner lá»—i `submitError` dÆ°á»›i header form khi API tráº£ lá»—i.
+  - Validate Ä‘á»§ 4 trÆ°á»ng báº¯t buá»™c trÆ°á»›c khi gá»­i; lá»—i hiá»‡n ngay dÆ°á»›i tá»«ng field.
+  - Sau khi API thÃ nh cÃ´ng: reset form, gá»i `onSave()` Ä‘á»ƒ page reload báº£ng.
+  - Upload áº£nh giá»¯ nguyÃªn UI placeholder, chÆ°a gá»­i `images`.
+- Cáº­p nháº­t `frontend/src/pages/FarmingLogsPage.jsx`:
+  - `handleSave` (sau khi form thÃ nh cÃ´ng): hiá»‡n toast "Táº¡o nháº­t kÃ½ canh tÃ¡c thÃ nh cÃ´ng.", Ä‘Ã³ng form, gá»i `fetchLogs` Ä‘á»ƒ báº£ng cáº­p nháº­t ngay mÃ  khÃ´ng reload trang.
+  - Truyá»n `areas` vÃ  `defaultAreaId={selectedAreaId}` xuá»‘ng `FarmingLogForm`.
 
 ---
 
-## [2026-06-22] - Nối trang Nhật ký canh tác với API lấy danh sách dữ liệu thật.
+## [2026-06-22] - Ná»‘i trang Nháº­t kÃ½ canh tÃ¡c vá»›i API láº¥y danh sÃ¡ch dá»¯ liá»‡u tháº­t.
 
 
 ### Changed
-- Cập nhật `frontend/src/pages/FarmingLogsPage.jsx`:
-  - Gọi `GET /api/cultivation-areas` khi mount để lấy danh sách khu canh tác thật, tự chọn khu đầu tiên.
-  - Gọi `GET /api/cultivation-areas/:cultivationAreaId/farming-logs` để lấy nhật ký thật từ MongoDB.
-  - Bỏ toàn bộ dữ liệu mẫu hardcode (`SAMPLE_LOGS`), bảng hiển thị dữ liệu thật.
-  - Filter Khu canh tác dùng danh sách thật từ API; Loại hoạt động, Từ ngày, Đến ngày gửi query đến backend khi bấm nút "Lọc".
-  - Loading state: skeleton 3 dòng trong bảng khi đang tải.
-  - Error state: banner đỏ thân thiện khi API lỗi.
-  - Empty state 2 trường hợp: (1) không có khu canh tác, (2) có khu nhưng chưa có nhật ký.
-  - Map `activityType` enum → tiếng Việt trước khi hiển thị.
-  - Format `activityDate` ISO → "dd/mm/yyyy HH:mm" hoặc "dd/mm/yyyy".
-  - Dùng `apiClient` có sẵn, không tạo axios mới.
+- Cáº­p nháº­t `frontend/src/pages/FarmingLogsPage.jsx`:
+  - Gá»i `GET /api/cultivation-areas` khi mount Ä‘á»ƒ láº¥y danh sÃ¡ch khu canh tÃ¡c tháº­t, tá»± chá»n khu Ä‘áº§u tiÃªn.
+  - Gá»i `GET /api/cultivation-areas/:cultivationAreaId/farming-logs` Ä‘á»ƒ láº¥y nháº­t kÃ½ tháº­t tá»« MongoDB.
+  - Bá» toÃ n bá»™ dá»¯ liá»‡u máº«u hardcode (`SAMPLE_LOGS`), báº£ng hiá»ƒn thá»‹ dá»¯ liá»‡u tháº­t.
+  - Filter Khu canh tÃ¡c dÃ¹ng danh sÃ¡ch tháº­t tá»« API; Loáº¡i hoáº¡t Ä‘á»™ng, Tá»« ngÃ y, Äáº¿n ngÃ y gá»­i query Ä‘áº¿n backend khi báº¥m nÃºt "Lá»c".
+  - Loading state: skeleton 3 dÃ²ng trong báº£ng khi Ä‘ang táº£i.
+  - Error state: banner Ä‘á» thÃ¢n thiá»‡n khi API lá»—i.
+  - Empty state 2 trÆ°á»ng há»£p: (1) khÃ´ng cÃ³ khu canh tÃ¡c, (2) cÃ³ khu nhÆ°ng chÆ°a cÃ³ nháº­t kÃ½.
+  - Map `activityType` enum â†’ tiáº¿ng Viá»‡t trÆ°á»›c khi hiá»ƒn thá»‹.
+  - Format `activityDate` ISO â†’ "dd/mm/yyyy HH:mm" hoáº·c "dd/mm/yyyy".
+  - DÃ¹ng `apiClient` cÃ³ sáºµn, khÃ´ng táº¡o axios má»›i.
 
 ### Notes
-- Nút Sửa và Xóa trong bảng chưa gọi API — placeholder `console.log` và toast thông báo.
-- Form ghi nhật ký bên phải chưa submit thật — sẽ nối API ở bước tiếp theo.
+- NÃºt Sá»­a vÃ  XÃ³a trong báº£ng chÆ°a gá»i API â€” placeholder `console.log` vÃ  toast thÃ´ng bÃ¡o.
+- Form ghi nháº­t kÃ½ bÃªn pháº£i chÆ°a submit tháº­t â€” sáº½ ná»‘i API á»Ÿ bÆ°á»›c tiáº¿p theo.
 
 ---
 
-## [2026-06-22] - Thêm API lấy danh sách nhật ký canh tác.
+## [2026-06-22] - ThÃªm API láº¥y danh sÃ¡ch nháº­t kÃ½ canh tÃ¡c.
 
 
 ### Added
-- Thêm `getFarmingLogs` vào `backend/src/controllers/farmingLog.controller.js`.
-  - Hỗ trợ phân trang (`page`, `limit`, tối đa 100 bản ghi/trang).
-  - Lọc theo `activityType` (nếu đúng enum), khoảng ngày `dateFrom`/`dateTo` (tự động set end-of-day cho dateTo).
-  - Tìm kiếm `keyword` theo regex không phân biệt hoa thường trên ba trường: `content`, `performer`, `note`.
-  - Sắp xếp: `activityDate` giảm dần → `createdAt` giảm dần.
-  - Chỉ trả bản ghi `archivedAt: null` (không xóa mềm).
-- Thêm route `GET /api/cultivation-areas/:cultivationAreaId/farming-logs` vào `backend/src/routes/farmingLog.routes.js`.
+- ThÃªm `getFarmingLogs` vÃ o `backend/src/controllers/farmingLog.controller.js`.
+  - Há»— trá»£ phÃ¢n trang (`page`, `limit`, tá»‘i Ä‘a 100 báº£n ghi/trang).
+  - Lá»c theo `activityType` (náº¿u Ä‘Ãºng enum), khoáº£ng ngÃ y `dateFrom`/`dateTo` (tá»± Ä‘á»™ng set end-of-day cho dateTo).
+  - TÃ¬m kiáº¿m `keyword` theo regex khÃ´ng phÃ¢n biá»‡t hoa thÆ°á»ng trÃªn ba trÆ°á»ng: `content`, `performer`, `note`.
+  - Sáº¯p xáº¿p: `activityDate` giáº£m dáº§n â†’ `createdAt` giáº£m dáº§n.
+  - Chá»‰ tráº£ báº£n ghi `archivedAt: null` (khÃ´ng xÃ³a má»m).
+- ThÃªm route `GET /api/cultivation-areas/:cultivationAreaId/farming-logs` vÃ o `backend/src/routes/farmingLog.routes.js`.
 
 ---
 
-## [2026-06-22] - Thêm backend API tạo nhật ký canh tác.
+## [2026-06-22] - ThÃªm backend API táº¡o nháº­t kÃ½ canh tÃ¡c.
 
 
 ### Added
-- Tạo model `FarmingLog` tại `backend/src/models/FarmingLog.js`, collection `farminglogs`.
+- Táº¡o model `FarmingLog` táº¡i `backend/src/models/FarmingLog.js`, collection `farminglogs`.
   - Fields: `user`, `cultivationArea`, `activityType` (enum), `activityDate`, `content`, `performer`, `note`, `images` (metadata array), `archivedAt`.
-  - 4 compound indexes đảm bảo truy vấn nhanh theo user + khu + ngày.
-  - `toJSON` transform chuẩn: `_id → id`, `__v → version`.
-- Tạo controller `createFarmingLog` tại `backend/src/controllers/farmingLog.controller.js`.
-  - Validate `activityType` (bắt buộc, đúng enum), `activityDate` (bắt buộc, parse Date), `content` (min 2 ký tự).
-  - `user` luôn lấy từ token JWT, `cultivationArea` từ URL params — không nhận từ body.
-  - Kiểm tra khu canh tác tồn tại, thuộc user, không bị archived trước khi tạo.
-  - Trả 404 rõ ràng tiếng Việt nếu không tìm thấy hoặc không có quyền.
-- Tạo route `POST /api/cultivation-areas/:cultivationAreaId/farming-logs` tại `backend/src/routes/farmingLog.routes.js`.
-- Mount route vào `backend/src/app.js`.
+  - 4 compound indexes Ä‘áº£m báº£o truy váº¥n nhanh theo user + khu + ngÃ y.
+  - `toJSON` transform chuáº©n: `_id â†’ id`, `__v â†’ version`.
+- Táº¡o controller `createFarmingLog` táº¡i `backend/src/controllers/farmingLog.controller.js`.
+  - Validate `activityType` (báº¯t buá»™c, Ä‘Ãºng enum), `activityDate` (báº¯t buá»™c, parse Date), `content` (min 2 kÃ½ tá»±).
+  - `user` luÃ´n láº¥y tá»« token JWT, `cultivationArea` tá»« URL params â€” khÃ´ng nháº­n tá»« body.
+  - Kiá»ƒm tra khu canh tÃ¡c tá»“n táº¡i, thuá»™c user, khÃ´ng bá»‹ archived trÆ°á»›c khi táº¡o.
+  - Tráº£ 404 rÃµ rÃ ng tiáº¿ng Viá»‡t náº¿u khÃ´ng tÃ¬m tháº¥y hoáº·c khÃ´ng cÃ³ quyá»n.
+- Táº¡o route `POST /api/cultivation-areas/:cultivationAreaId/farming-logs` táº¡i `backend/src/routes/farmingLog.routes.js`.
+- Mount route vÃ o `backend/src/app.js`.
 
 ### Security
-- Endpoint yêu cầu JWT (`protect` middleware).
-- Kiểm tra quyền sở hữu khu canh tác trước khi ghi nhật ký.
-- Client không thể tự set `user`, `cultivationArea`, `archivedAt`.
+- Endpoint yÃªu cáº§u JWT (`protect` middleware).
+- Kiá»ƒm tra quyá»n sá»Ÿ há»¯u khu canh tÃ¡c trÆ°á»›c khi ghi nháº­t kÃ½.
+- Client khÃ´ng thá»ƒ tá»± set `user`, `cultivationArea`, `archivedAt`.
 
 ---
 
-## [2026-06-22] - Polish nhẹ giao diện trang Nhật ký canh tác.
+## [2026-06-22] - Polish nháº¹ giao diá»‡n trang Nháº­t kÃ½ canh tÃ¡c.
 
 
 ### Changed
-- `FarmingLogTable.jsx`: Header bảng rõ hơn (nền `slate-100`, border đậm hơn), hover row dùng `emerald-50/40` nhẹ nhàng hơn.
-- `FarmingLogTable.jsx`: Nút Sửa/Xóa luôn hiện màu nền + border (xanh/đỏ nhẹ), opacity từ 30% → 100% khi hover row — nhìn rõ là có thể bấm.
-- `FarmingLogForm.jsx`: Thêm wrapper `Field` dùng chung để spacing giữa các field đồng đều (`space-y-4`).
-- `FarmingLogForm.jsx`: Body form có `overflow-y-auto` để scroll độc lập khi màn hình nhỏ, footer nút Hủy/Lưu cố định (`shrink-0`) không bị đẩy ra ngoài màn hình.
-- `FarmingLogForm.jsx`: Input nền trắng thay `slate-50`, viền rõ hơn khi focus.
-- `FarmingLogForm.jsx`: Badge "Chưa hỗ trợ upload thật" tone xuống xám nhạt, ít gây chú ý.
+- `FarmingLogTable.jsx`: Header báº£ng rÃµ hÆ¡n (ná»n `slate-100`, border Ä‘áº­m hÆ¡n), hover row dÃ¹ng `emerald-50/40` nháº¹ nhÃ ng hÆ¡n.
+- `FarmingLogTable.jsx`: NÃºt Sá»­a/XÃ³a luÃ´n hiá»‡n mÃ u ná»n + border (xanh/Ä‘á» nháº¹), opacity tá»« 30% â†’ 100% khi hover row â€” nhÃ¬n rÃµ lÃ  cÃ³ thá»ƒ báº¥m.
+- `FarmingLogForm.jsx`: ThÃªm wrapper `Field` dÃ¹ng chung Ä‘á»ƒ spacing giá»¯a cÃ¡c field Ä‘á»“ng Ä‘á»u (`space-y-4`).
+- `FarmingLogForm.jsx`: Body form cÃ³ `overflow-y-auto` Ä‘á»ƒ scroll Ä‘á»™c láº­p khi mÃ n hÃ¬nh nhá», footer nÃºt Há»§y/LÆ°u cá»‘ Ä‘á»‹nh (`shrink-0`) khÃ´ng bá»‹ Ä‘áº©y ra ngoÃ i mÃ n hÃ¬nh.
+- `FarmingLogForm.jsx`: Input ná»n tráº¯ng thay `slate-50`, viá»n rÃµ hÆ¡n khi focus.
+- `FarmingLogForm.jsx`: Badge "ChÆ°a há»— trá»£ upload tháº­t" tone xuá»‘ng xÃ¡m nháº¡t, Ã­t gÃ¢y chÃº Ã½.
 
 ---
 
-## [2026-06-22] - Thêm giao diện trang Nhật ký canh tác bằng dữ liệu mẫu.
+## [2026-06-22] - ThÃªm giao diá»‡n trang Nháº­t kÃ½ canh tÃ¡c báº±ng dá»¯ liá»‡u máº«u.
 
 
 ### Added
-- Trang `/farming-logs` với đầy đủ giao diện nhật ký canh tác (dữ liệu mẫu, chưa nối API).
-- Component `FarmingLogTable.jsx` tại `frontend/src/components/farming-logs/`: bảng hiển thị nhật ký với badge màu theo loại hoạt động, nút Sửa/Xóa hiện khi hover.
-- Component `FarmingLogForm.jsx` tại `frontend/src/components/farming-logs/`: panel form bên phải gồm chọn khu canh tác, grid loại hoạt động dạng button màu, ngày thực hiện, nội dung, người thực hiện, khu upload ảnh placeholder, ghi chú.
-- Bộ lọc 4 điều kiện: Khu canh tác, Loại hoạt động, Từ ngày, Đến ngày.
-- Sidebar: Đổi "Nhật ký" thành "Nhật ký canh tác", path `#` → `/farming-logs`.
-- Badge màu theo loại hoạt động: Bón phân (xanh lá), Tưới nước (xanh dương), Phun thuốc (cam), Kiểm tra sâu bệnh (đỏ), Làm cỏ (tím), Thu hoạch (emerald), Ghi chú/Khác (xám).
-- Responsive: Desktop — bảng trái, form bên phải khi mở; màn hình nhỏ — form xuống dưới.
+- Trang `/farming-logs` vá»›i Ä‘áº§y Ä‘á»§ giao diá»‡n nháº­t kÃ½ canh tÃ¡c (dá»¯ liá»‡u máº«u, chÆ°a ná»‘i API).
+- Component `FarmingLogTable.jsx` táº¡i `frontend/src/components/farming-logs/`: báº£ng hiá»ƒn thá»‹ nháº­t kÃ½ vá»›i badge mÃ u theo loáº¡i hoáº¡t Ä‘á»™ng, nÃºt Sá»­a/XÃ³a hiá»‡n khi hover.
+- Component `FarmingLogForm.jsx` táº¡i `frontend/src/components/farming-logs/`: panel form bÃªn pháº£i gá»“m chá»n khu canh tÃ¡c, grid loáº¡i hoáº¡t Ä‘á»™ng dáº¡ng button mÃ u, ngÃ y thá»±c hiá»‡n, ná»™i dung, ngÆ°á»i thá»±c hiá»‡n, khu upload áº£nh placeholder, ghi chÃº.
+- Bá»™ lá»c 4 Ä‘iá»u kiá»‡n: Khu canh tÃ¡c, Loáº¡i hoáº¡t Ä‘á»™ng, Tá»« ngÃ y, Äáº¿n ngÃ y.
+- Sidebar: Äá»•i "Nháº­t kÃ½" thÃ nh "Nháº­t kÃ½ canh tÃ¡c", path `#` â†’ `/farming-logs`.
+- Badge mÃ u theo loáº¡i hoáº¡t Ä‘á»™ng: BÃ³n phÃ¢n (xanh lÃ¡), TÆ°á»›i nÆ°á»›c (xanh dÆ°Æ¡ng), Phun thuá»‘c (cam), Kiá»ƒm tra sÃ¢u bá»‡nh (Ä‘á»), LÃ m cá» (tÃ­m), Thu hoáº¡ch (emerald), Ghi chÃº/KhÃ¡c (xÃ¡m).
+- Responsive: Desktop â€” báº£ng trÃ¡i, form bÃªn pháº£i khi má»Ÿ; mÃ n hÃ¬nh nhá» â€” form xuá»‘ng dÆ°á»›i.
 
 ### Notes
-- Chưa gọi API backend. Tất cả dữ liệu là mock/local.
-- Upload ảnh chỉ là placeholder, chưa kết nối Cloudinary.
-- Nút Sửa hiện tại chỉ log console, chờ nối API thật.
+- ChÆ°a gá»i API backend. Táº¥t cáº£ dá»¯ liá»‡u lÃ  mock/local.
+- Upload áº£nh chá»‰ lÃ  placeholder, chÆ°a káº¿t ná»‘i Cloudinary.
+- NÃºt Sá»­a hiá»‡n táº¡i chá»‰ log console, chá» ná»‘i API tháº­t.
 
 ---
 
-## [2026-06-22] - Thêm sửa và xóa mềm thu hoạch trên trang Chi phí & Thu hoạch.
+## [2026-06-22] - ThÃªm sá»­a vÃ  xÃ³a má»m thu hoáº¡ch trÃªn trang Chi phÃ­ & Thu hoáº¡ch.
 
 
 ### Added
-- Backend: `PUT /api/cultivation-areas/:cultivationAreaId/harvests/:harvestId` — cập nhật thu hoạch.
-- Backend: `PATCH /api/cultivation-areas/:cultivationAreaId/harvests/:harvestId/archive` — xóa mềm thu hoạch.
-- Frontend: Bảng Thu hoạch có nút Sửa (bút chì) và Xóa (thùng rác) xuất hiện khi hover từng dòng.
-- Nút Sửa mở lại `HarvestFormModal` với tiêu đề "Sửa thu hoạch", form điền sẵn dữ liệu cũ, nút Submit đổi thành "Cập nhật thu hoạch".
-- Nút Xóa hiện hộp confirm thân thiện, gọi PATCH archive rồi reload bảng và stats.
+- Backend: `PUT /api/cultivation-areas/:cultivationAreaId/harvests/:harvestId` â€” cáº­p nháº­t thu hoáº¡ch.
+- Backend: `PATCH /api/cultivation-areas/:cultivationAreaId/harvests/:harvestId/archive` â€” xÃ³a má»m thu hoáº¡ch.
+- Frontend: Báº£ng Thu hoáº¡ch cÃ³ nÃºt Sá»­a (bÃºt chÃ¬) vÃ  XÃ³a (thÃ¹ng rÃ¡c) xuáº¥t hiá»‡n khi hover tá»«ng dÃ²ng.
+- NÃºt Sá»­a má»Ÿ láº¡i `HarvestFormModal` vá»›i tiÃªu Ä‘á» "Sá»­a thu hoáº¡ch", form Ä‘iá»n sáºµn dá»¯ liá»‡u cÅ©, nÃºt Submit Ä‘á»•i thÃ nh "Cáº­p nháº­t thu hoáº¡ch".
+- NÃºt XÃ³a hiá»‡n há»™p confirm thÃ¢n thiá»‡n, gá»i PATCH archive rá»“i reload báº£ng vÃ  stats.
 
 ---
 
-## [2026-06-21] - Thêm sửa và xóa mềm chi phí trên trang Chi phí & Thu hoạch.
+## [2026-06-21] - ThÃªm sá»­a vÃ  xÃ³a má»m chi phÃ­ trÃªn trang Chi phÃ­ & Thu hoáº¡ch.
 
 ### Added
-- Backend: `PUT /api/cultivation-areas/:cultivationAreaId/expenses/:expenseId` — cập nhật chi phí.
-- Backend: `PATCH /api/cultivation-areas/:cultivationAreaId/expenses/:expenseId/archive` — xóa mềm chi phí.
-- Frontend: Bảng Chi phí có nút Sửa (bút chì) và Xóa (thùng rác) xuất hiện khi hover từng dòng.
-- Nút Sửa mở lại `ExpenseFormModal` với tiêu đề "Sửa chi phí", form điền sẵn dữ liệu cũ, nút Submit đổi thành "Cập nhật chi phí".
-- Nút Xóa hiện hộp confirm, gọi PATCH archive rồi reload bảng và stats.
+- Backend: `PUT /api/cultivation-areas/:cultivationAreaId/expenses/:expenseId` â€” cáº­p nháº­t chi phÃ­.
+- Backend: `PATCH /api/cultivation-areas/:cultivationAreaId/expenses/:expenseId/archive` â€” xÃ³a má»m chi phÃ­.
+- Frontend: Báº£ng Chi phÃ­ cÃ³ nÃºt Sá»­a (bÃºt chÃ¬) vÃ  XÃ³a (thÃ¹ng rÃ¡c) xuáº¥t hiá»‡n khi hover tá»«ng dÃ²ng.
+- NÃºt Sá»­a má»Ÿ láº¡i `ExpenseFormModal` vá»›i tiÃªu Ä‘á» "Sá»­a chi phÃ­", form Ä‘iá»n sáºµn dá»¯ liá»‡u cÅ©, nÃºt Submit Ä‘á»•i thÃ nh "Cáº­p nháº­t chi phÃ­".
+- NÃºt XÃ³a hiá»‡n há»™p confirm, gá»i PATCH archive rá»“i reload báº£ng vÃ  stats.
 
 ---
 
-## [2026-06-21] - Thêm modal ghi thu hoạch mới trên trang Chi phí & Thu hoạch.
+## [2026-06-21] - ThÃªm modal ghi thu hoáº¡ch má»›i trÃªn trang Chi phÃ­ & Thu hoáº¡ch.
 
 ### Added
-- Tạo component `HarvestFormModal.jsx` tại `frontend/src/components/costs/`.
-- Nhấn nút "+ Ghi thu hoạch" mở modal nhập liệu gồm: tiêu đề, ngày, sản lượng, đơn giá, chất lượng, thương lái.
-- Doanh thu tạm tính tự cập nhật real-time khi điền sản lượng/đơn giá.
-- Modal gửi `POST /api/cultivation-areas/:cultivationAreaId/harvests`, cập nhật bảng thu hoạch và stats ngay sau khi lưu.
+- Táº¡o component `HarvestFormModal.jsx` táº¡i `frontend/src/components/costs/`.
+- Nháº¥n nÃºt "+Â Ghi thu hoáº¡ch" má»Ÿ modal nháº­p liá»‡u gá»“m: tiÃªu Ä‘á», ngÃ y, sáº£n lÆ°á»£ng, Ä‘Æ¡n giÃ¡, cháº¥t lÆ°á»£ng, thÆ°Æ¡ng lÃ¡i.
+- Doanh thu táº¡m tÃ­nh tá»± cáº­p nháº­t real-time khi Ä‘iá»n sáº£n lÆ°á»£ng/Ä‘Æ¡n giÃ¡.
+- Modal gá»­i `POST /api/cultivation-areas/:cultivationAreaId/harvests`, cáº­p nháº­t báº£ng thu hoáº¡ch vÃ  stats ngay sau khi lÆ°u.
 
 ---
 
-## [2026-06-21] - Thêm tạo khu canh tác nhanh trong modal ghi chi phí.
+## [2026-06-21] - ThÃªm táº¡o khu canh tÃ¡c nhanh trong modal ghi chi phÃ­.
 
 ### Changed
-- Cập nhật `ExpenseFormModal.jsx`: thêm panel tạo khu canh tác nhanh ngay bên trong modal.
-- Sau khi tạo khu, dropdown tự chọn khu vừa tạo, không đóng modal ghi chi phí.
-- Thêm prop `onAreasRefresh` để đồng bộ lại danh sách khu canh tác trên trang sau khi tạo.
+- Cáº­p nháº­t `ExpenseFormModal.jsx`: thÃªm panel táº¡o khu canh tÃ¡c nhanh ngay bÃªn trong modal.
+- Sau khi táº¡o khu, dropdown tá»± chá»n khu vá»«a táº¡o, khÃ´ng Ä‘Ã³ng modal ghi chi phÃ­.
+- ThÃªm prop `onAreasRefresh` Ä‘á»ƒ Ä‘á»“ng bá»™ láº¡i danh sÃ¡ch khu canh tÃ¡c trÃªn trang sau khi táº¡o.
 
 ---
 
-## [2026-06-21] - Thêm modal ghi chi phí mới trên trang Chi phí & Thu hoạch.
+## [2026-06-21] - ThÃªm modal ghi chi phÃ­ má»›i trÃªn trang Chi phÃ­ & Thu hoáº¡ch.
 
 ### Added
-- Tạo component `ExpenseFormModal.jsx` tại `frontend/src/components/costs/`.
-- Nhấn nút "+ Ghi chi phí" trên trang /costs-harvests mở modal nhập liệu.
-- Modal gửi `POST /api/cultivation-areas/:cultivationAreaId/expenses` với dữ liệu thực, cập nhật bảng chi phí và stats ngay sau khi lưu.
+- Táº¡o component `ExpenseFormModal.jsx` táº¡i `frontend/src/components/costs/`.
+- Nháº¥n nÃºt "+Â Ghi chi phÃ­" trÃªn trang /costs-harvests má»Ÿ modal nháº­p liá»‡u.
+- Modal gá»­i `POST /api/cultivation-areas/:cultivationAreaId/expenses` vá»›i dá»¯ liá»‡u thá»±c, cáº­p nháº­t báº£ng chi phÃ­ vÃ  stats ngay sau khi lÆ°u.
 
 ---
 
-## [2026-06-21] - Sửa lỗi tải dữ liệu trên trang Chi phí & Thu hoạch.
+## [2026-06-21] - Sá»­a lá»—i táº£i dá»¯ liá»‡u trÃªn trang Chi phÃ­ & Thu hoáº¡ch.
 
 ### Fixed
-- Sửa tính tổng thống kê trang Chi phí & Thu hoạch từ dữ liệu thật (tính trực tiếp từ danh sách items để tránh lỗi summary).
-- Sửa lỗi sử dụng `apiClient.all` không hợp lệ (gây undefined function) thay bằng `Promise.all` khi tải dữ liệu chi phí và thu hoạch.
-- Thêm `console.error` chi tiết khi có lỗi gọi API để dễ dàng debug.
+- Sá»­a tÃ­nh tá»•ng thá»‘ng kÃª trang Chi phÃ­ & Thu hoáº¡ch tá»« dá»¯ liá»‡u tháº­t (tÃ­nh trá»±c tiáº¿p tá»« danh sÃ¡ch items Ä‘á»ƒ trÃ¡nh lá»—i summary).
+- Sá»­a lá»—i sá»­ dá»¥ng `apiClient.all` khÃ´ng há»£p lá»‡ (gÃ¢y undefined function) thay báº±ng `Promise.all` khi táº£i dá»¯ liá»‡u chi phÃ­ vÃ  thu hoáº¡ch.
+- ThÃªm `console.error` chi tiáº¿t khi cÃ³ lá»—i gá»i API Ä‘á»ƒ dá»… dÃ ng debug.
 
 ---
 
-## [2026-06-21] - Nối giao diện Chi phí & Thu hoạch với API thực.
+## [2026-06-21] - Ná»‘i giao diá»‡n Chi phÃ­ & Thu hoáº¡ch vá»›i API thá»±c.
 
 ### Changed
-- Cập nhật `CostsHarvestsPage.jsx` để fetch dữ liệu thực từ API danh sách khu canh tác, chi phí và thu hoạch.
-- Thay thế các giá trị tổng thống kê (chi phí, thu hoạch, doanh thu) bằng dữ liệu từ API.
-- Hỗ trợ format tiền tệ và ngày tháng, xử lý state loading, error và empty list.
+- Cáº­p nháº­t `CostsHarvestsPage.jsx` Ä‘á»ƒ fetch dá»¯ liá»‡u thá»±c tá»« API danh sÃ¡ch khu canh tÃ¡c, chi phÃ­ vÃ  thu hoáº¡ch.
+- Thay tháº¿ cÃ¡c giÃ¡ trá»‹ tá»•ng thá»‘ng kÃª (chi phÃ­, thu hoáº¡ch, doanh thu) báº±ng dá»¯ liá»‡u tá»« API.
+- Há»— trá»£ format tiá»n tá»‡ vÃ  ngÃ y thÃ¡ng, xá»­ lÃ½ state loading, error vÃ  empty list.
 
 ---
 
-## [2026-06-21] - Thêm API lấy danh sách thu hoạch theo khu canh tác.
+## [2026-06-21] - ThÃªm API láº¥y danh sÃ¡ch thu hoáº¡ch theo khu canh tÃ¡c.
 
 ### Added
-- Thêm API `GET /api/cultivation-areas/:cultivationAreaId/harvests` để lấy danh sách thu hoạch.
-- Hỗ trợ phân trang, lọc, tìm kiếm và tính tổng (`totalQuantity`, `totalRevenue`).
+- ThÃªm API `GET /api/cultivation-areas/:cultivationAreaId/harvests` Ä‘á»ƒ láº¥y danh sÃ¡ch thu hoáº¡ch.
+- Há»— trá»£ phÃ¢n trang, lá»c, tÃ¬m kiáº¿m vÃ  tÃ­nh tá»•ng (`totalQuantity`, `totalRevenue`).
 
 ---
 
-## [2026-06-21] - Thêm API tạo thu hoạch liên kết với khu canh tác.
+## [2026-06-21] - ThÃªm API táº¡o thu hoáº¡ch liÃªn káº¿t vá»›i khu canh tÃ¡c.
 
 ### Added
-- Thêm model `Harvest` cho module thu hoạch.
-- Thêm API `POST /api/cultivation-areas/:cultivationAreaId/harvests` để tạo thu hoạch.
-- Thêm logic tự động tính `totalRevenue` và kiểm tra hợp lệ dữ liệu cơ bản.
+- ThÃªm model `Harvest` cho module thu hoáº¡ch.
+- ThÃªm API `POST /api/cultivation-areas/:cultivationAreaId/harvests` Ä‘á»ƒ táº¡o thu hoáº¡ch.
+- ThÃªm logic tá»± Ä‘á»™ng tÃ­nh `totalRevenue` vÃ  kiá»ƒm tra há»£p lá»‡ dá»¯ liá»‡u cÆ¡ báº£n.
 
 ---
 
-## [2026-06-21] - Thêm API lấy danh sách chi phí theo khu canh tác.
+## [2026-06-21] - ThÃªm API láº¥y danh sÃ¡ch chi phÃ­ theo khu canh tÃ¡c.
 
 ### Added
-- Thêm API `GET /api/cultivation-areas/:cultivationAreaId/expenses` để lấy danh sách chi phí.
-- Hỗ trợ phân trang, lọc, tìm kiếm và tính tổng tiền (`totalAmount`).
+- ThÃªm API `GET /api/cultivation-areas/:cultivationAreaId/expenses` Ä‘á»ƒ láº¥y danh sÃ¡ch chi phÃ­.
+- Há»— trá»£ phÃ¢n trang, lá»c, tÃ¬m kiáº¿m vÃ  tÃ­nh tá»•ng tiá»n (`totalAmount`).
 
 ---
 
-## [2026-06-18] - Thêm backend tạo chi phí liên kết với khu canh tác.
+## [2026-06-18] - ThÃªm backend táº¡o chi phÃ­ liÃªn káº¿t vá»›i khu canh tÃ¡c.
 
 ### Added
-- Thêm model `Expense` cho module chi phí.
-- Thêm API `POST /api/cultivation-areas/:cultivationAreaId/expenses` để tạo chi phí.
-- Thêm logic kiểm tra quyền và trạng thái khu canh tác trước khi tạo chi phí.
+- ThÃªm model `Expense` cho module chi phÃ­.
+- ThÃªm API `POST /api/cultivation-areas/:cultivationAreaId/expenses` Ä‘á»ƒ táº¡o chi phÃ­.
+- ThÃªm logic kiá»ƒm tra quyá»n vÃ  tráº¡ng thÃ¡i khu canh tÃ¡c trÆ°á»›c khi táº¡o chi phÃ­.
 
 ---
 
-## [2026-06-15] - Thêm giao diện trang Chi phí & Thu hoạch với dữ liệu demo.
+## [2026-06-15] - ThÃªm giao diá»‡n trang Chi phÃ­ & Thu hoáº¡ch vá»›i dá»¯ liá»‡u demo.
 
 ### Added
-- Trang /costs-harvests với hero banner ảnh ruộng lúa thực tế.
-- 4 card thống kê: Tổng chi phí, Sản lượng, Doanh thu tạm tính, Lợi nhuận dự kiến.
-- Bộ lọc: tìm kiếm, lọc khu canh tác, loại giao dịch, tháng, trạng thái.
-- Bảng chi phí gần đây và bảng thu hoạch gần đây với dữ liệu demo.
-- Biểu đồ cột CSS chi phí vs doanh thu theo 6 tháng.
-- Section hiệu quả theo 3 khu canh tác (doanh thu, chi phí, lợi nhuận, tỷ suất).
+- Trang /costs-harvests vá»›i hero banner áº£nh ruá»™ng lÃºa thá»±c táº¿.
+- 4 card thá»‘ng kÃª: Tá»•ng chi phÃ­, Sáº£n lÆ°á»£ng, Doanh thu táº¡m tÃ­nh, Lá»£i nhuáº­n dá»± kiáº¿n.
+- Bá»™ lá»c: tÃ¬m kiáº¿m, lá»c khu canh tÃ¡c, loáº¡i giao dá»‹ch, thÃ¡ng, tráº¡ng thÃ¡i.
+- Báº£ng chi phÃ­ gáº§n Ä‘Ã¢y vÃ  báº£ng thu hoáº¡ch gáº§n Ä‘Ã¢y vá»›i dá»¯ liá»‡u demo.
+- Biá»ƒu Ä‘á»“ cá»™t CSS chi phÃ­ vs doanh thu theo 6 thÃ¡ng.
+- Section hiá»‡u quáº£ theo 3 khu canh tÃ¡c (doanh thu, chi phÃ­, lá»£i nhuáº­n, tá»· suáº¥t).
 
 ---
 
 
-## [2026-06-15] - Cập nhật sidebar: thay Mùa vụ bằng Chi phí & Thu hoạch và thêm trang placeholder.
+## [2026-06-15] - Cáº­p nháº­t sidebar: thay MÃ¹a vá»¥ báº±ng Chi phÃ­ & Thu hoáº¡ch vÃ  thÃªm trang placeholder.
 
 ### Changed
-- Gộp chức năng Mùa vụ, Chi phí, Thu hoạch lại thành một mục lớn Chi phí & Thu hoạch (đường dẫn /costs-harvests) trên Sidebar để tối giản thao tác, sử dụng icon Wallet.
-- Xóa các đường dẫn rời rạc cũ trên Sidebar.
+- Gá»™p chá»©c nÄƒng MÃ¹a vá»¥, Chi phÃ­, Thu hoáº¡ch láº¡i thÃ nh má»™t má»¥c lá»›n Chi phÃ­ & Thu hoáº¡ch (Ä‘Æ°á»ng dáº«n /costs-harvests) trÃªn Sidebar Ä‘á»ƒ tá»‘i giáº£n thao tÃ¡c, sá»­ dá»¥ng icon Wallet.
+- XÃ³a cÃ¡c Ä‘Æ°á»ng dáº«n rá»i ráº¡c cÅ© trÃªn Sidebar.
 
 ### Added
-- Tạo trang UI placeholder CostsHarvestsPage.jsx cho chức năng quản lý chi phí và thu hoạch.
+- Táº¡o trang UI placeholder CostsHarvestsPage.jsx cho chá»©c nÄƒng quáº£n lÃ½ chi phÃ­ vÃ  thu hoáº¡ch.
 
 ---
 
 
-## [2026-06-15] - Nâng cấp UI thẻ mùa vụ trong section danh sách mùa vụ.
+## [2026-06-15] - NÃ¢ng cáº¥p UI tháº» mÃ¹a vá»¥ trong section danh sÃ¡ch mÃ¹a vá»¥.
 
 ### Changed
-- Thêm 3 nút chức năng (Xem chi tiết, Sửa, Lưu trữ) vào thẻ mùa vụ ở trang danh sách chi tiết (hiện đang gắn alert placeholder).
-- Bổ sung logic tự động tính số ngày của khoảng thời gian mùa vụ dựa trên ngày bắt đầu và kết thúc dự kiến.
+- ThÃªm 3 nÃºt chá»©c nÄƒng (Xem chi tiáº¿t, Sá»­a, LÆ°u trá»¯) vÃ o tháº» mÃ¹a vá»¥ á»Ÿ trang danh sÃ¡ch chi tiáº¿t (hiá»‡n Ä‘ang gáº¯n alert placeholder).
+- Bá»• sung logic tá»± Ä‘á»™ng tÃ­nh sá»‘ ngÃ y cá»§a khoáº£ng thá»i gian mÃ¹a vá»¥ dá»±a trÃªn ngÃ y báº¯t Ä‘áº§u vÃ  káº¿t thÃºc dá»± kiáº¿n.
 
 ---
 
 
-## [2026-06-15] - Thêm section danh sách mùa vụ vào trang chi tiết khu canh tác.
+## [2026-06-15] - ThÃªm section danh sÃ¡ch mÃ¹a vá»¥ vÃ o trang chi tiáº¿t khu canh tÃ¡c.
 
 ### Added
-- Tạo component SeasonListSection dưới trang chi tiết để hiển thị danh sách mùa vụ từ API GET /api/cultivation-areas/:id/seasons.
-- Xây dựng layout responsive cho Card mùa vụ, bao gồm filter tìm kiếm cơ bản, empty state.
+- Táº¡o component SeasonListSection dÆ°á»›i trang chi tiáº¿t Ä‘á»ƒ hiá»ƒn thá»‹ danh sÃ¡ch mÃ¹a vá»¥ tá»« API GET /api/cultivation-areas/:id/seasons.
+- XÃ¢y dá»±ng layout responsive cho Card mÃ¹a vá»¥, bao gá»“m filter tÃ¬m kiáº¿m cÆ¡ báº£n, empty state.
 
 ---
 
 
-## [2026-06-15] - Thêm API lấy danh sách mùa vụ theo khu canh tác.
+## [2026-06-15] - ThÃªm API láº¥y danh sÃ¡ch mÃ¹a vá»¥ theo khu canh tÃ¡c.
 
 ### Added
-- Endpoint GET /api/cultivation-areas/:cultivationAreaId/seasons với đầy đủ các tính năng: phân trang, sắp xếp, tìm kiếm theo tên/mã, và lọc theo trạng thái/cây trồng, áp dụng nghiêm ngặt bảo mật chủ sở hữu.
+- Endpoint GET /api/cultivation-areas/:cultivationAreaId/seasons vá»›i Ä‘áº§y Ä‘á»§ cÃ¡c tÃ­nh nÄƒng: phÃ¢n trang, sáº¯p xáº¿p, tÃ¬m kiáº¿m theo tÃªn/mÃ£, vÃ  lá»c theo tráº¡ng thÃ¡i/cÃ¢y trá»“ng, Ã¡p dá»¥ng nghiÃªm ngáº·t báº£o máº­t chá»§ sá»Ÿ há»¯u.
 
 ---
 
 
-## [2026-06-15] - Thêm API tạo mùa vụ cho khu canh tác theo user đăng nhập.
+## [2026-06-15] - ThÃªm API táº¡o mÃ¹a vá»¥ cho khu canh tÃ¡c theo user Ä‘Äƒng nháº­p.
 
 ### Added
-- Endpoint POST /api/cultivation-areas/:cultivationAreaId/seasons cho phép tạo mùa vụ. Đã thêm đầy đủ validation thời gian, trạng thái và bảo mật quyền sở hữu khu canh tác.
+- Endpoint POST /api/cultivation-areas/:cultivationAreaId/seasons cho phÃ©p táº¡o mÃ¹a vá»¥. ÄÃ£ thÃªm Ä‘áº§y Ä‘á»§ validation thá»i gian, tráº¡ng thÃ¡i vÃ  báº£o máº­t quyá»n sá»Ÿ há»¯u khu canh tÃ¡c.
 
 ---
 
 
-## [2026-06-15] - Tạo model Season để chuẩn bị quản lý mùa vụ theo khu canh tác.
+## [2026-06-15] - Táº¡o model Season Ä‘á»ƒ chuáº©n bá»‹ quáº£n lÃ½ mÃ¹a vá»¥ theo khu canh tÃ¡c.
 
 ### Added
-- Tạo Mongoose model Season trong file ackend/src/models/Season.js với đầy đủ schema, validation logic và index nhằm quản lý các chiến dịch canh tác.
+- Táº¡o Mongoose model Season trong file ackend/src/models/Season.js vá»›i Ä‘áº§y Ä‘á»§ schema, validation logic vÃ  index nháº±m quáº£n lÃ½ cÃ¡c chiáº¿n dá»‹ch canh tÃ¡c.
 
 ---
 
 
-## [2026-06-15] - Fix nút sửa trên card khu canh tác và thêm xóa mềm khu canh tác.
+## [2026-06-15] - Fix nÃºt sá»­a trÃªn card khu canh tÃ¡c vÃ  thÃªm xÃ³a má»m khu canh tÃ¡c.
 
 ### Added
-- API PATCH /api/cultivation-areas/:id/archive cho phép xóa mềm khu canh tác (chuyển status thành archived).
+- API PATCH /api/cultivation-areas/:id/archive cho phÃ©p xÃ³a má»m khu canh tÃ¡c (chuyá»ƒn status thÃ nh archived).
 
 ### Fixed
-- Nút Sửa và Xóa trên card ở trang danh sách khu canh tác đã được gắn sự kiện chính xác, không bị đụng độ (click nhầm vào component cha) do đã thêm e.stopPropagation().
-- Cập nhật luồng xóa mềm: Có hộp thoại confirm an toàn, nếu thành công sẽ loại bỏ item khỏi danh sách hiển thị.
+- NÃºt Sá»­a vÃ  XÃ³a trÃªn card á»Ÿ trang danh sÃ¡ch khu canh tÃ¡c Ä‘Ã£ Ä‘Æ°á»£c gáº¯n sá»± kiá»‡n chÃ­nh xÃ¡c, khÃ´ng bá»‹ Ä‘á»¥ng Ä‘á»™ (click nháº§m vÃ o component cha) do Ä‘Ã£ thÃªm e.stopPropagation().
+- Cáº­p nháº­t luá»“ng xÃ³a má»m: CÃ³ há»™p thoáº¡i confirm an toÃ n, náº¿u thÃ nh cÃ´ng sáº½ loáº¡i bá» item khá»i danh sÃ¡ch hiá»ƒn thá»‹.
 
 ---
 
 
-## [2026-06-15] - Fix điều hướng và submit chỉnh sửa khu canh tác.
+## [2026-06-15] - Fix Ä‘iá»u hÆ°á»›ng vÃ  submit chá»‰nh sá»­a khu canh tÃ¡c.
 
 ### Fixed
-- Cập nhật nút Chỉnh sửa ở trang chi tiết ưu tiên sử dụng rea._id || area.id để navigate chính xác sang màn hình chỉnh sửa.
-- Kiểm tra lại toàn bộ component và route, xác nhận luồng submit hoạt động trơn tru sau khi fix lỗi validation.
+- Cáº­p nháº­t nÃºt Chá»‰nh sá»­a á»Ÿ trang chi tiáº¿t Æ°u tiÃªn sá»­ dá»¥ng rea._id || area.id Ä‘á»ƒ navigate chÃ­nh xÃ¡c sang mÃ n hÃ¬nh chá»‰nh sá»­a.
+- Kiá»ƒm tra láº¡i toÃ n bá»™ component vÃ  route, xÃ¡c nháº­n luá»“ng submit hoáº¡t Ä‘á»™ng trÆ¡n tru sau khi fix lá»—i validation.
 
 ---
 
 
-## [2026-06-15] - Fix trang chỉnh sửa khu canh tác gửi request PUT khi lưu.
+## [2026-06-15] - Fix trang chá»‰nh sá»­a khu canh tÃ¡c gá»­i request PUT khi lÆ°u.
 
 ### Fixed
-- Cập nhật hàm alidate trong CultivationAreaEditPage.jsx để ép kiểu String trước khi gọi .trim(), ngăn chặn lỗi runtime Javascript văng ngầm (khiến request API không được gửi đi).
-- Bọc luồng parse tọa độ coordinates vào khối 	ry...catch an toàn.
-- Đảm bảo request gửi bằng form-data thành công.
+- Cáº­p nháº­t hÃ m alidate trong CultivationAreaEditPage.jsx Ä‘á»ƒ Ã©p kiá»ƒu String trÆ°á»›c khi gá»i .trim(), ngÄƒn cháº·n lá»—i runtime Javascript vÄƒng ngáº§m (khiáº¿n request API khÃ´ng Ä‘Æ°á»£c gá»­i Ä‘i).
+- Bá»c luá»“ng parse tá»a Ä‘á»™ coordinates vÃ o khá»‘i 	ry...catch an toÃ n.
+- Äáº£m báº£o request gá»­i báº±ng form-data thÃ nh cÃ´ng.
 
 ---
 
 
-## [2026-06-15] - Fix luồng chỉnh sửa khu canh tác từ frontend đến API cập nhật.
+## [2026-06-15] - Fix luá»“ng chá»‰nh sá»­a khu canh tÃ¡c tá»« frontend Ä‘áº¿n API cáº­p nháº­t.
 
 ### Fixed
-- Frontend: Sửa lỗi cấu hình Content-Type: multipart/form-data thủ công cho Axios khiến boundary của form bị mất, dẫn đến backend nhận dữ liệu bị rỗng khi gọi API Create/Update.
-- Bỏ qua override headers trên request PUT và POST liên quan đến FormData trong CultivationAreaEditPage.jsx và CultivationAreaCreatePage.jsx.
-- Frontend: Thêm cơ chế kiểm tra safety render cho ormData trước khi hiển thị form.
+- Frontend: Sá»­a lá»—i cáº¥u hÃ¬nh Content-Type: multipart/form-data thá»§ cÃ´ng cho Axios khiáº¿n boundary cá»§a form bá»‹ máº¥t, dáº«n Ä‘áº¿n backend nháº­n dá»¯ liá»‡u bá»‹ rá»—ng khi gá»i API Create/Update.
+- Bá» qua override headers trÃªn request PUT vÃ  POST liÃªn quan Ä‘áº¿n FormData trong CultivationAreaEditPage.jsx vÃ  CultivationAreaCreatePage.jsx.
+- Frontend: ThÃªm cÆ¡ cháº¿ kiá»ƒm tra safety render cho ormData trÆ°á»›c khi hiá»ƒn thá»‹ form.
 
 ---
 
 
-## [2026-06-15] - Thêm trang chỉnh sửa khu canh tác và nối API cập nhật.
+## [2026-06-15] - ThÃªm trang chá»‰nh sá»­a khu canh tÃ¡c vÃ  ná»‘i API cáº­p nháº­t.
 
 ### Added
-- Frontend: Tạo trang CultivationAreaEditPage.jsx tại route /cultivation-areas/:id/edit.
-- Frontend: Mở khóa nút chỉnh sửa tại trang chi tiết để điều hướng đến trang chỉnh sửa.
-- Kết nối form tạo khu canh tác cũ (CultivationAreaForm) để đổ dữ liệu sửa từ API GET.
-- Cập nhật hàm xử lý submit để nối dữ liệu (gồm cả upload thay ảnh) vào API PUT /api/cultivation-areas/:id.
+- Frontend: Táº¡o trang CultivationAreaEditPage.jsx táº¡i route /cultivation-areas/:id/edit.
+- Frontend: Má»Ÿ khÃ³a nÃºt chá»‰nh sá»­a táº¡i trang chi tiáº¿t Ä‘á»ƒ Ä‘iá»u hÆ°á»›ng Ä‘áº¿n trang chá»‰nh sá»­a.
+- Káº¿t ná»‘i form táº¡o khu canh tÃ¡c cÅ© (CultivationAreaForm) Ä‘á»ƒ Ä‘á»• dá»¯ liá»‡u sá»­a tá»« API GET.
+- Cáº­p nháº­t hÃ m xá»­ lÃ½ submit Ä‘á»ƒ ná»‘i dá»¯ liá»‡u (gá»“m cáº£ upload thay áº£nh) vÃ o API PUT /api/cultivation-areas/:id.
 
 ---
 
 
-## [2026-06-15] - Thêm API cập nhật khu canh tác với hỗ trợ thay ảnh Cloudinary.
+## [2026-06-15] - ThÃªm API cáº­p nháº­t khu canh tÃ¡c vá»›i há»— trá»£ thay áº£nh Cloudinary.
 
 ### Added
-- Backend: Thêm updateCultivationArea controller.
-- Backend: Thêm route PUT /api/cultivation-areas/:id có auth và upload middleware.
-- Upload ảnh mới, lưu metadata, tự động xóa ảnh cũ trên Cloudinary.
-- Rollback xóa ảnh mới nếu lỗi DB.
+- Backend: ThÃªm updateCultivationArea controller.
+- Backend: ThÃªm route PUT /api/cultivation-areas/:id cÃ³ auth vÃ  upload middleware.
+- Upload áº£nh má»›i, lÆ°u metadata, tá»± Ä‘á»™ng xÃ³a áº£nh cÅ© trÃªn Cloudinary.
+- Rollback xÃ³a áº£nh má»›i náº¿u lá»—i DB.
 
 ---
 
 
-## [2026-06-15] - Thêm trang chi tiết khu canh tác lấy dữ liệu từ API.
+## [2026-06-15] - ThÃªm trang chi tiáº¿t khu canh tÃ¡c láº¥y dá»¯ liá»‡u tá»« API.
 
 ### Added
-- Frontend: Tạo trang CultivationAreaDetailPage.jsx tại route /cultivation-areas/:id.
-- Frontend: Gọi API GET /api/cultivation-areas/:id để lấy và hiển thị chi tiết thông tin mùa vụ.
-- Frontend: Thêm các trạng thái loading, lỗi (401, 404, server error).
-- Cập nhật App.jsx và CultivationAreaListPage.jsx để điều hướng khi nhấn vào thẻ khu canh tác.
+- Frontend: Táº¡o trang CultivationAreaDetailPage.jsx táº¡i route /cultivation-areas/:id.
+- Frontend: Gá»i API GET /api/cultivation-areas/:id Ä‘á»ƒ láº¥y vÃ  hiá»ƒn thá»‹ chi tiáº¿t thÃ´ng tin mÃ¹a vá»¥.
+- Frontend: ThÃªm cÃ¡c tráº¡ng thÃ¡i loading, lá»—i (401, 404, server error).
+- Cáº­p nháº­t App.jsx vÃ  CultivationAreaListPage.jsx Ä‘á»ƒ Ä‘iá»u hÆ°á»›ng khi nháº¥n vÃ o tháº» khu canh tÃ¡c.
 
 ---
 
 
-## [2026-06-14] - Thêm API xem chi tiết khu canh tác theo user đăng nhập.
+## [2026-06-14] - ThÃªm API xem chi tiáº¿t khu canh tÃ¡c theo user Ä‘Äƒng nháº­p.
 
 ### Added
-- Thêm `getCultivationAreaById` xử lý `GET /api/cultivation-areas/:id`.
-- Bảo mật: Yêu cầu token, bắt buộc khu canh tác phải thuộc quyền sở hữu của user (`user: req.user._id`). Nếu không thuộc hoặc không tồn tại sẽ ẩn và trả lỗi 404.
-- Kiểm tra hợp lệ MongoDB ObjectId cho param `:id`, trả về 400 nếu sai định dạng.
+- ThÃªm `getCultivationAreaById` xá»­ lÃ½ `GET /api/cultivation-areas/:id`.
+- Báº£o máº­t: YÃªu cáº§u token, báº¯t buá»™c khu canh tÃ¡c pháº£i thuá»™c quyá»n sá»Ÿ há»¯u cá»§a user (`user: req.user._id`). Náº¿u khÃ´ng thuá»™c hoáº·c khÃ´ng tá»“n táº¡i sáº½ áº©n vÃ  tráº£ lá»—i 404.
+- Kiá»ƒm tra há»£p lá»‡ MongoDB ObjectId cho param `:id`, tráº£ vá» 400 náº¿u sai Ä‘á»‹nh dáº¡ng.
 
 ---
 
-## [2026-06-14] - Nối trang danh sách khu canh tác với API backend.
+## [2026-06-14] - Ná»‘i trang danh sÃ¡ch khu canh tÃ¡c vá»›i API backend.
 
 ### Changed
-- Cập nhật `frontend/src/pages/CultivationAreaListPage.jsx` sử dụng hook `useEffect` và `apiClient` để fetch dữ liệu thay vì dùng `MOCK_AREAS`.
-- Hiển thị đúng các trạng thái "Loading", báo lỗi (bao gồm lỗi 401 Session và lỗi Network), và màn hình Empty State thân thiện nếu chưa có khu canh tác.
-- Tự động fallback ảnh nếu không có ảnh tải lên qua Cloudinary.
-- Cập nhật `CultivationAreaCard.jsx` hiển thị đúng tiếng Việt cho Cây trồng, Giai đoạn hiện tại, và bổ sung dòng hiển thị thông tin nâng cao (Ngày bắt đầu, Thu hoạch dự kiến, Số lượng cây).
+- Cáº­p nháº­t `frontend/src/pages/CultivationAreaListPage.jsx` sá»­ dá»¥ng hook `useEffect` vÃ  `apiClient` Ä‘á»ƒ fetch dá»¯ liá»‡u thay vÃ¬ dÃ¹ng `MOCK_AREAS`.
+- Hiá»ƒn thá»‹ Ä‘Ãºng cÃ¡c tráº¡ng thÃ¡i "Loading", bÃ¡o lá»—i (bao gá»“m lá»—i 401 Session vÃ  lá»—i Network), vÃ  mÃ n hÃ¬nh Empty State thÃ¢n thiá»‡n náº¿u chÆ°a cÃ³ khu canh tÃ¡c.
+- Tá»± Ä‘á»™ng fallback áº£nh náº¿u khÃ´ng cÃ³ áº£nh táº£i lÃªn qua Cloudinary.
+- Cáº­p nháº­t `CultivationAreaCard.jsx` hiá»ƒn thá»‹ Ä‘Ãºng tiáº¿ng Viá»‡t cho CÃ¢y trá»“ng, Giai Ä‘oáº¡n hiá»‡n táº¡i, vÃ  bá»• sung dÃ²ng hiá»ƒn thá»‹ thÃ´ng tin nÃ¢ng cao (NgÃ y báº¯t Ä‘áº§u, Thu hoáº¡ch dá»± kiáº¿n, Sá»‘ lÆ°á»£ng cÃ¢y).
 
 ---
 
-## [2026-06-14] - Thêm API lấy danh sách khu canh tác theo user đăng nhập.
+## [2026-06-14] - ThÃªm API láº¥y danh sÃ¡ch khu canh tÃ¡c theo user Ä‘Äƒng nháº­p.
 
 ### Added
-- Thêm logic `getCultivationAreas` xử lý API `GET /api/cultivation-areas`.
-- Hỗ trợ phân trang (`page`, `limit`), sắp xếp (`sort`), tìm kiếm theo tên hoặc địa điểm (`search`), lọc theo trạng thái (`status`, `cropType`, `currentStage`).
-- Trả về format chuẩn bao gồm data `items` và `pagination`.
-- Bảo mật trả về đúng data của người dùng thông qua Token (ẩn đi các bản ghi đã archived mặc định).
+- ThÃªm logic `getCultivationAreas` xá»­ lÃ½ API `GET /api/cultivation-areas`.
+- Há»— trá»£ phÃ¢n trang (`page`, `limit`), sáº¯p xáº¿p (`sort`), tÃ¬m kiáº¿m theo tÃªn hoáº·c Ä‘á»‹a Ä‘iá»ƒm (`search`), lá»c theo tráº¡ng thÃ¡i (`status`, `cropType`, `currentStage`).
+- Tráº£ vá» format chuáº©n bao gá»“m data `items` vÃ  `pagination`.
+- Báº£o máº­t tráº£ vá» Ä‘Ãºng data cá»§a ngÆ°á»i dÃ¹ng thÃ´ng qua Token (áº©n Ä‘i cÃ¡c báº£n ghi Ä‘Ã£ archived máº·c Ä‘á»‹nh).
 
 ---
 
-## [2026-06-14] - Sửa lỗi hiển thị tiếng Việt trên component Tóm tắt thông tin khu canh tác.
+## [2026-06-14] - Sá»­a lá»—i hiá»ƒn thá»‹ tiáº¿ng Viá»‡t trÃªn component TÃ³m táº¯t thÃ´ng tin khu canh tÃ¡c.
 
 ### Fixed
-- Cập nhật `frontend/src/components/cultivation/CultivationFormSummary.jsx` sử dụng logic lookup `getOptionLabel` để hiển thị nhãn tiếng Việt đúng chuẩn từ mã value (ví dụ `durian` -> Sầu riêng) thay vì báo `Chưa chọn`.
+- Cáº­p nháº­t `frontend/src/components/cultivation/CultivationFormSummary.jsx` sá»­ dá»¥ng logic lookup `getOptionLabel` Ä‘á»ƒ hiá»ƒn thá»‹ nhÃ£n tiáº¿ng Viá»‡t Ä‘Ãºng chuáº©n tá»« mÃ£ value (vÃ­ dá»¥ `durian` -> Sáº§u riÃªng) thay vÃ¬ bÃ¡o `ChÆ°a chá»n`.
 
 ---
 
-## [2026-06-14] - Nối form tạo khu canh tác với API backend.
+## [2026-06-14] - Ná»‘i form táº¡o khu canh tÃ¡c vá»›i API backend.
 
 ### Changed
-- Cập nhật frontend options (`cropType`, `currentStage`, `waterSource`, `farmingMethod`) khớp chuẩn với cấu trúc backend enum trong file `CultivationAreaForm.jsx`.
-- Nối API thực trong trang `CultivationAreaCreatePage.jsx`: gửi file qua `FormData` kèm thông tin khu canh tác tới POST `/api/cultivation-areas`.
-- Hiển thị phản hồi loading state (disable nút) và xử lý hiển thị lỗi từ API chi tiết.
+- Cáº­p nháº­t frontend options (`cropType`, `currentStage`, `waterSource`, `farmingMethod`) khá»›p chuáº©n vá»›i cáº¥u trÃºc backend enum trong file `CultivationAreaForm.jsx`.
+- Ná»‘i API thá»±c trong trang `CultivationAreaCreatePage.jsx`: gá»­i file qua `FormData` kÃ¨m thÃ´ng tin khu canh tÃ¡c tá»›i POST `/api/cultivation-areas`.
+- Hiá»ƒn thá»‹ pháº£n há»“i loading state (disable nÃºt) vÃ  xá»­ lÃ½ hiá»ƒn thá»‹ lá»—i tá»« API chi tiáº¿t.
 
 ---
 
-## [2026-06-14] - Thêm API tạo mới khu canh tác với hỗ trợ upload ảnh Cloudinary.
+## [2026-06-14] - ThÃªm API táº¡o má»›i khu canh tÃ¡c vá»›i há»— trá»£ upload áº£nh Cloudinary.
 
 ### Added
-- Thêm controller `backend/src/controllers/cultivationArea.controller.js` với chức năng tạo khu canh tác.
-- Thêm route `POST /api/cultivation-areas` vào `backend/src/routes/cultivationArea.routes.js` và mount vào `app.js`.
-- Endpoint hỗ trợ nhận data `application/json` hoặc `multipart/form-data`.
-- Upload ảnh qua Cloudinary nếu có file đính kèm, hỗ trợ xóa ảnh tạm nếu database lưu lỗi.
-- Đảm bảo tính bảo mật (lấy User từ token JWT, ép cứng `status: active`, loại bỏ quyền thay đổi các field đặc biệt).
+- ThÃªm controller `backend/src/controllers/cultivationArea.controller.js` vá»›i chá»©c nÄƒng táº¡o khu canh tÃ¡c.
+- ThÃªm route `POST /api/cultivation-areas` vÃ o `backend/src/routes/cultivationArea.routes.js` vÃ  mount vÃ o `app.js`.
+- Endpoint há»— trá»£ nháº­n data `application/json` hoáº·c `multipart/form-data`.
+- Upload áº£nh qua Cloudinary náº¿u cÃ³ file Ä‘Ã­nh kÃ¨m, há»— trá»£ xÃ³a áº£nh táº¡m náº¿u database lÆ°u lá»—i.
+- Äáº£m báº£o tÃ­nh báº£o máº­t (láº¥y User tá»« token JWT, Ã©p cá»©ng `status: active`, loáº¡i bá» quyá»n thay Ä‘á»•i cÃ¡c field Ä‘áº·c biá»‡t).
 
 ---
 
-## [2026-06-14] - Cấu hình Cloudinary và Multer middleware để chuẩn bị upload ảnh khu canh tác.
+## [2026-06-14] - Cáº¥u hÃ¬nh Cloudinary vÃ  Multer middleware Ä‘á»ƒ chuáº©n bá»‹ upload áº£nh khu canh tÃ¡c.
 
 ### Added
-- Cài đặt `cloudinary` và `multer`.
-- Thêm cấu trúc config cho Cloudinary `backend/src/config/cloudinary.js`.
-- Thêm upload middleware giới hạn ảnh 5MB, format JPG/PNG/WEBP tại `backend/src/middlewares/uploadMiddleware.js`.
-- Thêm Cloudinary service tại `backend/src/services/cloudinaryService.js` để upload stream từ buffer và delete ảnh.
+- CÃ i Ä‘áº·t `cloudinary` vÃ  `multer`.
+- ThÃªm cáº¥u trÃºc config cho Cloudinary `backend/src/config/cloudinary.js`.
+- ThÃªm upload middleware giá»›i háº¡n áº£nh 5MB, format JPG/PNG/WEBP táº¡i `backend/src/middlewares/uploadMiddleware.js`.
+- ThÃªm Cloudinary service táº¡i `backend/src/services/cloudinaryService.js` Ä‘á»ƒ upload stream tá»« buffer vÃ  delete áº£nh.
 
 ---
 
-## [2026-06-14] - Tạo Mongoose model CultivationArea cho module Khu canh tác.
+## [2026-06-14] - Táº¡o Mongoose model CultivationArea cho module Khu canh tÃ¡c.
 
 ### Added
-- Tạo model `CultivationArea` tại `backend/src/models/CultivationArea.js` với đầy đủ cấu trúc dữ liệu theo spec, schema methods và middlewares.
+- Táº¡o model `CultivationArea` táº¡i `backend/src/models/CultivationArea.js` vá»›i Ä‘áº§y Ä‘á»§ cáº¥u trÃºc dá»¯ liá»‡u theo spec, schema methods vÃ  middlewares.
 
 ---
 
-## [2026-06-14] - Thiết kế dữ liệu và API contract production-ready cho module Khu canh tác.
+## [2026-06-14] - Thiáº¿t káº¿ dá»¯ liá»‡u vÃ  API contract production-ready cho module Khu canh tÃ¡c.
 
 ### Changed
-- Cập nhật schema `cultivation_areas` trong `docs/DATABASE.md`: thêm `user` (ref User), chuẩn hóa diện tích `areaSizeM2`, `image` object để lưu metadata từ Cloudinary, `archivedAt`, `version`, và các index cần thiết.
-- Cập nhật contract API Khu canh tác trong `docs/API_SPEC.md`: ràng buộc bắt buộc login, lấy `userId` từ token, kiểm tra quyền sở hữu (chỉ xem/sửa/xóa dữ liệu của mình), hỗ trợ `multipart/form-data` cho upload ảnh, và dùng soft-delete cho thao tác DELETE.
+- Cáº­p nháº­t schema `cultivation_areas` trong `docs/DATABASE.md`: thÃªm `user` (ref User), chuáº©n hÃ³a diá»‡n tÃ­ch `areaSizeM2`, `image` object Ä‘á»ƒ lÆ°u metadata tá»« Cloudinary, `archivedAt`, `version`, vÃ  cÃ¡c index cáº§n thiáº¿t.
+- Cáº­p nháº­t contract API Khu canh tÃ¡c trong `docs/API_SPEC.md`: rÃ ng buá»™c báº¯t buá»™c login, láº¥y `userId` tá»« token, kiá»ƒm tra quyá»n sá»Ÿ há»¯u (chá»‰ xem/sá»­a/xÃ³a dá»¯ liá»‡u cá»§a mÃ¬nh), há»— trá»£ `multipart/form-data` cho upload áº£nh, vÃ  dÃ¹ng soft-delete cho thao tÃ¡c DELETE.
 
 ---
 
-## [2026-06-14] - Khởi tạo tài liệu nền cho đồ án
+## [2026-06-14] - Khá»Ÿi táº¡o tÃ i liá»‡u ná»n cho Ä‘á»“ Ã¡n
 
 ### Added
 
-* Thêm tài liệu yêu cầu sản phẩm `docs/PRD.md`.
-* Thêm tài liệu kiến trúc hệ thống `docs/ARCHITECTURE.md`.
-* Thêm tài liệu thiết kế cơ sở dữ liệu `docs/DATABASE.md`.
-* Thêm tài liệu đặc tả API `docs/API_SPEC.md`.
-* Thêm tài liệu định hướng giao diện `docs/UI_DESIGN.md`.
-* Thêm tài liệu ghi lịch sử thay đổi `docs/CHANGELOG.md`.
-
-### Notes
-
-* Đây là bộ tài liệu nền trước khi bắt đầu code frontend và backend.
-* Các tài liệu này giúp Antigravity và người phát triển giữ đúng phạm vi đề tài.
-* Phạm vi hệ thống tập trung vào quản lý canh tác đa cây trồng, không mở rộng sang marketplace, thanh toán, giao hàng hoặc mạng xã hội.
-
----
-
-## [2026-06-14] - Khởi tạo rules và skills cho AI coding agent
-
-### Added
-
-* Thêm workspace rules cho dự án tại `.agents/rules/GEMINI.md`.
-* Thêm skill viết tài liệu tại `.agents/skills/write-docs/SKILL.md`.
-* Thêm skill lập kế hoạch feature tại `.agents/skills/plan-feature/SKILL.md`.
-* Thêm skill triển khai feature tại `.agents/skills/build-feature/SKILL.md`.
-* Thêm skill thiết kế API tại `.agents/skills/api-design/SKILL.md`.
-* Thêm skill định hướng frontend UI tại `.agents/skills/frontend-ui/SKILL.md`.
-* Thêm skill review code tại `.agents/skills/code-review/SKILL.md`.
+* ThÃªm tÃ i liá»‡u yÃªu cáº§u sáº£n pháº©m `docs/PRD.md`.
+* ThÃªm tÃ i liá»‡u kiáº¿n trÃºc há»‡ thá»‘ng `docs/ARCHITECTURE.md`.
+* ThÃªm tÃ i liá»‡u thiáº¿t káº¿ cÆ¡ sá»Ÿ dá»¯ liá»‡u `docs/DATABASE.md`.
+* ThÃªm tÃ i liá»‡u Ä‘áº·c táº£ API `docs/API_SPEC.md`.
+* ThÃªm tÃ i liá»‡u Ä‘á»‹nh hÆ°á»›ng giao diá»‡n `docs/UI_DESIGN.md`.
+* ThÃªm tÃ i liá»‡u ghi lá»‹ch sá»­ thay Ä‘á»•i `docs/CHANGELOG.md`.
 
 ### Notes
 
-* Các rules và skills giúp AI coding agent làm việc có kiểm soát.
-* Mục tiêu là tránh việc AI tự thêm chức năng ngoài phạm vi đồ án.
-* Mỗi feature sau này cần được lập kế hoạch, triển khai, review và commit rõ ràng.
+* ÄÃ¢y lÃ  bá»™ tÃ i liá»‡u ná»n trÆ°á»›c khi báº¯t Ä‘áº§u code frontend vÃ  backend.
+* CÃ¡c tÃ i liá»‡u nÃ y giÃºp Antigravity vÃ  ngÆ°á»i phÃ¡t triá»ƒn giá»¯ Ä‘Ãºng pháº¡m vi Ä‘á» tÃ i.
+* Pháº¡m vi há»‡ thá»‘ng táº­p trung vÃ o quáº£n lÃ½ canh tÃ¡c Ä‘a cÃ¢y trá»“ng, khÃ´ng má»Ÿ rá»™ng sang marketplace, thanh toÃ¡n, giao hÃ ng hoáº·c máº¡ng xÃ£ há»™i.
 
 ---
 
-## [2026-06-14] - Khởi tạo backend Express
+## [2026-06-14] - Khá»Ÿi táº¡o rules vÃ  skills cho AI coding agent
 
 ### Added
-- Khởi tạo thư mục `backend/` với Node.js và ES Modules.
-- Cài đặt package cơ bản: express, mongoose, dotenv, cors, morgan, nodemon.
-- Tổ chức cấu trúc thư mục backend: config, middleware, routes, utils.
-- Thêm API `GET /api/health` tuân thủ format định sẵn.
-- Thêm cơ chế cho phép backend chạy cảnh báo thay vì crash nếu thiếu `MONGODB_URI`.
 
----
-
-## [2026-06-14] - Redesign giao diện Khu canh tác
-
-### Changed
-- Thiết kế lại toàn bộ trang `/cultivation-areas` theo phong cách hiện đại, đồng bộ với trang Tổng quan.
-- Tạo `CultivationHero.jsx`: hero section dùng ảnh local `cultivation-hero-bg.png`, overlay gradient, 4 stat cards dạng kính mờ.
-- Tạo `CultivationFilterBar.jsx`: thanh lọc có search, 3 dropdown filter, toggle view grid/list, nút bản đồ.
-- Thiết kế lại `CultivationAreaCard.jsx`: thumbnail ảnh local từng loại cây, hover zoom, badge trạng thái, 3 nút action.
-- Tạo `CultivationPagination.jsx`: phân trang, chọn số dòng / trang.
-- Viết lại `CultivationAreaListPage.jsx`: tích hợp tất cả component, filter client-side, empty state.
-
----
-
-## [2026-06-14] - Thêm giao diện form tạo khu canh tác
-
-### Added
-- Frontend: Tạo trang `CultivationAreaCreatePage.jsx` tại route `/cultivation-areas/create`.
-- Frontend: Tạo component `CultivationAreaForm.jsx` với 2 card (Thông tin cơ bản, Thông tin bổ sung).
-- Frontend: Tạo component `CultivationImageUpload.jsx` hỗ trợ preview ảnh local bằng `URL.createObjectURL`.
-- Frontend: Tạo component `CultivationFormSummary.jsx` hiển thị tóm tắt thông tin realtime từ form state.
-- Frontend: Layout 2 cột (form trái ~65%, panel phải ~35%), responsive mobile 1 cột.
-- Frontend: Validation JS thuần (không thêm thư viện), hiển thị lỗi dưới từng field bắt buộc.
-- Frontend: Mock submit `console.log` dữ liệu, alert thông báo hợp lệ. Chưa gọi API.
-- Frontend: Form state đã thiết kế cấu trúc sẵn sàng nối backend CRUD.
-
-### Changed
-- Cập nhật `CultivationHero.jsx`: nút "Thêm khu canh tác mới" dùng `useNavigate` thay vì prop callback.
-- Cập nhật `CultivationAreaListPage.jsx`: nút "Thêm khu canh tác mới" và empty state điều hướng sang `/cultivation-areas/create`.
-- Cập nhật `Sidebar.jsx`: active state dùng `startsWith` để highlight đúng khi ở sub-route như `/cultivation-areas/create`.
-- Cập nhật `App.jsx`: thêm route `/cultivation-areas/create` trong ProtectedRoute + MainLayout.
+* ThÃªm workspace rules cho dá»± Ã¡n táº¡i `.agents/rules/GEMINI.md`.
+* ThÃªm skill viáº¿t tÃ i liá»‡u táº¡i `.agents/skills/write-docs/SKILL.md`.
+* ThÃªm skill láº­p káº¿ hoáº¡ch feature táº¡i `.agents/skills/plan-feature/SKILL.md`.
+* ThÃªm skill triá»ƒn khai feature táº¡i `.agents/skills/build-feature/SKILL.md`.
+* ThÃªm skill thiáº¿t káº¿ API táº¡i `.agents/skills/api-design/SKILL.md`.
+* ThÃªm skill Ä‘á»‹nh hÆ°á»›ng frontend UI táº¡i `.agents/skills/frontend-ui/SKILL.md`.
+* ThÃªm skill review code táº¡i `.agents/skills/code-review/SKILL.md`.
 
 ### Notes
-- Chưa gọi API backend. Tất cả dữ liệu là mock/local.
+
+* CÃ¡c rules vÃ  skills giÃºp AI coding agent lÃ m viá»‡c cÃ³ kiá»ƒm soÃ¡t.
+* Má»¥c tiÃªu lÃ  trÃ¡nh viá»‡c AI tá»± thÃªm chá»©c nÄƒng ngoÃ i pháº¡m vi Ä‘á»“ Ã¡n.
+* Má»—i feature sau nÃ y cáº§n Ä‘Æ°á»£c láº­p káº¿ hoáº¡ch, triá»ƒn khai, review vÃ  commit rÃµ rÃ ng.
+
+---
+
+## [2026-06-14] - Khá»Ÿi táº¡o backend Express
+
+### Added
+- Khá»Ÿi táº¡o thÆ° má»¥c `backend/` vá»›i Node.js vÃ  ES Modules.
+- CÃ i Ä‘áº·t package cÆ¡ báº£n: express, mongoose, dotenv, cors, morgan, nodemon.
+- Tá»• chá»©c cáº¥u trÃºc thÆ° má»¥c backend: config, middleware, routes, utils.
+- ThÃªm API `GET /api/health` tuÃ¢n thá»§ format Ä‘á»‹nh sáºµn.
+- ThÃªm cÆ¡ cháº¿ cho phÃ©p backend cháº¡y cáº£nh bÃ¡o thay vÃ¬ crash náº¿u thiáº¿u `MONGODB_URI`.
+
+---
+
+## [2026-06-14] - Redesign giao diá»‡n Khu canh tÃ¡c
+
+### Changed
+- Thiáº¿t káº¿ láº¡i toÃ n bá»™ trang `/cultivation-areas` theo phong cÃ¡ch hiá»‡n Ä‘áº¡i, Ä‘á»“ng bá»™ vá»›i trang Tá»•ng quan.
+- Táº¡o `CultivationHero.jsx`: hero section dÃ¹ng áº£nh local `cultivation-hero-bg.png`, overlay gradient, 4 stat cards dáº¡ng kÃ­nh má».
+- Táº¡o `CultivationFilterBar.jsx`: thanh lá»c cÃ³ search, 3 dropdown filter, toggle view grid/list, nÃºt báº£n Ä‘á»“.
+- Thiáº¿t káº¿ láº¡i `CultivationAreaCard.jsx`: thumbnail áº£nh local tá»«ng loáº¡i cÃ¢y, hover zoom, badge tráº¡ng thÃ¡i, 3 nÃºt action.
+- Táº¡o `CultivationPagination.jsx`: phÃ¢n trang, chá»n sá»‘ dÃ²ng / trang.
+- Viáº¿t láº¡i `CultivationAreaListPage.jsx`: tÃ­ch há»£p táº¥t cáº£ component, filter client-side, empty state.
+
+---
+
+## [2026-06-14] - ThÃªm giao diá»‡n form táº¡o khu canh tÃ¡c
+
+### Added
+- Frontend: Táº¡o trang `CultivationAreaCreatePage.jsx` táº¡i route `/cultivation-areas/create`.
+- Frontend: Táº¡o component `CultivationAreaForm.jsx` vá»›i 2 card (ThÃ´ng tin cÆ¡ báº£n, ThÃ´ng tin bá»• sung).
+- Frontend: Táº¡o component `CultivationImageUpload.jsx` há»— trá»£ preview áº£nh local báº±ng `URL.createObjectURL`.
+- Frontend: Táº¡o component `CultivationFormSummary.jsx` hiá»ƒn thá»‹ tÃ³m táº¯t thÃ´ng tin realtime tá»« form state.
+- Frontend: Layout 2 cá»™t (form trÃ¡i ~65%, panel pháº£i ~35%), responsive mobile 1 cá»™t.
+- Frontend: Validation JS thuáº§n (khÃ´ng thÃªm thÆ° viá»‡n), hiá»ƒn thá»‹ lá»—i dÆ°á»›i tá»«ng field báº¯t buá»™c.
+- Frontend: Mock submit `console.log` dá»¯ liá»‡u, alert thÃ´ng bÃ¡o há»£p lá»‡. ChÆ°a gá»i API.
+- Frontend: Form state Ä‘Ã£ thiáº¿t káº¿ cáº¥u trÃºc sáºµn sÃ ng ná»‘i backend CRUD.
+
+### Changed
+- Cáº­p nháº­t `CultivationHero.jsx`: nÃºt "ThÃªm khu canh tÃ¡c má»›i" dÃ¹ng `useNavigate` thay vÃ¬ prop callback.
+- Cáº­p nháº­t `CultivationAreaListPage.jsx`: nÃºt "ThÃªm khu canh tÃ¡c má»›i" vÃ  empty state Ä‘iá»u hÆ°á»›ng sang `/cultivation-areas/create`.
+- Cáº­p nháº­t `Sidebar.jsx`: active state dÃ¹ng `startsWith` Ä‘á»ƒ highlight Ä‘Ãºng khi á»Ÿ sub-route nhÆ° `/cultivation-areas/create`.
+- Cáº­p nháº­t `App.jsx`: thÃªm route `/cultivation-areas/create` trong ProtectedRoute + MainLayout.
+
+### Notes
+- ChÆ°a gá»i API backend. Táº¥t cáº£ dá»¯ liá»‡u lÃ  mock/local.
 - Form state structure: `{ name, cropType, areaSize, areaUnit, plantCount, location, coordinates, currentStage, startDate, expectedHarvestDate, waterSource, farmingMethod, note, imageFile }`.
-- Sẵn sàng để nối Axios khi backend CRUD khu canh tác hoàn thiện.
+- Sáºµn sÃ ng Ä‘á»ƒ ná»‘i Axios khi backend CRUD khu canh tÃ¡c hoÃ n thiá»‡n.
 
 ---
 
 
-## [2026-06-14] - Cải thiện giao diện Tổng quan và Khu canh tác
+## [2026-06-14] - Cáº£i thiá»‡n giao diá»‡n Tá»•ng quan vÃ  Khu canh tÃ¡c
 
 ### Changed
-- Đổi tên khái niệm và trang Dashboard thành Tổng quan (`OverviewPage.jsx`). Cập nhật URL `/overview`.
-- Thiết kế lại layout trang Tổng quan: thêm thẻ Hero có ảnh minh họa nông nghiệp (`farm-overview.svg`), thay đổi cách hiển thị widget thống kê và cảnh báo.
-- Thiết kế lại trang Khu canh tác (`CultivationAreaListPage.jsx`): thêm banner phía trên, thêm dải số liệu tóm tắt nhanh.
-- Nâng cấp `CultivationAreaCard.jsx`: card có header dùng minh họa đồ họa, các nút thao tác rõ ràng bằng text thay vì chỉ icon.
-- Tối ưu hóa UI Sidebar (màu nền nhạt, active state mềm mại hơn) và Topbar (thêm thanh search giả lập, hiển thị rõ vai trò user, nút đăng xuất nổi bật).
+- Äá»•i tÃªn khÃ¡i niá»‡m vÃ  trang Dashboard thÃ nh Tá»•ng quan (`OverviewPage.jsx`). Cáº­p nháº­t URL `/overview`.
+- Thiáº¿t káº¿ láº¡i layout trang Tá»•ng quan: thÃªm tháº» Hero cÃ³ áº£nh minh há»a nÃ´ng nghiá»‡p (`farm-overview.svg`), thay Ä‘á»•i cÃ¡ch hiá»ƒn thá»‹ widget thá»‘ng kÃª vÃ  cáº£nh bÃ¡o.
+- Thiáº¿t káº¿ láº¡i trang Khu canh tÃ¡c (`CultivationAreaListPage.jsx`): thÃªm banner phÃ­a trÃªn, thÃªm dáº£i sá»‘ liá»‡u tÃ³m táº¯t nhanh.
+- NÃ¢ng cáº¥p `CultivationAreaCard.jsx`: card cÃ³ header dÃ¹ng minh há»a Ä‘á»“ há»a, cÃ¡c nÃºt thao tÃ¡c rÃµ rÃ ng báº±ng text thay vÃ¬ chá»‰ icon.
+- Tá»‘i Æ°u hÃ³a UI Sidebar (mÃ u ná»n nháº¡t, active state má»m máº¡i hÆ¡n) vÃ  Topbar (thÃªm thanh search giáº£ láº­p, hiá»ƒn thá»‹ rÃµ vai trÃ² user, nÃºt Ä‘Äƒng xuáº¥t ná»•i báº­t).
 
 ---
 
-## [2026-06-14] - Thêm giao diện danh sách khu canh tác
+## [2026-06-14] - ThÃªm giao diá»‡n danh sÃ¡ch khu canh tÃ¡c
 
 ### Added
-- Frontend: Tạo trang `CultivationAreaListPage.jsx` hiển thị danh sách khu canh tác (dạng mock data).
-- Frontend: Tạo component `CultivationAreaCard.jsx` hiển thị thông tin từng khu vực canh tác (diện tích, giai đoạn, trạng thái, nhật ký).
-- Thêm chức năng lọc danh sách theo Loại cây trồng và Tìm kiếm theo tên (frontend-only).
-- Cập nhật React Router để hỗ trợ path `/cultivation-areas`.
-- Cập nhật `Sidebar.jsx` trỏ menu "Khu canh tác" tới đúng trang tương ứng.
+- Frontend: Táº¡o trang `CultivationAreaListPage.jsx` hiá»ƒn thá»‹ danh sÃ¡ch khu canh tÃ¡c (dáº¡ng mock data).
+- Frontend: Táº¡o component `CultivationAreaCard.jsx` hiá»ƒn thá»‹ thÃ´ng tin tá»«ng khu vá»±c canh tÃ¡c (diá»‡n tÃ­ch, giai Ä‘oáº¡n, tráº¡ng thÃ¡i, nháº­t kÃ½).
+- ThÃªm chá»©c nÄƒng lá»c danh sÃ¡ch theo Loáº¡i cÃ¢y trá»“ng vÃ  TÃ¬m kiáº¿m theo tÃªn (frontend-only).
+- Cáº­p nháº­t React Router Ä‘á»ƒ há»— trá»£ path `/cultivation-areas`.
+- Cáº­p nháº­t `Sidebar.jsx` trá» menu "Khu canh tÃ¡c" tá»›i Ä‘Ãºng trang tÆ°Æ¡ng á»©ng.
 
 ---
 
-## [2026-06-14] - Thêm Auth state, ProtectedRoute và Logout
+## [2026-06-14] - ThÃªm Auth state, ProtectedRoute vÃ  Logout
 
 ### Added
-- Backend: Thêm `authMiddleware.js` hỗ trợ xác thực JWT qua Bearer token.
-- Backend: Thêm API `GET /api/auth/me` để lấy thông tin user hiện tại.
-- Frontend: Cấu hình `apiClient.js` tự động gắn `Authorization` header và xử lý lỗi 401 (đá về login).
-- Frontend: Tạo `authStorage.js` và `AuthContext.jsx` để quản lý global state người dùng.
-- Frontend: Bọc `/dashboard` bằng `ProtectedRoute.jsx` (chưa đăng nhập sẽ bị đẩy về `/login`).
-- Frontend: Cập nhật `LoginPage.jsx` điều hướng tới `/dashboard` sau khi đăng nhập thành công.
-- Frontend: Cập nhật `Topbar.jsx` hiển thị đúng user thật và thêm chức năng Đăng xuất.
+- Backend: ThÃªm `authMiddleware.js` há»— trá»£ xÃ¡c thá»±c JWT qua Bearer token.
+- Backend: ThÃªm API `GET /api/auth/me` Ä‘á»ƒ láº¥y thÃ´ng tin user hiá»‡n táº¡i.
+- Frontend: Cáº¥u hÃ¬nh `apiClient.js` tá»± Ä‘á»™ng gáº¯n `Authorization` header vÃ  xá»­ lÃ½ lá»—i 401 (Ä‘Ã¡ vá» login).
+- Frontend: Táº¡o `authStorage.js` vÃ  `AuthContext.jsx` Ä‘á»ƒ quáº£n lÃ½ global state ngÆ°á»i dÃ¹ng.
+- Frontend: Bá»c `/dashboard` báº±ng `ProtectedRoute.jsx` (chÆ°a Ä‘Äƒng nháº­p sáº½ bá»‹ Ä‘áº©y vá» `/login`).
+- Frontend: Cáº­p nháº­t `LoginPage.jsx` Ä‘iá»u hÆ°á»›ng tá»›i `/dashboard` sau khi Ä‘Äƒng nháº­p thÃ nh cÃ´ng.
+- Frontend: Cáº­p nháº­t `Topbar.jsx` hiá»ƒn thá»‹ Ä‘Ãºng user tháº­t vÃ  thÃªm chá»©c nÄƒng ÄÄƒng xuáº¥t.
 
 ---
 
-## [2026-06-14] - Thêm giao diện MainLayout và Dashboard mock
+## [2026-06-14] - ThÃªm giao diá»‡n MainLayout vÃ  Dashboard mock
 
 ### Added
-- Frontend: Tạo layout chính `MainLayout.jsx` dùng sau khi đăng nhập.
-- Thêm component `Sidebar.jsx` với các menu quản lý canh tác.
-- Thêm component `Topbar.jsx` hiển thị tên người dùng và avatar giả lập.
-- Thêm trang `DashboardPage.jsx` với dữ liệu tĩnh (mock data) hiển thị tổng quan canh tác, thống kê chi phí, và cảnh báo.
-- Cập nhật React Router để hỗ trợ path `/dashboard` bên trong `MainLayout`.
+- Frontend: Táº¡o layout chÃ­nh `MainLayout.jsx` dÃ¹ng sau khi Ä‘Äƒng nháº­p.
+- ThÃªm component `Sidebar.jsx` vá»›i cÃ¡c menu quáº£n lÃ½ canh tÃ¡c.
+- ThÃªm component `Topbar.jsx` hiá»ƒn thá»‹ tÃªn ngÆ°á»i dÃ¹ng vÃ  avatar giáº£ láº­p.
+- ThÃªm trang `DashboardPage.jsx` vá»›i dá»¯ liá»‡u tÄ©nh (mock data) hiá»ƒn thá»‹ tá»•ng quan canh tÃ¡c, thá»‘ng kÃª chi phÃ­, vÃ  cáº£nh bÃ¡o.
+- Cáº­p nháº­t React Router Ä‘á»ƒ há»— trá»£ path `/dashboard` bÃªn trong `MainLayout`.
 
 ---
 
-## [2026-06-14] - Thêm chức năng đăng nhập tài khoản
+## [2026-06-14] - ThÃªm chá»©c nÄƒng Ä‘Äƒng nháº­p tÃ i khoáº£n
 
 ### Added
-- Cập nhật `authController.js` ở backend để thêm hàm `loginUser`.
-- Thêm logic kiểm tra tài khoản, so sánh mật khẩu, cấp JWT token.
-- Tạo API `POST /api/auth/login`.
-- Frontend: Cập nhật `authService.js` thêm hàm `login`.
-- Tạo trang `LoginPage.jsx` với giao diện màu xanh emerald, liên kết sang trang đăng ký.
-- Cập nhật route trên React Router để hỗ trợ path `/login`.
-- Đăng nhập thành công sẽ lưu token và thông tin user vào `localStorage`.
+- Cáº­p nháº­t `authController.js` á»Ÿ backend Ä‘á»ƒ thÃªm hÃ m `loginUser`.
+- ThÃªm logic kiá»ƒm tra tÃ i khoáº£n, so sÃ¡nh máº­t kháº©u, cáº¥p JWT token.
+- Táº¡o API `POST /api/auth/login`.
+- Frontend: Cáº­p nháº­t `authService.js` thÃªm hÃ m `login`.
+- Táº¡o trang `LoginPage.jsx` vá»›i giao diá»‡n mÃ u xanh emerald, liÃªn káº¿t sang trang Ä‘Äƒng kÃ½.
+- Cáº­p nháº­t route trÃªn React Router Ä‘á»ƒ há»— trá»£ path `/login`.
+- ÄÄƒng nháº­p thÃ nh cÃ´ng sáº½ lÆ°u token vÃ  thÃ´ng tin user vÃ o `localStorage`.
 
 ---
 
-## [2026-06-14] - Thêm chức năng đăng ký tài khoản
+## [2026-06-14] - ThÃªm chá»©c nÄƒng Ä‘Äƒng kÃ½ tÃ i khoáº£n
 
 ### Added
-- Cài đặt `bcryptjs` và `jsonwebtoken` ở backend.
-- Tạo model `User.js` trong database với pre-save hook dùng bcrypt để hash password.
-- Tạo helper `generateToken.js` để tạo JWT.
-- Tạo API `POST /api/auth/register` với logic validate email, fullName, mật khẩu (tối thiểu 6 ký tự).
-- Frontend: Thêm trang `RegisterPage.jsx` và `authService.js` để gửi yêu cầu đăng ký.
-- Cập nhật route trên React Router để hỗ trợ path `/register`.
+- CÃ i Ä‘áº·t `bcryptjs` vÃ  `jsonwebtoken` á»Ÿ backend.
+- Táº¡o model `User.js` trong database vá»›i pre-save hook dÃ¹ng bcrypt Ä‘á»ƒ hash password.
+- Táº¡o helper `generateToken.js` Ä‘á»ƒ táº¡o JWT.
+- Táº¡o API `POST /api/auth/register` vá»›i logic validate email, fullName, máº­t kháº©u (tá»‘i thiá»ƒu 6 kÃ½ tá»±).
+- Frontend: ThÃªm trang `RegisterPage.jsx` vÃ  `authService.js` Ä‘á»ƒ gá»­i yÃªu cáº§u Ä‘Äƒng kÃ½.
+- Cáº­p nháº­t route trÃªn React Router Ä‘á»ƒ há»— trá»£ path `/register`.
 
 ---
 
-## [2026-06-14] - Khởi tạo frontend React Vite
+## [2026-06-14] - Khá»Ÿi táº¡o frontend React Vite
 
 ### Added
-- Khởi tạo thư mục `frontend/` với React và Vite.
-- Cài đặt Tailwind CSS v4 bằng Vite plugin (`@tailwindcss/vite`).
-- Cài đặt các thư viện cần thiết: `axios`, `react-router-dom`, `lucide-react`.
-- Tạo cấu trúc thư mục tối thiểu: pages, services.
-- Viết trang `HealthCheckPage.jsx` hiển thị kết nối backend.
-- Tạo `apiClient.js` và `healthService.js`.
-- Cấu hình file `.env.example` với `VITE_API_BASE_URL`.
+- Khá»Ÿi táº¡o thÆ° má»¥c `frontend/` vá»›i React vÃ  Vite.
+- CÃ i Ä‘áº·t Tailwind CSS v4 báº±ng Vite plugin (`@tailwindcss/vite`).
+- CÃ i Ä‘áº·t cÃ¡c thÆ° viá»‡n cáº§n thiáº¿t: `axios`, `react-router-dom`, `lucide-react`.
+- Táº¡o cáº¥u trÃºc thÆ° má»¥c tá»‘i thiá»ƒu: pages, services.
+- Viáº¿t trang `HealthCheckPage.jsx` hiá»ƒn thá»‹ káº¿t ná»‘i backend.
+- Táº¡o `apiClient.js` vÃ  `healthService.js`.
+- Cáº¥u hÃ¬nh file `.env.example` vá»›i `VITE_API_BASE_URL`.
 
 ---
 
-## 5. Mẫu changelog cho các bước sau
+## 5. Máº«u changelog cho cÃ¡c bÆ°á»›c sau
 
-### Khi thêm module backend
+### Khi thÃªm module backend
 
 ```md
-## [YYYY-MM-DD] - Thêm backend cho module quản lý khu canh tác
+## [YYYY-MM-DD] - ThÃªm backend cho module quáº£n lÃ½ khu canh tÃ¡c
 
 ### Added
-- Thêm model `CultivationArea`.
-- Thêm controller xử lý CRUD khu canh tác.
-- Thêm routes `/api/cultivation-areas`.
-- Thêm validate dữ liệu khu canh tác.
-- Cập nhật `docs/API_SPEC.md`.
-- Cập nhật `docs/DATABASE.md`.
+- ThÃªm model `CultivationArea`.
+- ThÃªm controller xá»­ lÃ½ CRUD khu canh tÃ¡c.
+- ThÃªm routes `/api/cultivation-areas`.
+- ThÃªm validate dá»¯ liá»‡u khu canh tÃ¡c.
+- Cáº­p nháº­t `docs/API_SPEC.md`.
+- Cáº­p nháº­t `docs/DATABASE.md`.
 
 ### Security
-- Thêm kiểm tra JWT cho API khu canh tác.
-- Thêm kiểm tra quyền sở hữu dữ liệu trước khi sửa hoặc xóa.
+- ThÃªm kiá»ƒm tra JWT cho API khu canh tÃ¡c.
+- ThÃªm kiá»ƒm tra quyá»n sá»Ÿ há»¯u dá»¯ liá»‡u trÆ°á»›c khi sá»­a hoáº·c xÃ³a.
 
 ### Notes
-- Farmer chỉ được quản lý khu canh tác của chính mình.
+- Farmer chá»‰ Ä‘Æ°á»£c quáº£n lÃ½ khu canh tÃ¡c cá»§a chÃ­nh mÃ¬nh.
 ```
 
 ---
 
-### Khi thêm màn hình frontend
+### Khi thÃªm mÃ n hÃ¬nh frontend
 
 ```md
-## [YYYY-MM-DD] - Thêm giao diện quản lý khu canh tác
+## [YYYY-MM-DD] - ThÃªm giao diá»‡n quáº£n lÃ½ khu canh tÃ¡c
 
 ### Added
-- Thêm trang danh sách khu canh tác.
-- Thêm form tạo và cập nhật khu canh tác.
-- Thêm trạng thái loading, empty, error và success.
-- Thêm kết nối API khu canh tác.
+- ThÃªm trang danh sÃ¡ch khu canh tÃ¡c.
+- ThÃªm form táº¡o vÃ  cáº­p nháº­t khu canh tÃ¡c.
+- ThÃªm tráº¡ng thÃ¡i loading, empty, error vÃ  success.
+- ThÃªm káº¿t ná»‘i API khu canh tÃ¡c.
 
 ### Notes
-- Giao diện sử dụng tiếng Việt cho người dùng cuối.
-- Các field kỹ thuật như `ownerId` không hiển thị trực tiếp trên UI.
+- Giao diá»‡n sá»­ dá»¥ng tiáº¿ng Viá»‡t cho ngÆ°á»i dÃ¹ng cuá»‘i.
+- CÃ¡c field ká»¹ thuáº­t nhÆ° `ownerId` khÃ´ng hiá»ƒn thá»‹ trá»±c tiáº¿p trÃªn UI.
 ```
 
 ---
 
-### Khi sửa lỗi
+### Khi sá»­a lá»—i
 
 ```md
-## [YYYY-MM-DD] - Sửa lỗi validate chi phí mùa vụ
+## [YYYY-MM-DD] - Sá»­a lá»—i validate chi phÃ­ mÃ¹a vá»¥
 
 ### Fixed
-- Sửa lỗi cho phép nhập chi phí âm.
-- Thêm thông báo lỗi khi số tiền không hợp lệ.
+- Sá»­a lá»—i cho phÃ©p nháº­p chi phÃ­ Ã¢m.
+- ThÃªm thÃ´ng bÃ¡o lá»—i khi sá»‘ tiá»n khÃ´ng há»£p lá»‡.
 
 ### Notes
-- Chi phí phải là số không âm.
-- Lợi nhuận vẫn có thể âm để thể hiện mùa vụ bị lỗ.
+- Chi phÃ­ pháº£i lÃ  sá»‘ khÃ´ng Ã¢m.
+- Lá»£i nhuáº­n váº«n cÃ³ thá»ƒ Ã¢m Ä‘á»ƒ thá»ƒ hiá»‡n mÃ¹a vá»¥ bá»‹ lá»—.
 ```
 
 ---
 
-### Khi cập nhật tài liệu
+### Khi cáº­p nháº­t tÃ i liá»‡u
 
 ```md
-## [YYYY-MM-DD] - Cập nhật tài liệu API
+## [YYYY-MM-DD] - Cáº­p nháº­t tÃ i liá»‡u API
 
 ### Changed
-- Bổ sung endpoint mới trong `docs/API_SPEC.md`.
-- Cập nhật request body và response mẫu.
-- Bổ sung error cases cho API.
+- Bá»• sung endpoint má»›i trong `docs/API_SPEC.md`.
+- Cáº­p nháº­t request body vÃ  response máº«u.
+- Bá»• sung error cases cho API.
 
 ### Notes
-- Frontend và backend cần tuân thủ API spec mới.
+- Frontend vÃ  backend cáº§n tuÃ¢n thá»§ API spec má»›i.
 ```
 
 ---
 
-## 6. Quy tắc cập nhật changelog
+## 6. Quy táº¯c cáº­p nháº­t changelog
 
-Khi phát triển dự án, cần cập nhật changelog trong các trường hợp:
+Khi phÃ¡t triá»ƒn dá»± Ã¡n, cáº§n cáº­p nháº­t changelog trong cÃ¡c trÆ°á»ng há»£p:
 
-* Thêm module mới.
-* Sửa module đã có.
-* Thêm hoặc đổi API.
-* Thêm hoặc đổi database model.
-* Thêm màn hình frontend.
-* Sửa lỗi quan trọng.
-* Thêm middleware bảo mật.
-* Thay đổi cấu trúc thư mục.
-* Thêm tích hợp bên ngoài như Cloudinary, AI API, Weather API.
-* Deploy frontend hoặc backend.
+* ThÃªm module má»›i.
+* Sá»­a module Ä‘Ã£ cÃ³.
+* ThÃªm hoáº·c Ä‘á»•i API.
+* ThÃªm hoáº·c Ä‘á»•i database model.
+* ThÃªm mÃ n hÃ¬nh frontend.
+* Sá»­a lá»—i quan trá»ng.
+* ThÃªm middleware báº£o máº­t.
+* Thay Ä‘á»•i cáº¥u trÃºc thÆ° má»¥c.
+* ThÃªm tÃ­ch há»£p bÃªn ngoÃ i nhÆ° Cloudinary, AI API, Weather API.
+* Deploy frontend hoáº·c backend.
 
-Không cần cập nhật changelog cho các thay đổi quá nhỏ như:
+KhÃ´ng cáº§n cáº­p nháº­t changelog cho cÃ¡c thay Ä‘á»•i quÃ¡ nhá» nhÆ°:
 
-* Sửa lỗi chính tả nhỏ trong comment.
-* Format code không ảnh hưởng logic.
-* Đổi khoảng trắng không đáng kể.
+* Sá»­a lá»—i chÃ­nh táº£ nhá» trong comment.
+* Format code khÃ´ng áº£nh hÆ°á»Ÿng logic.
+* Äá»•i khoáº£ng tráº¯ng khÃ´ng Ä‘Ã¡ng ká»ƒ.
 
 ---
 
-## 7. Ghi chú
+## 7. Ghi chÃº
 
-`CHANGELOG.md` nên được cập nhật thường xuyên để phản ánh đúng tiến độ phát triển dự án.
+`CHANGELOG.md` nÃªn Ä‘Æ°á»£c cáº­p nháº­t thÆ°á»ng xuyÃªn Ä‘á»ƒ pháº£n Ã¡nh Ä‘Ãºng tiáº¿n Ä‘á»™ phÃ¡t triá»ƒn dá»± Ã¡n.
 
-Tài liệu này giúp dự án dễ theo dõi, dễ review và dễ trình bày trong quá trình bảo vệ đồ án tốt nghiệp.
+TÃ i liá»‡u nÃ y giÃºp dá»± Ã¡n dá»… theo dÃµi, dá»… review vÃ  dá»… trÃ¬nh bÃ y trong quÃ¡ trÃ¬nh báº£o vá»‡ Ä‘á»“ Ã¡n tá»‘t nghiá»‡p.
+
+## [2026-07-06] - Sá»­a lá»—i Cast to ObjectId trong Cháº©n Ä‘oÃ¡n AI
+
+### Fixed
+- Chá»‰nh sá»­a dropdown chá»n khu canh tÃ¡c trong trang Cháº©n Ä‘oÃ¡n AI gá»­i ObjectId há»£p lá»‡ thay vÃ¬ tÃªn khu.
+- ThÃªm validation ObjectId trong \iDiagnosisController\ Ä‘á»ƒ trÃ¡nh lá»—i CastError khi lÆ°u database.
+
+## [2026-07-06] - Gia cố ổn định module Chẩn đoán AI
+
+### Fixed
+- Bổ sung validation khu canh tác, xử lý lỗi Gemini/Cloudinary và fallback thân thiện khi dịch vụ AI không khả dụng, tránh hiển thị raw error ra giao diện.
+

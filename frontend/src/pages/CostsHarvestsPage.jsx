@@ -41,16 +41,13 @@ const formatDate = (dateStr) => {
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
-function StatCard({ icon: Icon, iconBg, label, value, trend }) {
+function StatCard({ icon: Icon, iconBg, label, value }) {
   return (
     <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between h-[110px]">
       <div className="flex items-start justify-between">
         <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${iconBg}`}>
           <Icon size={20} />
         </div>
-        <span className="flex items-center gap-1 text-xs font-bold text-emerald-600">
-          <ArrowUpRight size={13} /> {trend}
-        </span>
       </div>
       <div>
         <p className="text-xs font-semibold text-slate-500 mb-0.5">{label}</p>
@@ -200,11 +197,13 @@ export default function CostsHarvestsPage() {
   const selectedAreaName = areas.find(a => (a.id || a._id) === selectedAreaId)?.name || '';
 
   const filteredExpenses = expenses.items.filter((c) => {
-    return c.title?.toLowerCase().includes(search.toLowerCase());
+    const searchText = (c.title || c.category || '').toLowerCase();
+    return searchText.includes(search.toLowerCase());
   });
 
   const filteredHarvests = harvests.items.filter((h) => {
-    return h.title?.toLowerCase().includes(search.toLowerCase());
+    const searchText = (h.title || '').toLowerCase();
+    return searchText.includes(search.toLowerCase());
   });
 
   const totalExpense = filteredExpenses.reduce((sum, c) => sum + (Number(c.amount) || 0), 0);
@@ -288,10 +287,10 @@ export default function CostsHarvestsPage() {
 
       {/* ── Stats ────────────────────────────────────────────────────────── */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard icon={Wallet} iconBg="bg-red-100 text-red-600" label="Tổng chi phí khu vực" value={fmt(totalExpense)} trend="N/A" />
-        <StatCard icon={Wheat} iconBg="bg-amber-100 text-amber-600" label="Tổng sản lượng khu vực" value={fmtQty(totalHarvestQuantity)} trend="N/A" />
-        <StatCard icon={DollarSign} iconBg="bg-blue-100 text-blue-600" label="Tổng doanh thu" value={fmt(totalRevenue)} trend="N/A" />
-        <StatCard icon={TrendingUp} iconBg="bg-emerald-100 text-emerald-600" label="Lợi nhuận dự kiến" value={fmt(profit)} trend="N/A" />
+        <StatCard icon={Wallet} iconBg="bg-red-100 text-red-600" label="Tổng chi phí khu vực" value={fmt(totalExpense)} />
+        <StatCard icon={Wheat} iconBg="bg-amber-100 text-amber-600" label="Tổng sản lượng khu vực" value={fmtQty(totalHarvestQuantity)} />
+        <StatCard icon={DollarSign} iconBg="bg-blue-100 text-blue-600" label="Tổng doanh thu" value={fmt(totalRevenue)} />
+        <StatCard icon={TrendingUp} iconBg="bg-emerald-100 text-emerald-600" label="Lợi nhuận dự kiến" value={fmt(profit)} />
       </div>
 
       {/* ── Filter Bar ───────────────────────────────────────────────────── */}
@@ -317,16 +316,7 @@ export default function CostsHarvestsPage() {
               <option key={a.id || a._id} value={a.id || a._id}>{a.name}</option>
             ))}
           </select>
-          <select className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-500">
-            <option>Loại giao dịch</option>
-            <option>Chi phí</option>
-            <option>Thu hoạch</option>
-          </select>
-          <select className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-500">
-            <option>Tất cả trạng thái</option>
-            <option>Đã thanh toán</option>
-            <option>Chờ thanh toán</option>
-          </select>
+
         </div>
       </div>
 
@@ -466,9 +456,12 @@ export default function CostsHarvestsPage() {
         </div>
       </div>
 
-      {/* ── Chart ────────────────────────────────────────────────────────── */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8">
-        <SectionTitle title="Biểu đồ chi phí & doanh thu theo tháng" sub="So sánh chi phí đã bỏ ra và doanh thu thu về trong 6 tháng gần nhất." />
+      {/* ── Chart (Dữ liệu minh họa) ─────────────────────────────────── */}
+      <div className="bg-white rounded-2xl border border-amber-200 shadow-sm p-6 sm:p-8 relative">
+        <div className="absolute top-4 right-4 inline-flex items-center gap-1.5 text-[10px] font-bold text-amber-600 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-full">
+          <BarChart3 size={11} /> Dữ liệu minh họa
+        </div>
+        <SectionTitle title="Biểu đồ chi phí & doanh thu theo tháng" sub="Dữ liệu minh họa — So sánh chi phí và doanh thu trong 6 tháng gần nhất." />
         <div className="flex gap-4 mb-6 text-xs font-bold">
           <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-red-400 inline-block" /> Chi phí</span>
           <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-emerald-500 inline-block" /> Doanh thu</span>
@@ -499,10 +492,13 @@ export default function CostsHarvestsPage() {
       </div>
 
       {/* ── Area Efficiency ──────────────────────────────────────────────── */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8">
+      <div className="bg-white rounded-2xl border border-amber-200 shadow-sm p-6 sm:p-8 relative">
+        <div className="absolute top-4 right-4 inline-flex items-center gap-1.5 text-[10px] font-bold text-amber-600 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-full">
+          <BarChart3 size={11} /> Dữ liệu minh họa
+        </div>
         <SectionTitle
-          title="Hiệu quả theo khu canh tác (Demo)"
-          sub="Tổng hợp lợi nhuận và tỷ suất sinh lời theo từng khu."
+          title="Hiệu quả theo khu canh tác"
+          sub="Dữ liệu minh họa — Tổng hợp lợi nhuận và tỷ suất sinh lời theo từng khu."
         />
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-6">
           {AREA_EFFICIENCY.map((a) => (
