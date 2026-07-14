@@ -105,6 +105,13 @@ DÃ¹ng khi liÃªn quan Ä‘áº¿n báº£o máº­t:
 
 ---
 
+## [2026-07-14] - Chuẩn hóa trạng thái dữ liệu trang Thời tiết
+
+### Added
+- Frontend: Hiển thị nhãn "DỮ LIỆU MINH HỌA" rõ ràng trên tiêu đề trang Thời tiết (`WeatherPage.jsx`) khi dữ liệu thời tiết thực tế từ API bị lỗi hoặc chưa có cấu hình (fallback về dữ liệu mẫu).
+
+---
+
 ## [2026-07-02] - Cáº£i thiá»‡n xá»­ lÃ½ khi AI Diagnosis quÃ¡ táº£i/timeout
 
 ### Changed

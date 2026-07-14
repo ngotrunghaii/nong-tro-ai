@@ -106,6 +106,7 @@ export default function WeatherPage() {
   };
 
   const { current, forecastDays, recommendations, alerts, updatedAt } = displayData;
+  const isMockData = !weatherData;
 
   const rainChanceToday = Math.max(current?.rainChance || 0, forecastDays?.[0]?.rainChance || 0);
 
@@ -186,11 +187,16 @@ export default function WeatherPage() {
             <CloudSun size={24} />
           </div>
           <div>
-            <div className="flex items-center gap-2 mb-1">
+            <div className="flex flex-wrap items-center gap-2 mb-1">
               <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-sky-100 text-sky-700 tracking-wider">
                 THỜI TIẾT
               </span>
-              <h1 className="text-xl font-bold text-slate-800 tracking-tight">Theo dõi thời tiết nông nghiệp</h1>
+              {isMockData && (
+                <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-100 text-amber-700 tracking-wider border border-amber-200">
+                  DỮ LIỆU MINH HỌA
+                </span>
+              )}
+              <h1 className="text-xl font-bold text-slate-800 tracking-tight w-full sm:w-auto">Theo dõi thời tiết nông nghiệp</h1>
             </div>
             <p className="text-sm text-slate-600 max-w-xl">
               Xem thời tiết theo khu canh tác để đưa ra quyết định tưới tiêu, bón phân và chăm sóc cây phù hợp.
