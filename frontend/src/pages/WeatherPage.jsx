@@ -3,7 +3,7 @@ import {
   CloudSun, Wind, Droplets, Thermometer, AlertTriangle, RefreshCw, Gauge, Sun, MapPin, ListTodo, Sunrise, Sunset, Cloud, CloudRain, Sprout, ShieldAlert, Bug, Leaf, CalendarDays, LineChart, Loader2
 } from 'lucide-react';
 import { mockWeatherData } from './weatherMockData';
-import { getWeatherOverview } from '../services/weatherService';
+import { getWeatherByArea } from '../services/weatherService';
 import apiClient from '../services/apiClient';
 
 export default function WeatherPage() {
@@ -45,12 +45,15 @@ export default function WeatherPage() {
     }
     setError(null);
 
+    if (!selectedArea) {
+      setWeatherData(null);
+      setIsLoading(false);
+      setIsUpdating(false);
+      return;
+    }
+
     try {
-      const params = {};
-      if (selectedArea) {
-        params.cultivationAreaId = selectedArea;
-      }
-      const response = await getWeatherOverview(params);
+      const response = await getWeatherByArea(selectedArea);
       if (response.success) {
         setWeatherData(response.data);
       } else {
@@ -58,7 +61,8 @@ export default function WeatherPage() {
       }
     } catch (err) {
       console.error(err);
-      setError('Không thể tải dữ liệu thời tiết. Vui lòng thử lại sau.');
+      setError(err.response?.data?.message || err.message || 'Không thể tải dữ liệu thời tiết. Vui lòng thử lại sau.');
+      setWeatherData(null);
     } finally {
       setIsLoading(false);
       setIsUpdating(false);
@@ -72,38 +76,59 @@ export default function WeatherPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedArea]);
 
-  // Use real data or fallback to mock
-  const displayData = weatherData || {
-    current: {
-      temperature: mockWeatherData.current.temp,
-      feelsLike: mockWeatherData.current.feelsLike,
-      humidity: mockWeatherData.current.humidity,
-      pressure: 1012,
-      windSpeed: mockWeatherData.current.wind,
-      rainChance: mockWeatherData.current.rainChance,
-      description: mockWeatherData.current.condition,
-      icon: '04d',
-      sunrise: mockWeatherData.current.sunrise,
-      sunset: mockWeatherData.current.sunset
-    },
-    forecastDays: mockWeatherData.forecast.map(f => ({
-      date: '2026-06-24',
-      label: f.dayName,
-      description: f.condition,
-      tempMin: f.minTemp,
-      tempMax: f.maxTemp,
-      rainChance: f.rainChance,
-      suggestion: f.suggestion,
-      icon: f.icon
-    })),
-    recommendations: mockWeatherData.tips.map(t => ({
-      level: t.priority === 'Cao' ? 'high' : (t.priority === 'Trung bình' ? 'medium' : 'low'),
-      title: t.title,
-      description: t.desc
-    })),
-    alerts: mockWeatherData.alerts.map(a => ({ text: a.text })),
-    updatedAt: mockWeatherData.current.updatedAt
-  };
+  // Map new API structure to display structure
+  let displayData = null;
+  
+  if (weatherData) {
+    displayData = {
+      current: {
+        ...weatherData.current,
+        rainChance: weatherData.current.rainProbability,
+        description: weatherData.current.condition
+      },
+      forecastDays: weatherData.daily.map(d => ({
+        ...d,
+        description: d.condition,
+        rainChance: d.rainProbability
+      })),
+      recommendations: weatherData.advisories.filter(a => a.level !== 'high'),
+      alerts: weatherData.advisories.filter(a => a.level === 'high').map(a => ({ text: a.description })),
+      updatedAt: weatherData.updatedAt
+    };
+  } else {
+    // Fallback to mock data if no area selected
+    displayData = {
+      current: {
+        temperature: mockWeatherData.current.temp,
+        feelsLike: mockWeatherData.current.feelsLike,
+        humidity: mockWeatherData.current.humidity,
+        pressure: 1012,
+        windSpeed: mockWeatherData.current.wind,
+        rainChance: mockWeatherData.current.rainChance,
+        description: mockWeatherData.current.condition,
+        icon: '04d',
+        sunrise: mockWeatherData.current.sunrise,
+        sunset: mockWeatherData.current.sunset
+      },
+      forecastDays: mockWeatherData.forecast.map(f => ({
+        date: '2026-06-24',
+        label: f.dayName,
+        description: f.condition,
+        tempMin: f.minTemp,
+        tempMax: f.maxTemp,
+        rainChance: f.rainChance,
+        suggestion: f.suggestion,
+        icon: f.icon
+      })),
+      recommendations: mockWeatherData.tips.map(t => ({
+        level: t.priority === 'Cao' ? 'high' : (t.priority === 'Trung bình' ? 'medium' : 'low'),
+        title: t.title,
+        description: t.desc
+      })),
+      alerts: mockWeatherData.alerts.map(a => ({ text: a.text })),
+      updatedAt: mockWeatherData.current.updatedAt
+    };
+  }
 
   const { current, forecastDays, recommendations, alerts, updatedAt } = displayData;
   const isMockData = !weatherData;
@@ -173,10 +198,10 @@ export default function WeatherPage() {
         </div>
       )}
 
-      {weatherData?.location?.warning && !error && (
+      {weatherData?.area?.warning && !error && (
         <div className="bg-amber-50 border border-amber-200 text-amber-700 px-4 py-3 rounded-xl flex items-start gap-3">
           <MapPin className="w-5 h-5 shrink-0 mt-0.5 text-amber-500" />
-          <div className="text-sm font-medium">{weatherData.location.warning}</div>
+          <div className="text-sm font-medium">{weatherData.area.warning}</div>
         </div>
       )}
 

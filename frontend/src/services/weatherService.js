@@ -9,3 +9,13 @@ export const getWeatherOverview = async (params = {}) => {
     throw error;
   }
 };
+
+export const getWeatherByArea = async (areaId) => {
+  try {
+    const response = await apiClient.get(`/weather/area/${areaId}`);
+    return response.data;
+  } catch (error) {
+    console.error('Error fetching weather by area:', error);
+    throw error;
+  }
+};

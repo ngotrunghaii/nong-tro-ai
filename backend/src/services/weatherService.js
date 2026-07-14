@@ -55,3 +55,31 @@ export const getWeatherData = async (lat, lon) => {
     throw new Error('API_ERROR');
   }
 };
+
+export const geocodeLocation = async (locationString) => {
+  const apiKey = process.env.OPENWEATHER_API_KEY;
+  if (!apiKey) {
+    throw new Error('MISSING_API_KEY');
+  }
+
+  try {
+    const res = await axios.get('http://api.openweathermap.org/geo/1.0/direct', {
+      params: {
+        q: locationString,
+        limit: 1,
+        appid: apiKey
+      }
+    });
+
+    if (res.data && res.data.length > 0) {
+      return {
+        lat: res.data[0].lat,
+        lon: res.data[0].lon
+      };
+    }
+    return null;
+  } catch (error) {
+    console.error("[WeatherService] Geocoding error:", error.message);
+    return null; // Return null instead of throwing to fallback gracefully
+  }
+};
