@@ -8,7 +8,9 @@ import {
   getUserDetails, 
   updateUserStatus,
   getCultivationAreas,
-  getCultivationAreaDetails
+  getCultivationAreaDetails,
+  getActivities,
+  getActivityDetails
 } from '../controllers/adminController.js';
 
 const router = express.Router();
@@ -24,5 +26,9 @@ router.patch('/users/:id/status', protect, authorizeAdmin, updateUserStatus);
 
 router.get('/cultivation-areas', protect, authorizeAdmin, getCultivationAreas);
 router.get('/cultivation-areas/:id', protect, authorizeAdmin, getCultivationAreaDetails);
+
+// Activity Logs
+router.get('/activities', protect, authorizeAdmin, getActivities);
+router.get('/activities/:id', protect, authorizeAdmin, getActivityDetails);
 
 export default router;

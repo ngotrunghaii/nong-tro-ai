@@ -51,8 +51,18 @@ export default function AdminCultivationAreas() {
   const [areaDetailsData, setAreaDetailsData] = useState(null);
 
   useEffect(() => {
+    const timer = setTimeout(() => {
+      if (searchInput !== filters.search) {
+        setFilters(prev => ({ ...prev, search: searchInput }));
+        setPagination(prev => ({ ...prev, page: 1 }));
+      }
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [searchInput]);
+
+  useEffect(() => {
     fetchAreas();
-  }, [filters.status, filters.cropType, pagination.page]);
+  }, [filters.search, filters.status, filters.cropType, pagination.page]);
 
   const fetchAreas = async () => {
     try {
@@ -78,9 +88,6 @@ export default function AdminCultivationAreas() {
 
   const handleSearch = (e) => {
     e.preventDefault();
-    setFilters(prev => ({ ...prev, search: searchInput }));
-    setPagination(prev => ({ ...prev, page: 1 }));
-    fetchAreas(); // Call immediately for search
   };
 
   const handleFilterChange = (key, value) => {
@@ -365,10 +372,10 @@ export default function AdminCultivationAreas() {
                           {STATUS_LABELS[areaDetailsData.status] || areaDetailsData.status}
                         </span>
                       </div>
-                      {areaDetailsData.note && (
+                      {areaDetailsData.description && (
                         <div className="md:col-span-2">
                           <p className="text-xs text-slate-500 mb-1">Mô tả / Ghi chú</p>
-                          <p className="text-sm text-slate-700 bg-white p-3 rounded-lg border border-slate-200">{areaDetailsData.note}</p>
+                          <p className="text-sm text-slate-700 bg-white p-3 rounded-lg border border-slate-200">{areaDetailsData.description}</p>
                         </div>
                       )}
                     </div>
@@ -402,6 +409,10 @@ export default function AdminCultivationAreas() {
                           <p className="font-medium text-slate-800">{new Date(areaDetailsData.createdAt).toLocaleString('vi-VN')}</p>
                         </div>
                         <div>
+                          <p className="text-xs text-slate-500">Ngày cập nhật</p>
+                          <p className="font-medium text-slate-800">{new Date(areaDetailsData.updatedAt).toLocaleString('vi-VN')}</p>
+                        </div>
+                        <div>
                           <p className="text-xs text-slate-500">Ngày bắt đầu mùa vụ</p>
                           <p className="font-medium text-slate-800">{areaDetailsData.startDate ? new Date(areaDetailsData.startDate).toLocaleDateString('vi-VN') : 'Chưa thiết lập'}</p>
                         </div>
@@ -424,17 +435,30 @@ export default function AdminCultivationAreas() {
                         </div>
                         <div className="bg-blue-50 rounded-lg p-3 text-center border border-blue-100">
                           <p className="text-xs text-blue-600 font-medium mb-1">Số lần thu hoạch</p>
-                          <p className="text-xl font-bold text-blue-700">{areaDetailsData.stats.totalHarvests}</p>
+                          <p className="text-xl font-bold text-blue-700">{areaDetailsData.stats.totalHarvestCount}</p>
                         </div>
                         <div className="bg-purple-50 rounded-lg p-3 text-center border border-purple-100">
-                          <p className="text-xs text-purple-600 font-medium mb-1">Tổng sản lượng</p>
-                          <p className="text-xl font-bold text-purple-700">{areaDetailsData.stats.totalYield} kg</p>
+                          <p className="text-xs text-purple-600 font-medium mb-1">Tổng doanh thu</p>
+                          <p className="text-xl font-bold text-purple-700">{new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(areaDetailsData.stats.totalRevenue)}</p>
                         </div>
                         <div className="bg-red-50 rounded-lg p-3 text-center border border-red-100">
-                          <p className="text-xs text-red-600 font-medium mb-1">Tổng chi phí</p>
-                          <p className="text-xl font-bold text-red-700">{new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(areaDetailsData.stats.totalExpenses)}</p>
+                          <p className="text-xs text-red-600 font-medium mb-1">Tổng chi phí ({areaDetailsData.stats.totalExpenseCount})</p>
+                          <p className="text-xl font-bold text-red-700">{new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(areaDetailsData.stats.totalExpenseAmount)}</p>
                         </div>
                       </div>
+
+                      {areaDetailsData.stats.yieldsByUnit && areaDetailsData.stats.yieldsByUnit.length > 0 && (
+                        <div className="mt-4 pt-4 border-t border-slate-100">
+                          <p className="text-xs text-slate-500 mb-2 font-medium">Sản lượng theo đơn vị:</p>
+                          <div className="flex flex-wrap gap-2">
+                            {areaDetailsData.stats.yieldsByUnit.map((y, idx) => (
+                              <span key={idx} className="px-3 py-1 bg-slate-100 text-slate-700 rounded-full text-sm font-semibold">
+                                {y.total} {y.unit}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>

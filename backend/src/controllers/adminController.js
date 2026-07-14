@@ -4,6 +4,7 @@ import Expense from '../models/Expense.js';
 import Harvest from '../models/Harvest.js';
 import FarmingLog from '../models/FarmingLog.js';
 import AiDiagnosis from '../models/AiDiagnosis.js';
+import ActivityLog from '../models/ActivityLog.js';
 import { successResponse, errorResponse } from '../utils/apiResponse.js';
 
 export const getDashboardStats = async (req, res, next) => {
@@ -177,6 +178,26 @@ export const updateUserStatus = async (req, res, next) => {
     user.isActive = isActive;
     await user.save();
 
+    try {
+      await ActivityLog.create({
+        actor: req.user._id,
+        actorName: req.user.fullName,
+        actorEmail: req.user.email,
+        action: isActive ? 'USER_UNLOCKED' : 'USER_LOCKED',
+        targetType: 'USER',
+        targetId: user._id,
+        targetName: user.fullName || user.email,
+        description: `Admin đã ${isActive ? 'mở khóa' : 'khóa'} tài khoản người dùng`,
+        metadata: {
+          userRole: user.role,
+        },
+        ipAddress: req.ip || req.connection?.remoteAddress || '',
+        userAgent: req.headers['user-agent'] || '',
+      });
+    } catch (logError) {
+      console.error('Lỗi khi ghi log hoạt động:', logError);
+    }
+
     return successResponse(res, `Đã ${isActive ? 'mở khóa' : 'khóa'} tài khoản thành công.`, {
       id: user._id,
       isActive: user.isActive
@@ -237,8 +258,10 @@ export const getCultivationAreas = async (req, res, next) => {
       areaUnit: area.areaUnit,
       location: area.location,
       currentStage: area.currentStage,
+      description: area.note,
       archivedAt: area.archivedAt,
       createdAt: area.createdAt,
+      updatedAt: area.updatedAt,
       status: area.status,
       owner: area.user
     }));
@@ -268,29 +291,38 @@ export const getCultivationAreaDetails = async (req, res, next) => {
       return errorResponse(res, 'Không tìm thấy khu canh tác', [], 404);
     }
 
-    const [totalExpenses, totalHarvests, totalFarmingLogs] = await Promise.all([
+    const [totalExpenses, totalHarvests, yieldsData, totalFarmingLogs] = await Promise.all([
       Expense.aggregate([
-        { $match: { cultivationArea: area._id } },
-        { $group: { _id: null, total: { $sum: '$amount' } } }
+        { $match: { cultivationArea: area._id, archivedAt: null } },
+        { $group: { _id: null, count: { $sum: 1 }, totalAmount: { $sum: '$amount' } } }
       ]),
       Harvest.aggregate([
-        { $match: { cultivationArea: area._id } },
-        { $group: { _id: null, count: { $sum: 1 }, totalYield: { $sum: '$quantity' } } }
+        { $match: { cultivationArea: area._id, archivedAt: null } },
+        { $group: { _id: null, count: { $sum: 1 }, totalRevenue: { $sum: '$totalRevenue' } } }
       ]),
-      FarmingLog.countDocuments({ cultivationArea: area._id })
+      Harvest.aggregate([
+        { $match: { cultivationArea: area._id, archivedAt: null } },
+        { $group: { _id: '$unit', totalYield: { $sum: '$quantity' } } }
+      ]),
+      FarmingLog.countDocuments({ cultivationArea: area._id, archivedAt: null })
     ]);
 
-    const expenseSum = totalExpenses.length > 0 ? totalExpenses[0].total : 0;
+    const expenseCount = totalExpenses.length > 0 ? totalExpenses[0].count : 0;
+    const expenseSum = totalExpenses.length > 0 ? totalExpenses[0].totalAmount : 0;
     const harvestCount = totalHarvests.length > 0 ? totalHarvests[0].count : 0;
-    const yieldSum = totalHarvests.length > 0 ? totalHarvests[0].totalYield : 0;
+    const revenueSum = totalHarvests.length > 0 ? totalHarvests[0].totalRevenue : 0;
+    const yieldsByUnit = yieldsData.map(y => ({ unit: y._id, total: y.totalYield }));
 
     const areaDetails = {
       ...area,
+      description: area.note,
       owner: area.user,
       stats: {
-        totalExpenses: expenseSum,
-        totalHarvests: harvestCount,
-        totalYield: yieldSum,
+        totalExpenseCount: expenseCount,
+        totalExpenseAmount: expenseSum,
+        totalHarvestCount: harvestCount,
+        totalRevenue: revenueSum,
+        yieldsByUnit,
         totalFarmingLogs
       }
     };
@@ -298,6 +330,77 @@ export const getCultivationAreaDetails = async (req, res, next) => {
     delete areaDetails.user;
 
     return successResponse(res, 'Lấy chi tiết khu canh tác thành công.', areaDetails, 200);
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getActivities = async (req, res, next) => {
+  try {
+    const page = parseInt(req.query.page) || 1;
+    const limit = parseInt(req.query.limit) || 20;
+    const search = req.query.search || '';
+    const action = req.query.action || '';
+    const actor = req.query.actor || '';
+    const dateFrom = req.query.dateFrom || '';
+    const dateTo = req.query.dateTo || '';
+    const sort = req.query.sort || '-createdAt';
+
+    const skip = (page - 1) * limit;
+    const query = {};
+
+    if (search) {
+      query.$or = [
+        { actorName: { $regex: search, $options: 'i' } },
+        { actorEmail: { $regex: search, $options: 'i' } },
+        { targetName: { $regex: search, $options: 'i' } },
+        { description: { $regex: search, $options: 'i' } }
+      ];
+    }
+
+    if (action) query.action = action;
+    if (actor) query.actor = actor;
+
+    if (dateFrom || dateTo) {
+      query.createdAt = {};
+      if (dateFrom) query.createdAt.$gte = new Date(dateFrom);
+      // Ensure we include the whole day for dateTo
+      if (dateTo) {
+        const toDate = new Date(dateTo);
+        toDate.setHours(23, 59, 59, 999);
+        query.createdAt.$lte = toDate;
+      }
+    }
+
+    const [activities, total] = await Promise.all([
+      ActivityLog.find(query).sort(sort).skip(skip).limit(limit).lean(),
+      ActivityLog.countDocuments(query)
+    ]);
+
+    return successResponse(res, 'Lấy danh sách hoạt động thành công.', {
+      activities,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit)
+      }
+    }, 200);
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getActivityDetails = async (req, res, next) => {
+  try {
+    const activityId = req.params.id;
+    const activity = await ActivityLog.findById(activityId).lean();
+
+    if (!activity) {
+      return errorResponse(res, 'Không tìm thấy nhật ký hoạt động', [], 404);
+    }
+
+    return successResponse(res, 'Lấy chi tiết hoạt động thành công.', activity, 200);
   } catch (error) {
     next(error);
   }

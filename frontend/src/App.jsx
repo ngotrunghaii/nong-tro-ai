@@ -18,6 +18,7 @@ import ProfilePage from './pages/ProfilePage'
 import AdminDashboard from './pages/admin/AdminDashboard'
 import AdminUsers from './pages/admin/AdminUsers'
 import AdminCultivationAreas from './pages/admin/AdminCultivationAreas'
+import AdminActivities from './pages/admin/AdminActivities'
 import AdminLayout from './layouts/AdminLayout'
 import { AuthProvider } from './contexts/AuthContext'
 import ProtectedRoute from './routes/ProtectedRoute'
@@ -36,7 +37,7 @@ function App() {
           <Route index element={<AdminDashboard />} />
           <Route path="users" element={<AdminUsers />} />
           <Route path="cultivation-areas" element={<AdminCultivationAreas />} />
-          <Route path="activities" element={<div className="p-8 font-medium text-slate-500 text-center">Chức năng quản lý hoạt động đang được phát triển...</div>} />
+          <Route path="activities" element={<AdminActivities />} />
         </Route>
         
         {/* App Routes with Layout */}

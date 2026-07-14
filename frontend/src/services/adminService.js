@@ -71,5 +71,29 @@ export const adminService = {
       }
       throw new Error('Không thể kết nối đến server.');
     }
+  },
+
+  getActivities: async (params) => {
+    try {
+      const response = await apiClient.get('/admin/activities', { params });
+      return response.data;
+    } catch (error) {
+      if (error.response && error.response.data) {
+        throw new Error(error.response.data.message || 'Lỗi khi tải danh sách hoạt động.');
+      }
+      throw new Error('Không thể kết nối đến server.');
+    }
+  },
+
+  getActivityDetails: async (id) => {
+    try {
+      const response = await apiClient.get(`/admin/activities/${id}`);
+      return response.data;
+    } catch (error) {
+      if (error.response && error.response.data) {
+        throw new Error(error.response.data.message || 'Lỗi khi tải chi tiết hoạt động.');
+      }
+      throw new Error('Không thể kết nối đến server.');
+    }
   }
 };
