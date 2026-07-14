@@ -15,8 +15,13 @@ import AIDiagnosisPage from './pages/AIDiagnosisPage'
 import ReportsPage from './pages/ReportsPage'
 import HelpPage from './pages/HelpPage'
 import ProfilePage from './pages/ProfilePage'
+import AdminDashboard from './pages/admin/AdminDashboard'
+import AdminUsers from './pages/admin/AdminUsers'
+import AdminCultivationAreas from './pages/admin/AdminCultivationAreas'
+import AdminLayout from './layouts/AdminLayout'
 import { AuthProvider } from './contexts/AuthContext'
 import ProtectedRoute from './routes/ProtectedRoute'
+import AdminRoute from './routes/AdminRoute'
 
 function App() {
   return (
@@ -25,6 +30,14 @@ function App() {
         <Route path="/" element={<HealthCheckPage />} />
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/login" element={<LoginPage />} />
+        
+        {/* Admin Routes */}
+        <Route path="/admin" element={<AdminRoute><AdminLayout /></AdminRoute>}>
+          <Route index element={<AdminDashboard />} />
+          <Route path="users" element={<AdminUsers />} />
+          <Route path="cultivation-areas" element={<AdminCultivationAreas />} />
+          <Route path="activities" element={<div className="p-8 font-medium text-slate-500 text-center">Chức năng quản lý hoạt động đang được phát triển...</div>} />
+        </Route>
         
         {/* App Routes with Layout */}
         <Route element={<ProtectedRoute><MainLayout /></ProtectedRoute>}>

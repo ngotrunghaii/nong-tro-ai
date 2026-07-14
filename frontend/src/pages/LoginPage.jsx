@@ -44,9 +44,13 @@ export default function LoginPage() {
         // Save token and user info via Context
         login(result.data.user, result.data.token);
 
-        // Redirect to overview after a short delay for user to see success message
+        // Redirect to appropriate dashboard after a short delay
         setTimeout(() => {
-          navigate('/overview', { replace: true });
+          if (result.data.user.role === 'admin') {
+            navigate('/admin', { replace: true });
+          } else {
+            navigate('/overview', { replace: true });
+          }
         }, 1000);
       } else {
         setStatus('error');

@@ -29,3 +29,11 @@ export const protect = async (req, res, next) => {
     return errorResponse(res, 'Không có quyền truy cập, không có token.', [], 401);
   }
 };
+
+export const authorizeAdmin = (req, res, next) => {
+  if (req.user && req.user.role === 'admin') {
+    next();
+  } else {
+    return errorResponse(res, 'Không có quyền truy cập, yêu cầu quyền quản trị.', [], 403);
+  }
+};

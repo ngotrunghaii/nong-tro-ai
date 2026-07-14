@@ -44,7 +44,7 @@ export const registerUser = async (req, res, next) => {
     });
 
     if (user) {
-      const token = generateToken(user._id);
+      const token = generateToken(user._id, user.role);
 
       // Respond following API_SPEC
       return successResponse(
@@ -82,10 +82,10 @@ export const loginUser = async (req, res, next) => {
       return errorResponse(res, 'Email hoặc mật khẩu không đúng.', [], 401);
     }
 
-    // Check if account is active (placeholder for future use)
-    // if (user.isActive === false) {
-    //   return errorResponse(res, 'Tài khoản của bạn đã bị khóa.', [], 403);
-    // }
+    // Check if account is active
+    if (user.isActive === false) {
+      return errorResponse(res, 'Tài khoản của bạn đã bị khóa.', [], 403);
+    }
 
     // Compare password
     const isMatch = await user.matchPassword(password);
@@ -95,7 +95,7 @@ export const loginUser = async (req, res, next) => {
     }
 
     // Generate token
-    const token = generateToken(user._id);
+    const token = generateToken(user._id, user.role);
 
     return successResponse(
       res,

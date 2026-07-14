@@ -12,6 +12,7 @@ import weatherRoutes from './routes/weatherRoutes.js';
 import aiDiagnosisRoutes from './routes/aiDiagnosisRoutes.js';
 import reportRoutes from './routes/reportRoutes.js';
 import dashboardRoutes from './routes/dashboardRoutes.js';
+import adminRoutes from './routes/adminRoutes.js';
 import { notFound, errorMiddleware } from './middleware/errorMiddleware.js';
 
 const app = express();
@@ -34,6 +35,7 @@ app.use('/api/weather', weatherRoutes);
 app.use('/api/ai-diagnosis', aiDiagnosisRoutes);
 app.use('/api/reports', reportRoutes);
 app.use('/api/dashboard', dashboardRoutes);
+app.use('/api/admin', adminRoutes);
 
 // Error Handling
 app.use(notFound);
