@@ -1,6 +1,6 @@
 import AiDiagnosis from '../models/AiDiagnosis.js';
 import CultivationArea from '../models/CultivationArea.js';
-import { analyzePlantDiseaseWithGemini, ruleBasedFallback, checkAiHealth } from '../services/aiDiagnosisService.js';
+import { analyzePlantDiseaseWithGemini, checkAiHealth } from '../services/aiDiagnosisService.js';
 import { uploadImageBuffer } from '../services/cloudinaryService.js';
 import { successResponse, errorResponse } from '../utils/apiResponse.js';
 import mongoose from 'mongoose';
@@ -114,17 +114,22 @@ export const createDiagnosis = async (req, res) => {
 
     return successResponse(
       res,
-      source === 'ai-vision'
-        ? 'Chẩn đoán AI Vision thành công.'
-        : source === 'ai-unavailable'
-        ? 'AI Vision tạm thời không khả dụng, vui lòng thử lại sau.'
-        : 'Chẩn đoán hoàn tất (chế độ dự phòng).',
+      'Chẩn đoán AI Vision thành công.',
       diagnosis,
       201
     );
   } catch (err) {
-    const status = err.statusCode || 500;
-    return errorResponse(res, err.message || 'Lỗi server.', [], status);
+    const status = err.status || err.statusCode || 500;
+    const safeMsg = err.message ? err.message.replace(/AIza[a-zA-Z0-9-_]+/g, '[REDACTED]') : 'Lỗi server.';
+    console.error(`[aiDiagnosis] Controller Error [${status}]:`, safeMsg);
+    
+    let userMessage = 'Chẩn đoán thất bại. Vui lòng thử lại sau.';
+    if (status === 400) userMessage = 'Ảnh hoặc dữ liệu gửi lên không hợp lệ.';
+    else if (status === 401 || status === 403) userMessage = 'Cấu hình dịch vụ chưa hợp lệ. Vui lòng liên hệ quản trị viên.';
+    else if (status === 429) userMessage = 'Dịch vụ AI đang quá tải hoặc đạt giới hạn sử dụng. Vui lòng thử lại sau vài phút.';
+    else if (status === 503 || status === 504 || safeMsg.includes('timeout') || safeMsg.includes('TIMEOUT')) userMessage = 'Dịch vụ AI tạm thời không phản hồi. Vui lòng thử lại sau.';
+
+    return errorResponse(res, userMessage, [], status);
   }
 };
 

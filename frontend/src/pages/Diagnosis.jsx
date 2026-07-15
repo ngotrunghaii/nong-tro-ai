@@ -12,8 +12,6 @@ import {
   ScanLine,
   Info,
   Clock,
-  FileImage,
-  HardDrive,
   Microscope,
   Lightbulb,
   ShieldCheck,
@@ -139,6 +137,7 @@ export default function AIDiagnosisPage() {
   };
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchHealth();
   }, []);
 
@@ -173,6 +172,7 @@ export default function AIDiagnosisPage() {
   };
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchHistory();
   }, []);
 
@@ -196,6 +196,7 @@ export default function AIDiagnosisPage() {
       setHistory((prev) => prev.filter((item) => item._id !== id));
       if (selectedDiagnosis?._id === id) closeModal();
     } catch (err) {
+      console.error(err);
       alert('Không thể xóa chẩn đoán. Vui lòng thử lại sau.');
     } finally {
       setIsDeleting(false);
@@ -304,9 +305,14 @@ export default function AIDiagnosisPage() {
         setAnalyzeError('Kết quả trả về không hợp lệ. Vui lòng thử lại.');
       }
     } catch (err) {
-      const msg =
-        err.response?.data?.message ||
-        'Không thể phân tích ảnh. Vui lòng thử lại sau.';
+      let msg = 'Lỗi hệ thống. Vui lòng thử lại sau.';
+      const status = err.response?.status;
+      if (status === 400) msg = 'Ảnh hoặc dữ liệu gửi lên không hợp lệ.';
+      else if (status === 401 || status === 403) msg = 'Cấu hình dịch vụ chưa hợp lệ. Vui lòng liên hệ quản trị viên.';
+      else if (status === 429) msg = 'Dịch vụ AI đang quá tải hoặc đạt giới hạn sử dụng. Vui lòng thử lại sau vài phút.';
+      else if (status === 503 || status === 504) msg = 'Dịch vụ AI tạm thời không phản hồi. Vui lòng thử lại sau.';
+      else if (err.response?.data?.message) msg = err.response.data.message;
+      
       setAnalyzeError(msg);
     } finally {
       // Luôn tắt loading dù thành công hay lỗi

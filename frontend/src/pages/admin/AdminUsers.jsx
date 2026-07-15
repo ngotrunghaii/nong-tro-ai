@@ -35,7 +35,7 @@ export default function AdminUsers() {
     fetchUsers();
   }, [filters.status, filters.role, pagination.page]);
 
-  const fetchUsers = async () => {
+  async function fetchUsers() {
     try {
       setLoading(true);
       setError(null);

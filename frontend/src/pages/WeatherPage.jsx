@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { 
-  CloudSun, Wind, Droplets, Thermometer, AlertTriangle, RefreshCw, Gauge, Sun, MapPin, ListTodo, Sunrise, Sunset, Cloud, CloudRain, Sprout, ShieldAlert, Bug, Leaf, CalendarDays, LineChart, Loader2
+  CloudSun, Wind, Droplets, AlertTriangle, RefreshCw, Sun, MapPin, Sunrise, Sunset, Cloud, CloudRain, Sprout, ShieldAlert, Bug, Leaf, CalendarDays, LineChart, Loader2
 } from 'lucide-react';
 import { mockWeatherData } from './weatherMockData';
 import { getWeatherByArea } from '../services/weatherService';
@@ -37,7 +37,7 @@ export default function WeatherPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const fetchWeather = async (showUpdating = false) => {
+  async function fetchWeather(showUpdating = false) {
     if (showUpdating) {
       setIsUpdating(true);
     } else {
@@ -77,7 +77,7 @@ export default function WeatherPage() {
   }, [selectedArea]);
 
   // Map new API structure to display structure
-  let displayData = null;
+  let displayData;
   
   if (weatherData) {
     displayData = {

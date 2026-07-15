@@ -5,7 +5,7 @@ import apiClient from './apiClient';
  * @param {FormData} formData - multipart/form-data gồm image, cropType, cultivationAreaId, symptomDescription
  */
 export const createAiDiagnosis = async (formData) => {
-  const response = await apiClient.post('/ai-diagnosis', formData, {
+  const response = await apiClient.post('/diagnoses', formData, {
     headers: { 'Content-Type': 'multipart/form-data' },
     timeout: 30000, // Tăng timeout cho AI Diagnosis để chờ Gemini xử lý (Backend timeout là 15s + upload ảnh)
   });
@@ -17,7 +17,7 @@ export const createAiDiagnosis = async (formData) => {
  * @param {Object} params - { page, limit }
  */
 export const getAiDiagnoses = async (params = {}) => {
-  const response = await apiClient.get('/ai-diagnosis', { params });
+  const response = await apiClient.get('/diagnoses', { params });
   return response.data;
 };
 
@@ -26,7 +26,7 @@ export const getAiDiagnoses = async (params = {}) => {
  * @param {string} id
  */
 export const getAiDiagnosisById = async (id) => {
-  const response = await apiClient.get(`/ai-diagnosis/${id}`);
+  const response = await apiClient.get(`/diagnoses/${id}`);
   return response.data;
 };
 
@@ -35,7 +35,7 @@ export const getAiDiagnosisById = async (id) => {
  * @param {string} id
  */
 export const deleteAiDiagnosis = async (id) => {
-  const response = await apiClient.delete(`/ai-diagnosis/${id}`);
+  const response = await apiClient.patch(`/diagnoses/${id}/archive`);
   return response.data;
 };
 
@@ -43,6 +43,6 @@ export const deleteAiDiagnosis = async (id) => {
  * Kiểm tra trạng thái khả dụng của AI Vision.
  */
 export const checkAiHealth = async () => {
-  const response = await apiClient.get('/ai-diagnosis/health');
+  const response = await apiClient.get('/diagnoses/health');
   return response.data;
 };

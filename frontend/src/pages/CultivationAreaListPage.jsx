@@ -59,7 +59,7 @@ export default function CultivationAreaListPage() {
   const [viewMode, setViewMode] = useState('grid');
 
   useEffect(() => {
-    const fetchAreas = async () => {
+    async function fetchAreas() {
       setIsLoading(true);
       setApiError(null);
       try {

@@ -11,7 +11,7 @@ import CultivationAreaEditPage from './pages/CultivationAreaEditPage'
 import CostsHarvestsPage from './pages/CostsHarvestsPage'
 import FarmingLogsPage from './pages/FarmingLogsPage'
 import WeatherPage from './pages/WeatherPage'
-import AIDiagnosisPage from './pages/AIDiagnosisPage'
+import Diagnosis from './pages/Diagnosis'
 import ReportsPage from './pages/ReportsPage'
 import HelpPage from './pages/HelpPage'
 import ProfilePage from './pages/ProfilePage'
@@ -50,7 +50,7 @@ function App() {
           <Route path="/costs-harvests" element={<CostsHarvestsPage />} />
           <Route path="/farming-logs" element={<FarmingLogsPage />} />
           <Route path="/weather" element={<WeatherPage />} />
-          <Route path="/ai-diagnosis" element={<AIDiagnosisPage />} />
+          <Route path="/diagnosis" element={<Diagnosis />} />
           <Route path="/reports" element={<ReportsPage />} />
           <Route path="/help" element={<HelpPage />} />
           <Route path="/profile" element={<ProfilePage />} />

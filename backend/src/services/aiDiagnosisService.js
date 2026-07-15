@@ -9,27 +9,7 @@ const OVERLOAD_CODES = [429, 500, 503, 504];
 // Timeout tổng cho toàn bộ AI Vision (ms)
 const AI_TOTAL_TIMEOUT_MS = 15000;
 
-// ─── AI Unavailable Fallback ───────────────────────────────────────────────────
-
-const aiUnavailableFallback = () => {
-  return {
-    status: 'Tạm thời không khả dụng',
-    severity: 'low',
-    mainDiagnosis: 'AI Vision tạm thời không khả dụng',
-    possibleCause: 'Dịch vụ AI đang quá tải hoặc phản hồi quá lâu.',
-    confidence: 0,
-    diseaseCandidates: [],
-    observations: [],
-    recommendations: [
-      'Vui lòng thử lại sau vài phút.',
-      'Có thể thử ảnh rõ hơn, dung lượng nhỏ hơn hoặc chỉ tải 1 ảnh.',
-      'Nếu cây có dấu hiệu bệnh lan nhanh, nên liên hệ cán bộ kỹ thuật nông nghiệp.',
-    ],
-    preventionTips: [],
-    whenToAskExpert: '',
-    disclaimer: DISCLAIMER,
-  };
-};
+// Removed aiUnavailableFallback
 
 // ─── Extract JSON from Gemini Response ────────────────────────────────────────
 
@@ -150,14 +130,18 @@ const callGeminiOnce = async (ai, modelName, prompt, images) => {
 
 const tryModelsWithTimeout = (ai, models, prompt, images) => {
   return new Promise((resolve, reject) => {
-    const timeoutHandle = setTimeout(() => {
-      reject(new Error('AI_TIMEOUT'));
+    let timeoutHandle;
+    const errObj = new Error('AI_TIMEOUT');
+    errObj.status = 503;
+
+    timeoutHandle = setTimeout(() => {
+      reject(errObj);
     }, AI_TOTAL_TIMEOUT_MS);
 
-    const tryNext = async (index) => {
+    const tryNext = async (index, lastErr = null) => {
       if (index >= models.length) {
         clearTimeout(timeoutHandle);
-        reject(new Error('ALL_MODELS_FAILED'));
+        reject(lastErr || new Error('ALL_MODELS_FAILED'));
         return;
       }
 
@@ -168,11 +152,12 @@ const tryModelsWithTimeout = (ai, models, prompt, images) => {
         resolve({ ...result, modelName });
       } catch (err) {
         const overloaded = isOverloadError(err);
-        const errCode = err.status ?? err.statusCode ?? 'unknown';
+        const errCode = err.status ?? err.statusCode ?? 500;
+        err.status = errCode; // ensure status is set
         console.warn(
           `[aiDiagnosis] ${modelName} failed [${errCode}]${overloaded ? ' (overloaded)' : ''}.${index + 1 < models.length ? ' Switching to next model...' : ' No more models.'}`
         );
-        await tryNext(index + 1);
+        await tryNext(index + 1, err);
       }
     };
 
@@ -195,18 +180,16 @@ export const analyzePlantDiseaseWithGemini = async ({
   const urlsToProcess = imageUrls.length > 0 ? imageUrls : (imageUrl ? [imageUrl] : []);
 
   if (!apiKey || urlsToProcess.length === 0) {
-    const reason = !apiKey ? 'GEMINI_API_KEY not set' : 'No images provided';
+    const reason = !apiKey ? 'GEMINI_API_KEY không được cấu hình.' : 'Không có ảnh nào được cung cấp.';
     console.warn(`[aiDiagnosis] Skipping Gemini: ${reason}`);
-    return {
-      result: aiUnavailableFallback(),
-      source: 'ai-unavailable',
-      aiModel: null,
-      rawAiResponse: null,
-    };
+    const err = new Error(reason);
+    err.status = 400;
+    if (!apiKey) err.status = 401;
+    throw err;
   }
 
   const primaryModel = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
-  const fallbackModel = process.env.GEMINI_FALLBACK_MODEL || 'gemini-3.5-flash';
+  const fallbackModel = process.env.GEMINI_FALLBACK_MODEL || 'gemini-1.5-flash';
   const modelsToTry = [...new Set([primaryModel, fallbackModel])];
 
   let imagesData = [];
@@ -232,12 +215,9 @@ export const analyzePlantDiseaseWithGemini = async ({
     }));
   } catch (fetchErr) {
     console.error(`[aiDiagnosis] Image fetch failed: ${fetchErr.message}`);
-    return {
-      result: aiUnavailableFallback(),
-      source: 'ai-unavailable',
-      aiModel: null,
-      rawAiResponse: null,
-    };
+    const err = new Error('Không thể tải ảnh từ URL lưu trữ để phân tích.');
+    err.status = 400;
+    throw err;
   }
 
   const ai = new GoogleGenAI({ apiKey });
@@ -267,27 +247,18 @@ export const analyzePlantDiseaseWithGemini = async ({
         rawAiResponse: { rawText },
       };
     } else {
-      console.warn(`[aiDiagnosis] Model returned vague data. Marking as unavailable.`);
-      return {
-        result: aiUnavailableFallback(),
-        source: 'ai-unavailable',
-        aiModel: modelName,
-        rawAiResponse: { rawText },
-      };
+      console.warn(`[aiDiagnosis] Model returned vague data.`);
+      const err = new Error('Không đủ dữ liệu nhận diện từ AI.');
+      err.status = 400;
+      throw err;
     }
   } catch (err) {
-    const reason = err.message === 'AI_TIMEOUT' ? 'timeout' : 'all models failed';
-    console.error(`[aiDiagnosis] AI Vision unavailable (${reason}). Returning ai-unavailable fallback.`);
-    return {
-      result: aiUnavailableFallback(),
-      source: 'ai-unavailable',
-      aiModel: null,
-      rawAiResponse: null,
-    };
+    const reason = err.message || 'Lỗi không xác định từ AI';
+    const status = err.status || 500;
+    console.error(`[aiDiagnosis] AI Vision failed [${status}]: ${reason}`);
+    throw err;
   }
 };
-
-export { aiUnavailableFallback as ruleBasedFallback }; // Export alias in case it's used elsewhere, but ideally just remove it
 
 // ─── Health Check Function ───────────────────────────────────────────────────
 

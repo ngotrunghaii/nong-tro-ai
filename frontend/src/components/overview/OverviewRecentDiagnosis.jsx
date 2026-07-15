@@ -22,7 +22,7 @@ export default function OverviewRecentDiagnosis({ diagnoses }) {
     <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden h-full flex flex-col">
       <div className="px-6 py-5 border-b border-slate-100 flex justify-between items-center shrink-0">
         <p className="text-[11px] font-black uppercase tracking-widest text-slate-700">Chẩn đoán AI gần đây</p>
-        <Link to="/ai-diagnosis" className="text-xs font-bold text-emerald-600 hover:text-emerald-700 flex items-center gap-1 transition-colors">
+        <Link to="/diagnosis" className="text-xs font-bold text-emerald-600 hover:text-emerald-700 flex items-center gap-1 transition-colors">
           Xem tất cả <ArrowRight size={13} />
         </Link>
       </div>

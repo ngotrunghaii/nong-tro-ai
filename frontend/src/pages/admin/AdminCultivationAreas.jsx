@@ -60,11 +60,7 @@ export default function AdminCultivationAreas() {
     return () => clearTimeout(timer);
   }, [searchInput]);
 
-  useEffect(() => {
-    fetchAreas();
-  }, [filters.search, filters.status, filters.cropType, pagination.page]);
-
-  const fetchAreas = async () => {
+  async function fetchAreas() {
     try {
       setLoading(true);
       setError(null);
@@ -84,7 +80,11 @@ export default function AdminCultivationAreas() {
     } finally {
       setLoading(false);
     }
-  };
+  }
+
+  useEffect(() => {
+    fetchAreas();
+  }, [filters.search, filters.status, filters.cropType, pagination.page]);
 
   const handleSearch = (e) => {
     e.preventDefault();
