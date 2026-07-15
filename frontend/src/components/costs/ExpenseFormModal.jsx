@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { X, Wallet, AlertCircle, Loader2, Plus, ChevronUp, MapPin } from 'lucide-react';
+import { X, Wallet, AlertCircle, Loader2, Plus, ChevronUp, MapPin, WifiOff } from 'lucide-react';
 import apiClient from '../../services/apiClient';
+import { useNetworkStatus } from '../../hooks/useNetworkStatus';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -103,6 +104,7 @@ export default function ExpenseFormModal({
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState(null);
   const [successMsg, setSuccessMsg] = useState('');
+  const isOnline = useNetworkStatus();
 
   // ── Quick-create area panel state ───────────────────────────────────────
   const [showQuickCreate, setShowQuickCreate] = useState(false);
@@ -315,6 +317,14 @@ export default function ExpenseFormModal({
             </div>
           )}
 
+          {/* Offline warning */}
+          {!isOnline && (
+            <div className="bg-amber-50 border border-amber-200 text-amber-700 text-xs font-semibold px-3 py-2.5 rounded-xl flex items-center gap-2">
+              <WifiOff size={14} className="shrink-0" />
+              Đang ngoại tuyến. Dữ liệu hiện tại chỉ là bản nháp chưa đồng bộ.
+            </div>
+          )}
+
           {/* Khu canh tác */}
           <div>
             <label className="block text-sm font-bold text-slate-700 mb-1.5">
@@ -514,10 +524,12 @@ export default function ExpenseFormModal({
             className="px-5 py-2.5 rounded-xl text-sm font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 transition-colors disabled:opacity-50">
             Hủy
           </button>
-          <button type="submit" form="expense-form" disabled={isSaving}
+          <button type="submit" form="expense-form" disabled={isSaving || !isOnline}
             className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition-colors disabled:opacity-60 shadow-sm">
             {isSaving ? (
               <><Loader2 size={15} className="animate-spin" /> Đang lưu...</>
+            ) : !isOnline ? (
+              'Ngoại tuyến'
             ) : isEditMode ? (
               'Cập nhật chi phí'
             ) : (

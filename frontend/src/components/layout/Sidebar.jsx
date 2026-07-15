@@ -1,5 +1,6 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { useInstallPrompt } from '../../hooks/useInstallPrompt';
 import { 
   LayoutDashboard, 
   Map, 
@@ -29,6 +30,7 @@ const MENU_ITEMS = [
 
 export default function Sidebar({ isOpen, onClose }) {
   const location = useLocation();
+  const { isInstallable, promptInstall } = useInstallPrompt();
 
   return (
     <aside 
@@ -91,6 +93,15 @@ export default function Sidebar({ isOpen, onClose }) {
       
       {/* Footer Area */}
       <div style={{ padding: '12px 14px', borderTop: '1px solid #f1f5f9' }}>
+        {isInstallable && (
+          <button
+            onClick={promptInstall}
+            className="w-full flex items-center justify-center gap-2 mb-3 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2 px-3 rounded-lg transition-colors text-sm shadow-sm"
+          >
+            <CloudSun size={16} />
+            Cài đặt ứng dụng
+          </button>
+        )}
         <div style={{ background: '#f8fafc', borderRadius: 10, padding: '10px 12px', fontSize: 11, border: '1px solid #f1f5f9' }}>
           <p style={{ fontWeight: 700, color: '#334155', marginBottom: 2 }}>Hệ thống Nông Trợ AI</p>
           <p style={{ color: '#94a3b8', fontWeight: 500 }}>Phiên bản demo 1.0.0</p>

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { X, Wheat, AlertCircle, Loader2 } from 'lucide-react';
+import { X, Wheat, AlertCircle, Loader2, WifiOff } from 'lucide-react';
 import apiClient from '../../services/apiClient';
+import { useNetworkStatus } from '../../hooks/useNetworkStatus';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -67,6 +68,7 @@ export default function HarvestFormModal({ isOpen, onClose, areas, defaultAreaId
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState(null);
   const [successMsg, setSuccessMsg] = useState('');
+  const isOnline = useNetworkStatus();
 
   // Đồng bộ khu mặc định khi modal mở lại hoặc khi có editingHarvest
   useEffect(() => {
@@ -235,6 +237,14 @@ export default function HarvestFormModal({ isOpen, onClose, areas, defaultAreaId
             <div className="flex items-start gap-2 bg-red-50 text-red-600 border border-red-200 rounded-xl px-4 py-3 text-sm">
               <AlertCircle size={16} className="mt-0.5 shrink-0" />
               <span>{saveError}</span>
+            </div>
+          )}
+
+          {/* Offline warning */}
+          {!isOnline && (
+            <div className="bg-amber-50 border border-amber-200 text-amber-700 text-xs font-semibold px-3 py-2.5 rounded-xl flex items-center gap-2">
+              <WifiOff size={14} className="shrink-0" />
+              Đang ngoại tuyến. Dữ liệu hiện tại chỉ là bản nháp chưa đồng bộ.
             </div>
           )}
 
@@ -414,11 +424,13 @@ export default function HarvestFormModal({ isOpen, onClose, areas, defaultAreaId
           <button
             type="submit"
             form="harvest-form"
-            disabled={isSaving}
+            disabled={isSaving || !isOnline}
             className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition-colors disabled:opacity-60 shadow-sm"
           >
             {isSaving ? (
               <><Loader2 size={15} className="animate-spin" /> Đang lưu...</>
+            ) : !isOnline ? (
+              'Ngoại tuyến'
             ) : (
               editingHarvest ? 'Cập nhật thu hoạch' : 'Lưu thu hoạch'
             )}

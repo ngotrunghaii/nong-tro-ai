@@ -5,6 +5,7 @@ import {
 import { mockWeatherData } from './weatherMockData';
 import { getWeatherByArea } from '../services/weatherService';
 import apiClient from '../services/apiClient';
+import { useNetworkStatus } from '../hooks/useNetworkStatus';
 
 export default function WeatherPage() {
   const [areas, setAreas] = useState([]);
@@ -14,6 +15,7 @@ export default function WeatherPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isUpdating, setIsUpdating] = useState(false);
   const [error, setError] = useState(null);
+  const isOnline = useNetworkStatus();
   
   useEffect(() => {
     const fetchAreas = async () => {
@@ -259,7 +261,7 @@ export default function WeatherPage() {
           </div>
           <button 
             onClick={() => fetchWeather(true)}
-            disabled={isUpdating}
+            disabled={isUpdating || !isOnline}
             className="flex items-center justify-center px-4 py-1.5 bg-emerald-600 text-white hover:bg-emerald-700 rounded-xl transition-colors text-sm font-semibold shadow-sm h-12 sm:h-10 min-w-[120px] disabled:opacity-70 disabled:cursor-not-allowed"
           >
             {isUpdating ? (

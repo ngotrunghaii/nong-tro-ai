@@ -1,6 +1,7 @@
 import React, { useState, useRef } from 'react';
-import { Upload, ChevronDown, Loader2, X, ImageIcon } from 'lucide-react';
+import { Upload, ChevronDown, Loader2, X, ImageIcon, WifiOff } from 'lucide-react';
 import apiClient from '../../services/apiClient';
+import { useNetworkStatus } from '../../hooks/useNetworkStatus';
 
 // ─── Activity type: label → API enum ────────────────────────────────────────
 const ACTIVITY_TYPE_ENUM = {
@@ -81,6 +82,7 @@ export default function FarmingLogForm({ areas = [], defaultAreaId = '', editing
   const [errors, setErrors]       = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError]   = useState('');
+  const isOnline = useNetworkStatus();
 
   const isEditing = !!editingLog;
 
@@ -263,6 +265,14 @@ export default function FarmingLogForm({ areas = [], defaultAreaId = '', editing
           {submitError && (
             <div className="bg-red-50 border border-red-200 text-red-600 text-xs font-semibold px-3 py-2.5 rounded-xl">
               {submitError}
+            </div>
+          )}
+
+          {/* Offline warning */}
+          {!isOnline && (
+            <div className="bg-amber-50 border border-amber-200 text-amber-700 text-xs font-semibold px-3 py-2.5 rounded-xl flex items-center gap-2">
+              <WifiOff size={14} className="shrink-0" />
+              Đang ngoại tuyến. Dữ liệu hiện tại chỉ là bản nháp chưa đồng bộ.
             </div>
           )}
 
@@ -458,7 +468,7 @@ export default function FarmingLogForm({ areas = [], defaultAreaId = '', editing
           <button
             type="submit"
             id="farminglog-submit"
-            disabled={isSubmitting}
+            disabled={isSubmitting || !isOnline}
             className="flex-1 px-4 py-2.5 bg-emerald-600 text-white rounded-xl text-sm font-bold hover:bg-emerald-700 active:bg-emerald-800 transition-colors shadow-sm disabled:opacity-70 flex items-center justify-center gap-2"
           >
             {isSubmitting ? (
@@ -467,7 +477,7 @@ export default function FarmingLogForm({ areas = [], defaultAreaId = '', editing
                 {isEditing ? 'Đang cập nhật...' : (imageFiles.length > 0 ? 'Đang tải ảnh...' : 'Đang lưu...')}
               </>
             ) : (
-              isEditing ? 'Cập nhật nhật ký' : 'Lưu nhật ký'
+              !isOnline ? 'Ngoại tuyến' : (isEditing ? 'Cập nhật nhật ký' : 'Lưu nhật ký')
             )}
           </button>
         </div>

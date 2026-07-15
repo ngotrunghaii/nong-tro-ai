@@ -3,6 +3,8 @@ import { Outlet } from 'react-router-dom';
 import Sidebar from '../components/layout/Sidebar';
 import Topbar from '../components/layout/Topbar';
 import FloatingChatbot from '../components/chatbot/FloatingChatbot';
+import NetworkStatusBanner from '../components/pwa/NetworkStatusBanner';
+import PwaUpdatePrompt from '../components/pwa/PwaUpdatePrompt';
 
 export default function MainLayout() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -11,7 +13,8 @@ export default function MainLayout() {
   const closeSidebar = () => setIsSidebarOpen(false);
 
   return (
-    <div className="flex h-screen bg-slate-50 overflow-hidden text-slate-800">
+    <div className="flex h-screen bg-slate-50 overflow-hidden text-slate-800 relative">
+      <PwaUpdatePrompt />
       {/* Mobile overlay */}
       {isSidebarOpen && (
         <div
@@ -25,6 +28,7 @@ export default function MainLayout() {
 
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0">
+        <NetworkStatusBanner />
         <Topbar onToggleSidebar={toggleSidebar} />
         
         {/* Scrollable Content */}
