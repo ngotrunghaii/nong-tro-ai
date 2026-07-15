@@ -34,8 +34,13 @@ export const AuthProvider = ({ children }) => {
     authStorage.clearAll();
   };
 
+  const updateUser = (newUserData) => {
+    setUser(newUserData);
+    authStorage.setUser(newUserData);
+  };
+
   return (
-    <AuthContext.Provider value={{ user, token, login, logout, isLoading }}>
+    <AuthContext.Provider value={{ user, token, login, logout, updateUser, isLoading }}>
       {children}
     </AuthContext.Provider>
   );

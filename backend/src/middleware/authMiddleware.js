@@ -19,6 +19,14 @@ export const protect = async (req, res, next) => {
         return errorResponse(res, 'Không tìm thấy người dùng.', [], 401);
       }
 
+      // Check if user changed password after the token was issued
+      if (req.user.passwordChangedAt) {
+        const changedTimestamp = parseInt(req.user.passwordChangedAt.getTime() / 1000, 10);
+        if (decoded.iat < changedTimestamp) {
+          return errorResponse(res, 'Mật khẩu đã được thay đổi. Vui lòng đăng nhập lại.', [], 401);
+        }
+      }
+
       next();
     } catch (error) {
       return errorResponse(res, 'Không có quyền truy cập, token không hợp lệ.', [], 401);

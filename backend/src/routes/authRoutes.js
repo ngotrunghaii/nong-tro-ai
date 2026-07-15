@@ -1,11 +1,24 @@
 import express from 'express';
-import { registerUser, loginUser, getUserProfile } from '../controllers/authController.js';
+import { registerUser, loginUser, getUserProfile, updateUserProfile, changePassword, forgotPassword, resetPassword } from '../controllers/authController.js';
 import { protect } from '../middleware/authMiddleware.js';
+import rateLimit from 'express-rate-limit';
+import multer from 'multer';
 
 const router = express.Router();
+const upload = multer({ storage: multer.memoryStorage() });
+
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 10, // Limit each IP to 10 requests per windowMs
+  message: { success: false, message: 'Bạn đã thực hiện quá nhiều yêu cầu, vui lòng thử lại sau.' },
+});
 
 router.post('/register', registerUser);
 router.post('/login', loginUser);
 router.get('/me', protect, getUserProfile);
+router.patch('/profile', protect, upload.single('avatar'), updateUserProfile);
+router.patch('/change-password', protect, authLimiter, changePassword);
+router.post('/forgot-password', authLimiter, forgotPassword);
+router.post('/reset-password/:token', authLimiter, resetPassword);
 
 export default router;
