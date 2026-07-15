@@ -6,7 +6,8 @@ import {
   Map, 
   Activity, 
   ArrowLeft,
-  LogOut
+  LogOut,
+  MessageSquare
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 
@@ -15,6 +16,7 @@ const MENU_ITEMS = [
   { name: 'Quản lý người dùng', path: '/admin/users', icon: Users },
   { name: 'Khu canh tác', path: '/admin/cultivation-areas', icon: Map },
   { name: 'Hoạt động hệ thống', path: '/admin/activities', icon: Activity },
+  { name: 'Phản hồi người dùng', path: '/admin/feedback', icon: MessageSquare },
 ];
 
 export default function AdminSidebar({ isOpen, onClose }) {

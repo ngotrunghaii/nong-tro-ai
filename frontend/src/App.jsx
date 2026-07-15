@@ -23,6 +23,7 @@ import AdminDashboard from './pages/admin/AdminDashboard'
 import AdminUsers from './pages/admin/AdminUsers'
 import AdminCultivationAreas from './pages/admin/AdminCultivationAreas'
 import AdminActivities from './pages/admin/AdminActivities'
+import AdminFeedback from './pages/admin/AdminFeedback'
 import AdminLayout from './layouts/AdminLayout'
 import { AuthProvider } from './contexts/AuthContext'
 import ProtectedRoute from './routes/ProtectedRoute'
@@ -40,11 +41,16 @@ function App() {
         <Route path="/reset-password/:token" element={<ResetPasswordPage />} />
         
         {/* Admin Routes */}
-        <Route path="/admin" element={<AdminRoute><AdminLayout /></AdminRoute>}>
+        <Route path="/admin" element={
+          <AdminRoute>
+            <AdminLayout />
+          </AdminRoute>
+        }>
           <Route index element={<AdminDashboard />} />
           <Route path="users" element={<AdminUsers />} />
           <Route path="cultivation-areas" element={<AdminCultivationAreas />} />
           <Route path="activities" element={<AdminActivities />} />
+          <Route path="feedback" element={<AdminFeedback />} />
         </Route>
         
         {/* App Routes with Layout */}

@@ -5,6 +5,7 @@ import Harvest from '../models/Harvest.js';
 import FarmingLog from '../models/FarmingLog.js';
 import AiDiagnosis from '../models/AiDiagnosis.js';
 import ActivityLog from '../models/ActivityLog.js';
+import Feedback from '../models/Feedback.js';
 import { successResponse, errorResponse } from '../utils/apiResponse.js';
 
 export const getDashboardStats = async (req, res, next) => {
@@ -401,6 +402,106 @@ export const getActivityDetails = async (req, res, next) => {
     }
 
     return successResponse(res, 'Lấy chi tiết hoạt động thành công.', activity, 200);
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getAllFeedback = async (req, res, next) => {
+  try {
+    const page = parseInt(req.query.page) || 1;
+    const limit = parseInt(req.query.limit) || 10;
+    const search = req.query.search || '';
+    const status = req.query.status || '';
+    const category = req.query.category || '';
+    const sort = req.query.sort || '-createdAt';
+
+    const skip = (page - 1) * limit;
+    const query = {};
+
+    if (search) {
+      query.$or = [
+        { subject: { $regex: search, $options: 'i' } },
+        { contactEmail: { $regex: search, $options: 'i' } }
+      ];
+    }
+
+    if (status) query.status = status;
+    if (category) query.category = category;
+
+    const [feedbacks, total] = await Promise.all([
+      Feedback.find(query).populate('user', 'fullName email').sort(sort).skip(skip).limit(limit).lean(),
+      Feedback.countDocuments(query)
+    ]);
+
+    return successResponse(res, 'Lấy danh sách phản hồi thành công.', {
+      feedbacks,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit)
+      }
+    }, 200);
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getFeedbackById = async (req, res, next) => {
+  try {
+    const feedback = await Feedback.findById(req.params.id).populate('user', 'fullName email phone').lean();
+    if (!feedback) {
+      return errorResponse(res, 'Không tìm thấy phản hồi', [], 404);
+    }
+    return successResponse(res, 'Lấy chi tiết phản hồi thành công.', feedback, 200);
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const updateFeedbackStatus = async (req, res, next) => {
+  try {
+    const { status, adminNote } = req.body;
+    
+    if (!status) {
+      return errorResponse(res, 'Vui lòng cung cấp trạng thái cần cập nhật', [], 400);
+    }
+
+    const feedback = await Feedback.findById(req.params.id);
+    if (!feedback) {
+      return errorResponse(res, 'Không tìm thấy phản hồi', [], 404);
+    }
+
+    feedback.status = status;
+    if (adminNote !== undefined) {
+      feedback.adminNote = adminNote;
+    }
+    if (status === 'RESOLVED' || status === 'CLOSED') {
+      feedback.resolvedAt = new Date();
+    }
+
+    await feedback.save();
+
+    // Log the activity
+    try {
+      await ActivityLog.create({
+        actor: req.user._id,
+        actorName: req.user.fullName,
+        actorEmail: req.user.email,
+        action: adminNote ? 'FEEDBACK_RESPONDED' : 'FEEDBACK_STATUS_UPDATED',
+        targetType: 'FEEDBACK',
+        targetId: feedback._id,
+        targetName: feedback.subject,
+        description: `Admin đã cập nhật phản hồi sang trạng thái ${status}`,
+        ipAddress: req.ip || req.connection?.remoteAddress || '',
+        userAgent: req.headers['user-agent'] || ''
+      });
+    } catch (logError) {
+      console.error('Lỗi khi ghi log hoạt động:', logError);
+    }
+
+    return successResponse(res, 'Cập nhật trạng thái phản hồi thành công.', feedback, 200);
   } catch (error) {
     next(error);
   }

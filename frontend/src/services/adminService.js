@@ -95,5 +95,26 @@ export const adminService = {
       }
       throw new Error('Không thể kết nối đến server.');
     }
+  },
+
+  updateActivityLog: async (id, data) => {
+    const response = await apiClient.patch(`/admin/activities/${id}`, data);
+    return response.data;
+  },
+
+  // Feedback
+  getFeedbacks: async (params) => {
+    const response = await apiClient.get('/admin/feedback', { params });
+    return response.data;
+  },
+
+  getFeedbackById: async (id) => {
+    const response = await apiClient.get(`/admin/feedback/${id}`);
+    return response.data;
+  },
+
+  updateFeedbackStatus: async (id, data) => {
+    const response = await apiClient.patch(`/admin/feedback/${id}`, data);
+    return response.data;
   }
 };

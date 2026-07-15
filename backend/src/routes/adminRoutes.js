@@ -10,7 +10,10 @@ import {
   getCultivationAreas,
   getCultivationAreaDetails,
   getActivities,
-  getActivityDetails
+  getActivityDetails,
+  getAllFeedback,
+  getFeedbackById,
+  updateFeedbackStatus
 } from '../controllers/adminController.js';
 
 const router = express.Router();
@@ -30,5 +33,10 @@ router.get('/cultivation-areas/:id', protect, authorizeAdmin, getCultivationArea
 // Activity Logs
 router.get('/activities', protect, authorizeAdmin, getActivities);
 router.get('/activities/:id', protect, authorizeAdmin, getActivityDetails);
+
+// Feedback
+router.get('/feedback', protect, authorizeAdmin, getAllFeedback);
+router.get('/feedback/:id', protect, authorizeAdmin, getFeedbackById);
+router.patch('/feedback/:id', protect, authorizeAdmin, updateFeedbackStatus);
 
 export default router;

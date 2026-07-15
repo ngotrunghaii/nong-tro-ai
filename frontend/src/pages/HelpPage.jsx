@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { 
   BookOpen, 
@@ -14,47 +14,203 @@ import {
   CheckCircle2,
   HelpCircle,
   PlayCircle,
-  LayoutDashboard
+  LayoutDashboard,
+  Search,
+  MessageSquare,
+  Send,
+  Loader2,
+  Clock
 } from 'lucide-react';
+import { feedbackService } from '../services/feedbackService';
+import toast from 'react-hot-toast';
 
 export default function HelpPage() {
   const [openFaq, setOpenFaq] = useState(null);
+  const [openSection, setOpenSection] = useState(0);
+  const [searchQuery, setSearchQuery] = useState('');
+  
+  // Feedback state
+  const [feedbackCategory, setFeedbackCategory] = useState('');
+  const [feedbackSubject, setFeedbackSubject] = useState('');
+  const [feedbackMessage, setFeedbackMessage] = useState('');
+  const [submittingFeedback, setSubmittingFeedback] = useState(false);
+  const [feedbacks, setFeedbacks] = useState([]);
+  const [loadingFeedbacks, setLoadingFeedbacks] = useState(false);
+
+  useEffect(() => {
+    fetchMyFeedbacks();
+  }, []);
+
+  const fetchMyFeedbacks = async () => {
+    try {
+      setLoadingFeedbacks(true);
+      const res = await feedbackService.getMyFeedback();
+      if (res.success) {
+        setFeedbacks(res.data);
+      }
+    } catch (error) {
+      console.error('Failed to load feedback history', error);
+    } finally {
+      setLoadingFeedbacks(false);
+    }
+  };
+
+  const handleFeedbackSubmit = async (e) => {
+    e.preventDefault();
+    if (!feedbackCategory || !feedbackSubject || !feedbackMessage) {
+      toast.error('Vui lòng điền đầy đủ thông tin phản hồi');
+      return;
+    }
+
+    try {
+      setSubmittingFeedback(true);
+      const res = await feedbackService.createFeedback({
+        category: feedbackCategory,
+        subject: feedbackSubject,
+        message: feedbackMessage
+      });
+      if (res.success) {
+        toast.success('Gửi phản hồi thành công!');
+        setFeedbackCategory('');
+        setFeedbackSubject('');
+        setFeedbackMessage('');
+        fetchMyFeedbacks();
+      }
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Có lỗi khi gửi phản hồi');
+    } finally {
+      setSubmittingFeedback(false);
+    }
+  };
 
   const toggleFaq = (index) => {
-    if (openFaq === index) {
-      setOpenFaq(null);
-    } else {
-      setOpenFaq(index);
-    }
+    setOpenFaq(openFaq === index ? null : index);
+  };
+
+  const toggleSection = (index) => {
+    setOpenSection(openSection === index ? null : index);
   };
 
   const faqs = [
     {
-      question: "Vì sao nên nhập tọa độ khu canh tác?",
-      answer: "Tọa độ giúp hệ thống lấy dữ liệu thời tiết chính xác cho khu vực của bạn, từ đó đưa ra các cảnh báo và gợi ý canh tác phù hợp hơn."
+      question: "Tôi chưa có khu canh tác thì bắt đầu từ đâu?",
+      answer: "Sau khi đăng ký và đăng nhập, bạn truy cập vào mục 'Khu canh tác' trên thanh điều hướng, sau đó chọn 'Tạo khu mới' để bắt đầu quản lý mảnh đất của mình."
     },
     {
-      question: "Vì sao báo cáo chưa có số liệu?",
-      answer: "Báo cáo được tổng hợp từ dữ liệu Chi phí và Thu hoạch. Bạn cần ghi nhận các khoản chi và thu hoạch ở trang 'Chi phí & Thu hoạch' để hệ thống có số liệu tính toán."
+      question: "Vì sao không tải được ảnh?",
+      answer: "Hình ảnh có thể vượt quá dung lượng cho phép (thường là 5MB) hoặc không đúng định dạng (hỗ trợ jpg, png, jpeg). Hãy thử nén ảnh hoặc chụp lại."
     },
     {
-      question: "Có cần nhập chi phí đầy đủ không?",
-      answer: "Nên nhập đầy đủ để hệ thống tính toán chính xác lợi nhuận cuối vụ. Tuy nhiên, bạn có thể nhập các khoản chi phí chính trước và bổ sung sau."
+      question: "Vì sao không xem được thời tiết?",
+      answer: "Bạn cần cung cấp tọa độ (vĩ độ, kinh độ) chính xác trong thông tin Khu canh tác. Hệ thống dựa vào tọa độ này để lấy dữ liệu thời tiết hiện tại và dự báo."
     },
     {
-      question: "Chẩn đoán AI có chính xác 100% không?",
-      answer: "Không. Kết quả chẩn đoán AI chỉ mang tính tham khảo dựa trên hình ảnh cung cấp. Luôn cần kết hợp với kinh nghiệm thực tế và ý kiến chuyên gia khi cần."
+      question: "Kết quả AI có chính xác tuyệt đối không?",
+      answer: "Không. Kết quả chẩn đoán AI chỉ mang tính tham khảo dựa trên đặc điểm hình ảnh bạn cung cấp. Luôn cần kết hợp với kinh nghiệm thực tế và ý kiến chuyên gia."
     },
     {
-      question: "Dữ liệu thời tiết lấy theo khu nào?",
-      answer: "Dữ liệu thời tiết được lấy theo tọa độ (vĩ độ, kinh độ) của khu canh tác bạn đã chọn. Nếu khu canh tác chưa có tọa độ, hệ thống sẽ lấy thời tiết mặc định."
+      question: "Lợi nhuận dự kiến được tính như thế nào?",
+      answer: "Lợi nhuận được tính bằng Tổng Doanh thu (từ thu hoạch) trừ đi Tổng Chi phí đã ghi nhận cho từng khu canh tác cụ thể."
+    },
+    {
+      question: "Tôi quên mật khẩu thì phải làm sao?",
+      answer: "Tại màn hình Đăng nhập, chọn 'Quên mật khẩu?'. Hệ thống sẽ gửi một liên kết khôi phục về email đăng ký của bạn. Hãy kiểm tra hộp thư đến (hoặc thư rác) để đặt lại mật khẩu."
+    },
+    {
+      question: "Người khác có xem được dữ liệu của tôi không?",
+      answer: "Không. Dữ liệu của bạn được bảo mật hoàn toàn và chỉ hiển thị trên tài khoản của bạn. Chỉ có Quản trị viên mới có thể xem số liệu tổng quan hệ thống."
+    },
+    {
+      question: "Tài khoản bị khóa phải xử lý thế nào?",
+      answer: "Hãy gửi yêu cầu hỗ trợ qua form Phản hồi bên dưới hoặc gửi email cho Quản trị viên kèm theo email tài khoản để được mở khóa."
     }
   ];
+
+  const guideSections = [
+    {
+      title: "Bắt đầu sử dụng",
+      icon: <PlayCircle size={20} />,
+      items: [
+        { label: "Đăng ký", text: "Điền thông tin email, họ tên, mật khẩu tại trang Đăng ký.", link: "/register" },
+        { label: "Đăng nhập", text: "Sử dụng email và mật khẩu vừa đăng ký để vào hệ thống.", link: "/login" },
+        { label: "Cập nhật hồ sơ", text: "Đổi ảnh đại diện, số điện thoại, và họ tên tại phần Hồ sơ.", link: "/profile" }
+      ]
+    },
+    {
+      title: "Quản lý khu canh tác",
+      icon: <Map size={20} />,
+      items: [
+        { label: "Tạo khu mới", text: "Nhập thông tin cây trồng, diện tích, vị trí và tọa độ để nhận dự báo.", link: "/cultivation-areas/create" },
+        { label: "Cập nhật khu", text: "Chỉnh sửa diện tích hoặc thay đổi giai đoạn sinh trưởng khi cần.", link: "/cultivation-areas" },
+        { label: "Lưu trữ khu", text: "Kết thúc vụ mùa bằng cách chuyển trạng thái sang Lưu trữ để không bị lẫn số liệu với vụ mới.", link: "/cultivation-areas" }
+      ]
+    },
+    {
+      title: "Ghi nhận dữ liệu",
+      icon: <FileText size={20} />,
+      items: [
+        { label: "Ghi chi phí", text: "Ghi chép các khoản tiền mua giống, phân bón, thuốc trừ sâu.", link: "/costs-harvests" },
+        { label: "Ghi thu hoạch", text: "Nhập sản lượng và doanh thu thu được từ khu canh tác.", link: "/costs-harvests" },
+        { label: "Ghi nhật ký", text: "Lưu lại hoạt động hàng ngày như bón phân, tưới nước.", link: "/farming-logs" },
+        { label: "Tải ảnh minh chứng", text: "Gắn hình ảnh hóa đơn hoặc tình trạng cây trồng vào nhật ký/chi phí.", link: "/farming-logs" }
+      ]
+    },
+    {
+      title: "Công cụ hỗ trợ",
+      icon: <LayoutDashboard size={20} />,
+      items: [
+        { label: "Xem thời tiết", text: "Cập nhật dự báo thời tiết 5 ngày và các cảnh báo thời tiết rủi ro.", link: "/weather" },
+        { label: "Chẩn đoán AI", text: "Tải ảnh lá bệnh để nhận dạng các loại sâu bệnh cơ bản.", link: "/diagnosis" },
+        { label: "Xem báo cáo", text: "Tổng hợp toàn bộ doanh thu, chi phí để biết mức lãi/lỗ của mùa vụ.", link: "/reports" }
+      ]
+    },
+    {
+      title: "Tài khoản và bảo mật",
+      icon: <BookOpen size={20} />,
+      items: [
+        { label: "Đổi mật khẩu", text: "Thay đổi mật khẩu định kỳ tại trang Hồ sơ.", link: "/change-password" },
+        { label: "Quên mật khẩu", text: "Lấy lại mật khẩu qua email nếu bạn vô tình quên mất.", link: "/login" },
+        { label: "Đăng xuất", text: "Đăng xuất tài khoản an toàn khi dùng chung thiết bị.", link: "/profile" }
+      ]
+    }
+  ];
+
+  // Lọc hướng dẫn
+  const filteredSections = guideSections.map(section => {
+    const filteredItems = section.items.filter(item => 
+      item.label.toLowerCase().includes(searchQuery.toLowerCase()) || 
+      item.text.toLowerCase().includes(searchQuery.toLowerCase())
+    );
+    return { ...section, items: filteredItems };
+  }).filter(section => section.items.length > 0 || section.title.toLowerCase().includes(searchQuery.toLowerCase()));
+
+  const getStatusBadge = (status) => {
+    switch (status) {
+      case 'NEW': return <span className="bg-blue-100 text-blue-800 text-xs px-2 py-1 rounded-md font-medium">Mới</span>;
+      case 'IN_PROGRESS': return <span className="bg-amber-100 text-amber-800 text-xs px-2 py-1 rounded-md font-medium">Đang xử lý</span>;
+      case 'RESOLVED': return <span className="bg-emerald-100 text-emerald-800 text-xs px-2 py-1 rounded-md font-medium">Đã giải quyết</span>;
+      case 'CLOSED': return <span className="bg-slate-100 text-slate-800 text-xs px-2 py-1 rounded-md font-medium">Đóng</span>;
+      default: return null;
+    }
+  };
+
+  const getCategoryLabel = (cat) => {
+    const cats = {
+      TECHNICAL: 'Lỗi kỹ thuật',
+      ACCOUNT: 'Tài khoản',
+      WEATHER: 'Thời tiết',
+      AI_DIAGNOSIS: 'Chẩn đoán AI',
+      DATA: 'Dữ liệu',
+      SUGGESTION: 'Góp ý',
+      OTHER: 'Khác'
+    };
+    return cats[cat] || cat;
+  };
 
   return (
     <div className="max-w-6xl mx-auto px-4 py-6 sm:px-6 sm:py-8 lg:px-8 space-y-10 animate-in fade-in duration-500 pb-16">
       
-      {/* Phần 1: Header */}
+      {/* Header */}
       <div className="bg-gradient-to-br from-emerald-50 via-white to-sky-50 p-8 md:p-10 rounded-3xl shadow-sm border border-emerald-100 relative overflow-hidden mt-2">
         <div className="absolute -top-6 -right-6 p-8 opacity-10 pointer-events-none hidden md:block rotate-12">
           <BookOpen size={180} className="text-emerald-600" />
@@ -62,230 +218,227 @@ export default function HelpPage() {
         <div className="relative z-10">
           <div className="flex items-center space-x-3 mb-5">
             <span className="inline-flex items-center px-3 py-1.5 rounded-lg text-sm font-semibold bg-emerald-100 text-emerald-800 shadow-sm border border-emerald-200">
-              <BookOpen size={16} className="mr-2" />
-              HƯỚNG DẪN
+              <HelpCircle size={16} className="mr-2" />
+              TRUNG TÂM HỖ TRỢ
             </span>
           </div>
-          <h1 className="text-3xl md:text-4xl lg:text-5xl font-extrabold text-slate-900 mb-4 tracking-tight">Hướng dẫn sử dụng Nông Trợ AI</h1>
+          <h1 className="text-3xl md:text-4xl lg:text-5xl font-extrabold text-slate-900 mb-4 tracking-tight">Hướng dẫn & Phản hồi</h1>
           <p className="text-slate-600 text-lg md:text-xl max-w-2xl leading-relaxed font-medium">
-            Khám phá quy trình quản lý thông minh từ tạo khu canh tác, ghi chép nhật ký, theo dõi thời tiết đến chẩn đoán bằng trí tuệ nhân tạo.
+            Tra cứu hướng dẫn sử dụng nhanh chóng hoặc gửi phản hồi trực tiếp để được Quản trị viên hỗ trợ.
           </p>
         </div>
       </div>
 
-      {/* Phần 2: Quick start */}
-      <div>
-        <h2 className="text-2xl font-bold text-slate-900 mb-5 flex items-center">
-          <PlayCircle size={26} className="text-emerald-600 mr-2" />
-          Bắt đầu nhanh
-        </h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5 items-stretch">
-          <Link to="/cultivation-areas/create" className="bg-white p-6 flex flex-col h-full rounded-2xl shadow-sm border border-slate-200 hover:border-emerald-400 hover:shadow-md hover:-translate-y-1 transition-all duration-300 group">
-            <div className="w-14 h-14 bg-emerald-50 rounded-2xl flex items-center justify-center text-emerald-600 mb-5 group-hover:bg-emerald-100 transition-colors shadow-sm border border-emerald-100/50">
-              <Map size={28} />
-            </div>
-            <h3 className="text-lg font-bold text-slate-900 mb-2">1. Tạo khu canh tác</h3>
-            <p className="text-slate-600 text-sm mb-6 flex-1 leading-relaxed">Đăng ký khu đất, loại cây và diện tích để bắt đầu quản lý.</p>
-            <div className="mt-auto flex items-center text-emerald-600 text-sm font-semibold group-hover:text-emerald-700">
-              Bắt đầu ngay <span className="ml-1 group-hover:translate-x-1 transition-transform">→</span>
-            </div>
-          </Link>
-          
-          <Link to="/farming-logs" className="bg-white p-6 flex flex-col h-full rounded-2xl shadow-sm border border-slate-200 hover:border-blue-400 hover:shadow-md hover:-translate-y-1 transition-all duration-300 group">
-            <div className="w-14 h-14 bg-blue-50 rounded-2xl flex items-center justify-center text-blue-600 mb-5 group-hover:bg-blue-100 transition-colors shadow-sm border border-blue-100/50">
-              <Leaf size={28} />
-            </div>
-            <h3 className="text-lg font-bold text-slate-900 mb-2">2. Ghi nhật ký chăm sóc</h3>
-            <p className="text-slate-600 text-sm mb-6 flex-1 leading-relaxed">Ghi chép các hoạt động tưới nước, bón phân, làm cỏ hàng ngày.</p>
-            <div className="mt-auto flex items-center text-blue-600 text-sm font-semibold group-hover:text-blue-700">
-              Mở nhật ký <span className="ml-1 group-hover:translate-x-1 transition-transform">→</span>
-            </div>
-          </Link>
-
-          <Link to="/costs-harvests" className="bg-white p-6 flex flex-col h-full rounded-2xl shadow-sm border border-slate-200 hover:border-amber-400 hover:shadow-md hover:-translate-y-1 transition-all duration-300 group">
-            <div className="w-14 h-14 bg-amber-50 rounded-2xl flex items-center justify-center text-amber-600 mb-5 group-hover:bg-amber-100 transition-colors shadow-sm border border-amber-100/50">
-              <Wallet size={28} />
-            </div>
-            <h3 className="text-lg font-bold text-slate-900 mb-2">3. Nhập chi phí & Thu hoạch</h3>
-            <p className="text-slate-600 text-sm mb-6 flex-1 leading-relaxed">Quản lý dòng tiền vào và ra chi tiết theo từng khu vực.</p>
-            <div className="mt-auto flex items-center text-amber-600 text-sm font-semibold group-hover:text-amber-700">
-              Quản lý tài chính <span className="ml-1 group-hover:translate-x-1 transition-transform">→</span>
-            </div>
-          </Link>
-
-          <Link to="/reports" className="bg-white p-6 flex flex-col h-full rounded-2xl shadow-sm border border-slate-200 hover:border-purple-400 hover:shadow-md hover:-translate-y-1 transition-all duration-300 group">
-            <div className="w-14 h-14 bg-purple-50 rounded-2xl flex items-center justify-center text-purple-600 mb-5 group-hover:bg-purple-100 transition-colors shadow-sm border border-purple-100/50">
-              <FileText size={28} />
-            </div>
-            <h3 className="text-lg font-bold text-slate-900 mb-2">4. Xem báo cáo</h3>
-            <p className="text-slate-600 text-sm mb-6 flex-1 leading-relaxed">Đánh giá tổng quan hiệu quả mùa vụ, doanh thu và lợi nhuận.</p>
-            <div className="mt-auto flex items-center text-purple-600 text-sm font-semibold group-hover:text-purple-700">
-              Xem báo cáo <span className="ml-1 group-hover:translate-x-1 transition-transform">→</span>
-            </div>
-          </Link>
-        </div>
-      </div>
-
-      {/* Phần 3: Hướng dẫn theo module */}
-      <div>
-        <h2 className="text-2xl font-bold text-slate-900 mb-5 flex items-center">
-          <BookOpen size={24} className="text-emerald-600 mr-2" />
-          Hướng dẫn chi tiết theo Module
-        </h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 gap-5">
-          <div className="bg-white p-6 flex items-start gap-5 rounded-2xl shadow-sm border border-slate-200 hover:border-slate-300 transition-colors">
-            <div className="w-12 h-12 rounded-xl bg-slate-50 flex items-center justify-center text-slate-600 shrink-0 border border-slate-100">
-              <LayoutDashboard size={24} />
-            </div>
-            <div>
-              <h3 className="text-lg font-bold text-slate-900 mb-1.5">Tổng quan</h3>
-              <p className="text-slate-600 leading-relaxed text-sm">
-                Xem nhanh các số liệu quan trọng, cảnh báo thời tiết/sâu bệnh và các hoạt động gần đây nhất trên toàn hệ thống.
-              </p>
-            </div>
-          </div>
-
-          <div className="bg-white p-6 flex items-start gap-5 rounded-2xl shadow-sm border border-slate-200 hover:border-slate-300 transition-colors">
-            <div className="w-12 h-12 rounded-xl bg-slate-50 flex items-center justify-center text-slate-600 shrink-0 border border-slate-100">
-              <Map size={24} />
-            </div>
-            <div>
-              <h3 className="text-lg font-bold text-slate-900 mb-1.5">Khu canh tác</h3>
-              <p className="text-slate-600 leading-relaxed text-sm">
-                Quản lý danh sách các khu vực trồng trọt. Bạn cần điền tên khu, loại cây, diện tích, vị trí và đặc biệt là <strong>tọa độ (vĩ độ, kinh độ)</strong> để nhận dự báo thời tiết chính xác.
-              </p>
-            </div>
-          </div>
-
-          <div className="bg-white p-6 flex items-start gap-5 rounded-2xl shadow-sm border border-slate-200 hover:border-slate-300 transition-colors">
-            <div className="w-12 h-12 rounded-xl bg-slate-50 flex items-center justify-center text-slate-600 shrink-0 border border-slate-100">
-              <Wallet size={24} />
-            </div>
-            <div>
-              <h3 className="text-lg font-bold text-slate-900 mb-1.5">Chi phí & Thu hoạch</h3>
-              <p className="text-slate-600 leading-relaxed text-sm">
-                Ghi nhận các khoản chi phí sản xuất (giống, phân bón, thuốc, nhân công) và sản lượng thu hoạch. Dữ liệu này dùng để tính toán báo cáo lợi nhuận cuối vụ.
-              </p>
-            </div>
-          </div>
-
-          <div className="bg-white p-6 flex items-start gap-5 rounded-2xl shadow-sm border border-slate-200 hover:border-slate-300 transition-colors">
-            <div className="w-12 h-12 rounded-xl bg-slate-50 flex items-center justify-center text-slate-600 shrink-0 border border-slate-100">
-              <BookOpen size={24} />
-            </div>
-            <div>
-              <h3 className="text-lg font-bold text-slate-900 mb-1.5">Nhật ký canh tác</h3>
-              <p className="text-slate-600 leading-relaxed text-sm">
-                Ghi chép lại các hoạt động chăm sóc cây trồng hàng ngày như: tưới nước, bón phân, làm cỏ, phun thuốc, kiểm tra sâu bệnh.
-              </p>
-            </div>
-          </div>
-
-          <div className="bg-white p-6 flex items-start gap-5 rounded-2xl shadow-sm border border-slate-200 hover:border-slate-300 transition-colors">
-            <div className="w-12 h-12 rounded-xl bg-slate-50 flex items-center justify-center text-slate-600 shrink-0 border border-slate-100">
-              <CloudSun size={24} />
-            </div>
-            <div>
-              <h3 className="text-lg font-bold text-slate-900 mb-1.5">Thời tiết</h3>
-              <p className="text-slate-600 leading-relaxed text-sm">
-                Xem tình hình thời tiết hiện tại và dự báo 5 ngày theo từng khu canh tác. Hệ thống sẽ tự động đưa ra các <strong>gợi ý và cảnh báo canh tác</strong> phù hợp với thời tiết.
-              </p>
-            </div>
-          </div>
-
-          <div className="bg-white p-6 flex items-start gap-5 rounded-2xl shadow-sm border border-slate-200 hover:border-slate-300 transition-colors">
-            <div className="w-12 h-12 rounded-xl bg-slate-50 flex items-center justify-center text-slate-600 shrink-0 border border-slate-100">
-              <FileText size={24} />
-            </div>
-            <div>
-              <h3 className="text-lg font-bold text-slate-900 mb-1.5">Báo cáo</h3>
-              <p className="text-slate-600 leading-relaxed text-sm">
-                Tổng hợp chi phí, doanh thu, lợi nhuận của toàn bộ hoặc từng khu canh tác. Bạn có thể xuất báo cáo ra file PDF để lưu trữ hoặc in ấn.
-              </p>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-        {/* Phần 4: Hướng dẫn chụp ảnh chẩn đoán AI */}
-        <div className="bg-white p-8 rounded-3xl shadow-sm border border-slate-200 h-full">
-          <h2 className="text-xl font-bold text-slate-900 mb-5 flex items-center">
-            <Camera size={24} className="text-slate-700 mr-2" />
-            Mẹo chụp ảnh chẩn đoán AI
-          </h2>
-          <div className="space-y-4">
-            {[
-              "Chụp toàn cảnh cây bị bệnh để AI thấy tổng thể.",
-              "Chụp cận cảnh (zoom gần) vùng lá/thân/quả có dấu hiệu bệnh.",
-              "Chụp mặt dưới lá nếu có thể (nhiều nấm bệnh nằm ở đây).",
-              "Đảm bảo ảnh đủ sáng, không rung tay, không quá mờ.",
-              "Nên nhập thêm mô tả triệu chứng bằng chữ để AI phân tích tốt hơn."
-            ].map((tip, idx) => (
-              <div key={idx} className="flex items-start">
-                <div className="bg-emerald-100 rounded-full p-1 mr-3 mt-0.5 shrink-0">
-                  <CheckCircle2 size={16} className="text-emerald-600" />
-                </div>
-                <span className="text-slate-700 leading-relaxed">{tip}</span>
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
+        
+        {/* Cột trái: Hướng dẫn */}
+        <div className="lg:col-span-2 space-y-8">
+          <div className="bg-white p-6 md:p-8 rounded-3xl shadow-sm border border-slate-200">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
+              <h2 className="text-2xl font-bold text-slate-900 flex items-center">
+                <BookOpen size={24} className="text-emerald-600 mr-2" />
+                Sổ tay hướng dẫn
+              </h2>
+              <div className="relative w-full md:w-64">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
+                <input 
+                  type="text" 
+                  placeholder="Tìm kiếm hướng dẫn..." 
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full pl-10 pr-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-colors"
+                />
               </div>
-            ))}
-          </div>
-        </div>
+            </div>
 
-        {/* Phần 5: Lưu ý quan trọng */}
-        <div className="bg-amber-50 p-8 rounded-3xl shadow-sm border border-amber-200 h-full">
-          <h2 className="text-xl font-bold text-amber-900 mb-5 flex items-center">
-            <AlertTriangle size={24} className="text-amber-600 mr-2" />
-            Lưu ý quan trọng
-          </h2>
-          <div className="space-y-4 text-amber-900/90 leading-relaxed font-medium">
-            <p>
-              Hệ thống tích hợp trí tuệ nhân tạo (AI Vision) để hỗ trợ nhận diện và đưa ra gợi ý xử lý sâu bệnh nhanh chóng. Tuy nhiên, xin lưu ý:
-            </p>
-            <ul className="list-disc list-inside space-y-2 ml-1">
-              <li><strong>Kết quả chẩn đoán AI chỉ mang tính tham khảo ban đầu.</strong></li>
-              <li>Hệ thống <strong>không thay thế</strong> cho sự tư vấn của chuyên gia nông nghiệp hoặc kỹ sư nông nghiệp địa phương.</li>
-              <li>Người dùng nên theo dõi tình trạng cây trong vài ngày. Nếu bệnh lan nhanh, cần liên hệ kỹ thuật viên hỗ trợ kịp thời.</li>
-            </ul>
-          </div>
-        </div>
-      </div>
-
-      {/* Phần 6: Câu hỏi thường gặp */}
-      <div className="bg-white p-8 rounded-3xl shadow-sm border border-slate-200">
-        <h2 className="text-2xl font-bold text-slate-900 mb-6 flex items-center">
-          <HelpCircle size={26} className="text-emerald-600 mr-2" />
-          Câu hỏi thường gặp
-        </h2>
-        <div className="space-y-4">
-          {faqs.map((faq, index) => (
-            <div 
-              key={index} 
-              className={`border rounded-2xl overflow-hidden transition-all duration-300 ${openFaq === index ? 'border-emerald-200 bg-emerald-50/50 shadow-sm' : 'border-slate-200 hover:border-slate-300'}`}
-            >
-              <button
-                className="w-full px-6 py-5 text-left flex justify-between items-center focus:outline-none"
-                onClick={() => toggleFaq(index)}
-              >
-                <span className="font-semibold text-slate-900 text-lg">{faq.question}</span>
-                <div className={`p-1.5 rounded-full transition-colors ${openFaq === index ? 'bg-emerald-100 text-emerald-600' : 'bg-slate-100 text-slate-400'}`}>
-                  {openFaq === index ? (
-                    <ChevronUp size={20} />
-                  ) : (
-                    <ChevronDown size={20} />
-                  )}
-                </div>
-              </button>
-              {openFaq === index && (
-                <div className="px-6 pb-6 text-slate-600 leading-relaxed text-base border-t border-emerald-100/50 pt-4">
-                  {faq.answer}
+            <div className="space-y-4">
+              {filteredSections.length > 0 ? (
+                filteredSections.map((section, idx) => (
+                  <div key={idx} className={`border rounded-2xl overflow-hidden transition-all duration-300 ${openSection === idx ? 'border-emerald-200 bg-emerald-50/30' : 'border-slate-200 hover:border-slate-300'}`}>
+                    <button
+                      className="w-full px-6 py-4 text-left flex justify-between items-center focus:outline-none"
+                      onClick={() => toggleSection(idx)}
+                    >
+                      <span className="font-semibold text-slate-900 text-lg flex items-center gap-3">
+                        <span className="p-2 bg-slate-100 rounded-lg text-slate-600">{section.icon}</span>
+                        {section.title}
+                      </span>
+                      <div className={`p-1.5 rounded-full transition-colors ${openSection === idx ? 'bg-emerald-100 text-emerald-600' : 'bg-slate-100 text-slate-400'}`}>
+                        {openSection === idx ? <ChevronUp size={20} /> : <ChevronDown size={20} />}
+                      </div>
+                    </button>
+                    {openSection === idx && (
+                      <div className="px-6 pb-6 pt-2 border-t border-slate-100 bg-white">
+                        <div className="space-y-4 mt-4">
+                          {section.items.map((item, itemIdx) => (
+                            <div key={itemIdx} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl border border-slate-100 bg-slate-50">
+                              <div>
+                                <h4 className="font-semibold text-slate-900">{item.label}</h4>
+                                <p className="text-sm text-slate-600 mt-1">{item.text}</p>
+                              </div>
+                              <Link to={item.link} className="shrink-0 inline-flex items-center justify-center px-4 py-2 bg-white border border-slate-200 rounded-lg text-sm font-medium text-emerald-600 hover:bg-emerald-50 hover:border-emerald-200 transition-colors">
+                                Tới trang
+                              </Link>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                ))
+              ) : (
+                <div className="text-center py-10 text-slate-500">
+                  Không tìm thấy hướng dẫn nào phù hợp.
                 </div>
               )}
             </div>
-          ))}
+          </div>
+
+          {/* Câu hỏi thường gặp */}
+          <div className="bg-white p-6 md:p-8 rounded-3xl shadow-sm border border-slate-200">
+            <h2 className="text-2xl font-bold text-slate-900 mb-6 flex items-center">
+              <HelpCircle size={26} className="text-emerald-600 mr-2" />
+              Câu hỏi thường gặp
+            </h2>
+            <div className="space-y-4">
+              {faqs.map((faq, index) => (
+                <div 
+                  key={index} 
+                  className={`border rounded-2xl overflow-hidden transition-all duration-300 ${openFaq === index ? 'border-emerald-200 bg-emerald-50/50 shadow-sm' : 'border-slate-200 hover:border-slate-300'}`}
+                >
+                  <button
+                    className="w-full px-6 py-5 text-left flex justify-between items-center focus:outline-none"
+                    onClick={() => toggleFaq(index)}
+                  >
+                    <span className="font-semibold text-slate-900 text-lg">{faq.question}</span>
+                    <div className={`p-1.5 rounded-full transition-colors ${openFaq === index ? 'bg-emerald-100 text-emerald-600' : 'bg-slate-100 text-slate-400'}`}>
+                      {openFaq === index ? <ChevronUp size={20} /> : <ChevronDown size={20} />}
+                    </div>
+                  </button>
+                  {openFaq === index && (
+                    <div className="px-6 pb-6 text-slate-600 leading-relaxed text-base border-t border-emerald-100/50 pt-4">
+                      {faq.answer}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Cột phải: Form Phản hồi & Lịch sử */}
+        <div className="space-y-8">
+          <div className="bg-white p-6 md:p-8 rounded-3xl shadow-sm border border-slate-200">
+            <h2 className="text-xl font-bold text-slate-900 mb-5 flex items-center">
+              <MessageSquare size={24} className="text-emerald-600 mr-2" />
+              Gửi phản hồi / Hỗ trợ
+            </h2>
+            
+            <div className="mb-6 flex p-3 rounded-xl bg-amber-50 text-amber-800 border border-amber-200 items-start">
+              <AlertTriangle size={18} className="mr-2 shrink-0 mt-0.5 text-amber-600" />
+              <p className="text-sm font-medium">Không nhập mật khẩu, mã xác thực hoặc thông tin bí mật vào nội dung phản hồi.</p>
+            </div>
+
+            <form onSubmit={handleFeedbackSubmit} className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1">Loại vấn đề <span className="text-red-500">*</span></label>
+                <select 
+                  required
+                  value={feedbackCategory}
+                  onChange={(e) => setFeedbackCategory(e.target.value)}
+                  className="w-full px-4 py-2.5 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-colors"
+                >
+                  <option value="">-- Chọn loại vấn đề --</option>
+                  <option value="TECHNICAL">Lỗi kỹ thuật</option>
+                  <option value="ACCOUNT">Tài khoản</option>
+                  <option value="WEATHER">Thời tiết</option>
+                  <option value="AI_DIAGNOSIS">Chẩn đoán AI</option>
+                  <option value="DATA">Dữ liệu</option>
+                  <option value="SUGGESTION">Góp ý tính năng</option>
+                  <option value="OTHER">Khác</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1">Tiêu đề <span className="text-red-500">*</span></label>
+                <input 
+                  type="text" 
+                  required
+                  value={feedbackSubject}
+                  onChange={(e) => setFeedbackSubject(e.target.value)}
+                  maxLength={100}
+                  placeholder="Tóm tắt vấn đề của bạn"
+                  className="w-full px-4 py-2.5 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-colors"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1">Nội dung chi tiết <span className="text-red-500">*</span></label>
+                <textarea 
+                  required
+                  value={feedbackMessage}
+                  onChange={(e) => setFeedbackMessage(e.target.value)}
+                  maxLength={1000}
+                  rows={4}
+                  placeholder="Mô tả rõ vấn đề bạn đang gặp phải..."
+                  className="w-full px-4 py-2.5 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-colors resize-none"
+                ></textarea>
+              </div>
+
+              <button
+                type="submit"
+                disabled={submittingFeedback}
+                className="w-full mt-2 bg-emerald-600 hover:bg-emerald-700 text-white font-medium py-3 px-4 rounded-xl transition-colors flex items-center justify-center disabled:opacity-70 disabled:cursor-not-allowed min-h-[44px]"
+              >
+                {submittingFeedback ? (
+                  <Loader2 size={18} className="animate-spin mr-2" />
+                ) : (
+                  <Send size={18} className="mr-2" />
+                )}
+                Gửi phản hồi
+              </button>
+            </form>
+          </div>
+
+          {/* Lịch sử phản hồi */}
+          <div className="bg-white p-6 md:p-8 rounded-3xl shadow-sm border border-slate-200">
+            <h2 className="text-xl font-bold text-slate-900 mb-5 flex items-center">
+              <Clock size={24} className="text-slate-600 mr-2" />
+              Lịch sử phản hồi
+            </h2>
+            
+            {loadingFeedbacks ? (
+              <div className="flex justify-center py-8 text-emerald-600"><Loader2 className="animate-spin" /></div>
+            ) : feedbacks.length > 0 ? (
+              <div className="space-y-4 max-h-[500px] overflow-y-auto pr-2 custom-scrollbar">
+                {feedbacks.map(fb => (
+                  <div key={fb._id} className="p-4 rounded-2xl border border-slate-200 bg-slate-50 flex flex-col gap-2">
+                    <div className="flex justify-between items-start gap-2">
+                      <h4 className="font-bold text-slate-800 text-sm line-clamp-1" title={fb.subject}>{fb.subject}</h4>
+                      {getStatusBadge(fb.status)}
+                    </div>
+                    <div className="text-xs text-slate-500 flex justify-between">
+                      <span>{getCategoryLabel(fb.category)}</span>
+                      <span>{new Date(fb.createdAt).toLocaleDateString('vi-VN')}</span>
+                    </div>
+                    {fb.adminNote && (
+                      <div className="mt-2 pt-2 border-t border-slate-200 text-sm">
+                        <span className="font-semibold text-emerald-700">Admin phản hồi:</span>
+                        <p className="text-slate-700 mt-1 whitespace-pre-wrap">{fb.adminNote}</p>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="text-center py-8 text-slate-500 text-sm">
+                Bạn chưa gửi phản hồi nào.
+              </div>
+            )}
+          </div>
+
         </div>
       </div>
-
     </div>
   );
 }
