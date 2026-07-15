@@ -1,8 +1,12 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Leaf, UserPlus, CheckCircle, AlertCircle, Loader2 } from 'lucide-react';
 import { authService } from '../services/authService';
+import { useNavigate } from 'react-router-dom';
 
 export default function RegisterPage() {
+  const navigate = useNavigate();
+  const timeoutRef = useRef(null);
+
   const [formData, setFormData] = useState({
     fullName: '',
     email: '',
@@ -13,6 +17,14 @@ export default function RegisterPage() {
   const [status, setStatus] = useState('idle'); // 'idle', 'loading', 'success', 'error'
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
+
+  useEffect(() => {
+    return () => {
+      if (timeoutRef.current) {
+        clearTimeout(timeoutRef.current);
+      }
+    };
+  }, []);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -36,14 +48,29 @@ export default function RegisterPage() {
       return;
     }
 
+    if (status === 'success') return; // Prevent multiple submissions
+    if (status === 'loading') return;
+
     setStatus('loading');
     try {
       const result = await authService.register(formData);
       if (result.success) {
         setStatus('success');
         setSuccessMsg(result.message || 'Đăng ký tài khoản thành công!');
-        // Reset form on success
-        setFormData({ fullName: '', email: '', phone: '', password: '' });
+        // Keep name, email, phone, but clear password
+        setFormData(prev => ({ ...prev, password: '' }));
+
+        // Navigate to login after 1.5 seconds
+        timeoutRef.current = setTimeout(() => {
+          navigate('/login', {
+            replace: true,
+            state: {
+              email: formData.email,
+              message: 'Đăng ký thành công. Vui lòng đăng nhập.'
+            }
+          });
+        }, 1500);
+
       } else {
         setStatus('error');
         setErrorMsg('Phản hồi từ server không hợp lệ.');
