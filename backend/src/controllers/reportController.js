@@ -1,23 +1,44 @@
-import { generateOverviewReport } from '../services/reportService.js';
+import { getSummaryReportData, getDetailsReportData } from '../services/reportService.js';
 
-export const getOverviewReport = async (req, res, next) => {
+export const getSummaryReport = async (req, res, next) => {
   try {
-    const { period, cultivationAreaId, cropType } = req.query;
+    const { cultivationAreaId, dateFrom, dateTo } = req.query;
     const userId = req.user._id;
-    const userFullName = req.user.fullName;
 
-    const reportData = await generateOverviewReport({
+    const reportData = await getSummaryReportData({
       userId,
-      period,
       cultivationAreaId,
-      cropType,
-      userFullName
+      dateFrom,
+      dateTo
     });
 
     res.status(200).json({
       success: true,
-      message: 'Lấy báo cáo tổng quan thành công.',
       data: reportData
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getDetailsReport = async (req, res, next) => {
+  try {
+    const { cultivationAreaId, dateFrom, dateTo, type, page, limit } = req.query;
+    const userId = req.user._id;
+
+    const detailsData = await getDetailsReportData({
+      userId,
+      cultivationAreaId,
+      dateFrom,
+      dateTo,
+      type,
+      page,
+      limit
+    });
+
+    res.status(200).json({
+      success: true,
+      data: detailsData
     });
   } catch (error) {
     next(error);

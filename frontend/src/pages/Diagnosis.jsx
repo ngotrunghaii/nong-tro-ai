@@ -428,7 +428,7 @@ export default function AIDiagnosisPage() {
                   onClick={handleDropZoneClick}
                   onDrop={handleDrop}
                   onDragOver={handleDragOver}
-                  className={`border-2 border-dashed rounded-xl bg-emerald-50/30 hover:bg-emerald-50/60 transition-colors cursor-pointer p-8 text-center group
+                  className={`w-full border-2 border-dashed rounded-xl bg-emerald-50/30 hover:bg-emerald-50/60 transition-colors cursor-pointer p-8 text-center group
                     ${formErrors.image ? 'border-rose-300' : 'border-emerald-300'}`}
                 >
                   <div className="w-12 h-12 mx-auto mb-3 bg-emerald-100 rounded-full flex items-center justify-center group-hover:scale-110 transition-transform">
@@ -596,7 +596,7 @@ export default function AIDiagnosisPage() {
               <button
                 onClick={handleSubmit}
                 disabled={isAnalyzing}
-                className="w-full flex items-center justify-center gap-2 px-5 py-3 bg-emerald-600 text-white rounded-xl text-sm font-semibold hover:bg-emerald-700 transition-colors shadow-sm disabled:opacity-70 disabled:cursor-not-allowed"
+                className="w-full flex items-center justify-center gap-2 px-5 py-3 bg-emerald-600 text-white rounded-xl text-sm font-semibold hover:bg-emerald-700 transition-colors shadow-sm disabled:opacity-70 disabled:cursor-not-allowed min-h-[48px]"
               >
                 {isAnalyzing ? (
                   <>
@@ -722,7 +722,7 @@ export default function AIDiagnosisPage() {
                     </div>
 
                     {diagnosisSource !== 'ai-unavailable' && (
-                    <div className="grid grid-cols-3 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div className="bg-white/60 rounded-lg p-3 text-center border border-amber-100/80">
                         <p className="text-[10px] font-medium text-slate-500 uppercase tracking-wider mb-1">Nguyên nhân</p>
                         <p className="text-xs font-semibold text-amber-800 leading-tight">{diagnosisResult.possibleCause || '—'}</p>

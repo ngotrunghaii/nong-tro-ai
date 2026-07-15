@@ -159,7 +159,7 @@ export default function ProfilePage() {
                 {error}
               </div>
             ) : (
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              <div className="grid grid-cols-1 min-[480px]:grid-cols-2 lg:grid-cols-4 gap-3">
                 <div className="bg-slate-50 rounded-xl p-3 border border-slate-100 flex flex-col justify-center">
                   <p className="text-[11px] text-slate-500 font-semibold mb-1 uppercase tracking-wide">Tổng khu canh tác</p>
                   <p className="text-lg font-bold text-slate-800">{stats.totalAreas} khu</p>

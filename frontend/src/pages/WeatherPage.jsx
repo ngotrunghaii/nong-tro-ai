@@ -229,13 +229,13 @@ export default function WeatherPage() {
           </div>
         </div>
         
-        <div className="flex items-center gap-3">
-          <div className="flex items-center bg-white border border-slate-200 rounded-xl shadow-sm px-3 py-1.5 h-10">
-            <MapPin size={16} className="text-slate-400 mr-2" />
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full lg:w-auto mt-4 lg:mt-0">
+          <div className="flex items-center bg-white border border-slate-200 rounded-xl shadow-sm px-3 py-1.5 h-12 sm:h-10">
+            <MapPin size={16} className="text-slate-400 mr-2 shrink-0" />
             <select 
               value={selectedArea}
               onChange={(e) => setSelectedArea(e.target.value)}
-              className="bg-transparent border-none text-sm font-medium text-slate-700 focus:ring-0 cursor-pointer p-0 pr-6"
+              className="bg-transparent border-none text-sm font-medium text-slate-700 focus:ring-0 cursor-pointer p-0 pr-6 w-full"
             >
               {areas.length > 0 ? (
                 areas.map(area => (
@@ -246,12 +246,12 @@ export default function WeatherPage() {
               )}
             </select>
           </div>
-          <div className="flex items-center bg-white border border-slate-200 rounded-xl shadow-sm px-3 py-1.5 h-10">
-            <CalendarDays size={16} className="text-slate-400 mr-2" />
+          <div className="flex items-center bg-white border border-slate-200 rounded-xl shadow-sm px-3 py-1.5 h-12 sm:h-10">
+            <CalendarDays size={16} className="text-slate-400 mr-2 shrink-0" />
             <select 
               value={forecastDaysSelect}
               onChange={(e) => setForecastDaysSelect(e.target.value)}
-              className="bg-transparent border-none text-sm font-medium text-slate-700 focus:ring-0 cursor-pointer p-0 pr-6"
+              className="bg-transparent border-none text-sm font-medium text-slate-700 focus:ring-0 cursor-pointer p-0 pr-6 w-full"
             >
               <option value="5">5 ngày</option>
               <option value="7">7 ngày</option>
@@ -260,16 +260,16 @@ export default function WeatherPage() {
           <button 
             onClick={() => fetchWeather(true)}
             disabled={isUpdating}
-            className="flex items-center justify-center px-4 py-1.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl transition-colors text-sm font-medium shadow-sm h-10 min-w-[120px] disabled:opacity-70 disabled:cursor-not-allowed"
+            className="flex items-center justify-center px-4 py-1.5 bg-emerald-600 text-white hover:bg-emerald-700 rounded-xl transition-colors text-sm font-semibold shadow-sm h-12 sm:h-10 min-w-[120px] disabled:opacity-70 disabled:cursor-not-allowed"
           >
             {isUpdating ? (
               <>
-                <Loader2 size={16} className="mr-2 text-slate-400 animate-spin" />
+                <Loader2 size={16} className="mr-2 animate-spin" />
                 Đang cập nhật...
               </>
             ) : (
               <>
-                <RefreshCw size={16} className="mr-2 text-slate-400" />
+                <RefreshCw size={16} className="mr-2" />
                 Cập nhật
               </>
             )}
@@ -336,7 +336,7 @@ export default function WeatherPage() {
           Dự báo 5 ngày tới
         </h2>
         {forecastDays.length > 0 ? (
-          <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
             {forecastDays.map((day, idx) => (
               <div 
                 key={idx} 

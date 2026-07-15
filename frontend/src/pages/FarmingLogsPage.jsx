@@ -253,7 +253,7 @@ export default function FarmingLogsPage() {
           <button
             id="farming-log-add-btn"
             onClick={() => { setEditingLog(null); setShowForm(true); }}
-            className="flex items-center gap-2 px-5 py-2.5 bg-emerald-600 text-white hover:bg-emerald-700 rounded-xl text-sm font-bold transition-colors shadow-sm shrink-0 self-start sm:self-center"
+            className="flex items-center justify-center gap-2 px-5 py-2.5 bg-emerald-600 text-white hover:bg-emerald-700 rounded-xl text-sm font-bold transition-colors shadow-sm shrink-0 w-full sm:w-auto"
           >
             <Plus size={16} />
             Ghi nhật ký
@@ -284,10 +284,10 @@ export default function FarmingLogsPage() {
 
           {/* Filter bar */}
           <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-4">
-            <div className="flex flex-wrap gap-3 items-end">
+            <div className="flex flex-col sm:flex-row sm:flex-wrap gap-3 items-end">
 
               {/* Khu canh tác */}
-              <div className="flex flex-col gap-1 min-w-[160px]">
+              <div className="flex flex-col gap-1 w-full sm:min-w-[160px] sm:w-auto">
                 <label className="text-xs font-bold text-slate-500 uppercase tracking-wide">Khu canh tác</label>
                 <div className="relative">
                   <select
@@ -295,7 +295,7 @@ export default function FarmingLogsPage() {
                     value={pendingAreaId}
                     onChange={(e) => setPendingAreaId(e.target.value)}
                     disabled={isLoadingAreas}
-                    className="w-full appearance-none px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-500 pr-7 disabled:opacity-60"
+                    className="w-full appearance-none px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-500 pr-7 disabled:opacity-60 min-h-[44px]"
                   >
                     {areas.length === 0 && (
                       <option value="">Không có khu canh tác</option>
@@ -310,14 +310,14 @@ export default function FarmingLogsPage() {
               </div>
 
               {/* Loại hoạt động */}
-              <div className="flex flex-col gap-1 min-w-[180px]">
+              <div className="flex flex-col gap-1 w-full sm:min-w-[180px] sm:w-auto">
                 <label className="text-xs font-bold text-slate-500 uppercase tracking-wide">Loại hoạt động</label>
                 <div className="relative">
                   <select
                     id="filter-type"
                     value={pendingType}
                     onChange={(e) => setPendingType(e.target.value)}
-                    className="w-full appearance-none px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-500 pr-7"
+                    className="w-full appearance-none px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-500 pr-7 min-h-[44px]"
                   >
                     {ACTIVITY_TYPES_FILTER.map((t) => (
                       <option key={t.value} value={t.value}>{t.label}</option>
@@ -328,26 +328,26 @@ export default function FarmingLogsPage() {
               </div>
 
               {/* Từ ngày */}
-              <div className="flex flex-col gap-1">
+              <div className="flex flex-col gap-1 w-full sm:w-auto">
                 <label className="text-xs font-bold text-slate-500 uppercase tracking-wide">Từ ngày</label>
                 <input
                   id="filter-from"
                   type="date"
                   value={pendingFrom}
                   onChange={(e) => setPendingFrom(e.target.value)}
-                  className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-500"
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-500 min-h-[44px]"
                 />
               </div>
 
               {/* Đến ngày */}
-              <div className="flex flex-col gap-1">
+              <div className="flex flex-col gap-1 w-full sm:w-auto">
                 <label className="text-xs font-bold text-slate-500 uppercase tracking-wide">Đến ngày</label>
                 <input
                   id="filter-to"
                   type="date"
                   value={pendingTo}
                   onChange={(e) => setPendingTo(e.target.value)}
-                  className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-500"
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-500 min-h-[44px]"
                 />
               </div>
 
@@ -356,7 +356,7 @@ export default function FarmingLogsPage() {
                 id="filter-apply-btn"
                 onClick={handleApplyFilter}
                 disabled={isLoadingLogs}
-                className="flex items-center gap-2 px-4 py-2 bg-emerald-600 text-white rounded-xl text-sm font-bold hover:bg-emerald-700 transition-colors shadow-sm self-end disabled:opacity-60"
+                className="flex justify-center items-center gap-2 px-4 py-2 bg-emerald-600 text-white rounded-xl text-sm font-bold hover:bg-emerald-700 transition-colors shadow-sm disabled:opacity-60 w-full sm:w-auto min-h-[44px]"
               >
                 <Filter size={14} />
                 Lọc
@@ -366,7 +366,7 @@ export default function FarmingLogsPage() {
               {isFiltered && (
                 <button
                   onClick={handleClearFilters}
-                  className="px-3 py-2 text-xs font-semibold text-slate-500 hover:text-slate-700 border border-slate-200 rounded-xl hover:bg-slate-50 transition self-end"
+                  className="px-3 py-2 text-xs font-semibold text-slate-500 hover:text-slate-700 border border-slate-200 rounded-xl hover:bg-slate-50 transition w-full sm:w-auto min-h-[44px]"
                 >
                   Xóa lọc
                 </button>

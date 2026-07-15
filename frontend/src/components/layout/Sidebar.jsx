@@ -27,23 +27,28 @@ const MENU_ITEMS = [
   { name: 'Hướng dẫn', path: '/help', icon: HelpCircle },
 ];
 
-export default function Sidebar() {
+export default function Sidebar({ isOpen, onClose }) {
   const location = useLocation();
 
   return (
-    <aside className="w-64 bg-white border-r flex flex-col hidden md:flex shrink-0" style={{ borderColor: '#e5e7eb' }}>
+    <aside 
+      className={`fixed inset-y-0 left-0 z-40 w-64 bg-white border-r flex flex-col transform transition-transform duration-300 md:relative md:translate-x-0 ${
+        isOpen ? 'translate-x-0' : '-translate-x-full'
+      }`} 
+      style={{ borderColor: '#e5e7eb' }}
+    >
       {/* Logo Area */}
-      <div style={{ height: 76, display: 'flex', alignItems: 'center', padding: '0 20px', borderBottom: '1px solid #e5e7eb', flexShrink: 0, gap: 14 }}>
-        <div style={{ width: 52, height: 52, borderRadius: 14, background: '#ecfdf5', border: '1px solid #d1fae5', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+      <div style={{ height: 72, display: 'flex', alignItems: 'center', padding: '0 20px', borderBottom: '1px solid #e5e7eb', flexShrink: 0, gap: 14 }}>
+        <div style={{ width: 44, height: 44, borderRadius: 12, background: '#ecfdf5', border: '1px solid #d1fae5', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
           <img
             src="/logo-nth-icon.png"
             alt="Nông Trợ AI"
             style={{ width: '84%', height: '84%', objectFit: 'contain' }}
           />
         </div>
-        <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', minWidth: 0 }}>
-          <span style={{ fontSize: 17, fontWeight: 800, color: '#0f172a', letterSpacing: '-0.02em', lineHeight: 1.15 }}>Nông Trợ AI</span>
-          <span style={{ fontSize: 11, fontWeight: 600, color: '#059669', textTransform: 'uppercase', letterSpacing: '0.06em', marginTop: 4 }}>Quản lý canh tác</span>
+        <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', minWidth: 0, flex: 1 }}>
+          <span style={{ fontSize: 16, fontWeight: 800, color: '#0f172a', letterSpacing: '-0.02em', lineHeight: 1.15, whiteSpace: 'nowrap' }}>Nông Trợ AI</span>
+          <span style={{ fontSize: 10, fontWeight: 600, color: '#059669', textTransform: 'uppercase', letterSpacing: '0.06em', marginTop: 2 }}>Quản lý canh tác</span>
         </div>
       </div>
 
@@ -60,6 +65,7 @@ export default function Sidebar() {
             <Link
               key={item.name}
               to={item.path}
+              onClick={onClose}
               className="group flex items-center transition-all duration-150"
               style={{
                 padding: '11px 14px',

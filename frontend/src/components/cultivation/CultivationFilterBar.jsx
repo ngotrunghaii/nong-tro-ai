@@ -31,13 +31,13 @@ export default function CultivationFilterBar({
         <div className="flex flex-wrap items-center gap-3 flex-1">
 
           {/* Status */}
-          <div className="flex flex-col gap-0.5 min-w-[130px]">
+          <div className="flex flex-col gap-0.5 w-full sm:min-w-[130px] sm:w-auto sm:flex-1">
             <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wide px-1">Trạng thái</span>
             <div className="relative">
               <select
                 value={statusFilter}
                 onChange={(e) => onStatusChange(e.target.value)}
-                className="w-full appearance-none pl-3 pr-8 py-2 border border-slate-200 rounded-xl text-sm text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-400/30 cursor-pointer"
+                className="w-full appearance-none pl-3 pr-8 py-2 border border-slate-200 rounded-xl text-sm text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-400/30 cursor-pointer min-h-[44px]"
               >
                 <option value="all">Tất cả</option>
                 <option value="active">Hoạt động</option>
@@ -48,13 +48,13 @@ export default function CultivationFilterBar({
           </div>
 
           {/* Crop type */}
-          <div className="flex flex-col gap-0.5 min-w-[130px]">
+          <div className="flex flex-col gap-0.5 w-full sm:min-w-[130px] sm:w-auto sm:flex-1">
             <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wide px-1">Loại cây trồng</span>
             <div className="relative">
               <select
                 value={cropFilter}
                 onChange={(e) => onCropChange(e.target.value)}
-                className="w-full appearance-none pl-3 pr-8 py-2 border border-slate-200 rounded-xl text-sm text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-400/30 cursor-pointer"
+                className="w-full appearance-none pl-3 pr-8 py-2 border border-slate-200 rounded-xl text-sm text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-400/30 cursor-pointer min-h-[44px]"
               >
                 <option value="all">Tất cả</option>
                 <option value="Sầu riêng">Sầu riêng</option>
@@ -66,13 +66,13 @@ export default function CultivationFilterBar({
           </div>
 
           {/* Sort */}
-          <div className="flex flex-col gap-0.5 min-w-[140px]">
+          <div className="flex flex-col gap-0.5 w-full sm:min-w-[140px] sm:w-auto sm:flex-1">
             <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wide px-1">Sắp xếp</span>
             <div className="relative">
               <select
                 value={sortBy}
                 onChange={(e) => onSortChange(e.target.value)}
-                className="w-full appearance-none pl-3 pr-8 py-2 border border-slate-200 rounded-xl text-sm text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-400/30 cursor-pointer"
+                className="w-full appearance-none pl-3 pr-8 py-2 border border-slate-200 rounded-xl text-sm text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-400/30 cursor-pointer min-h-[44px]"
               >
                 <option value="newest">Mới nhất</option>
                 <option value="area">Diện tích lớn nhất</option>
@@ -83,7 +83,7 @@ export default function CultivationFilterBar({
           </div>
 
           {/* Right: view toggle + map */}
-          <div className="flex items-end gap-2 ml-auto">
+          <div className="flex items-center justify-between w-full sm:w-auto sm:ml-auto gap-2 mt-2 sm:mt-0">
             <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
               <button
                 onClick={() => onViewModeChange('grid')}
@@ -100,7 +100,7 @@ export default function CultivationFilterBar({
                 <List size={16} />
               </button>
             </div>
-            <button className="flex items-center gap-1.5 px-4 py-2 border border-slate-200 text-slate-600 hover:text-emerald-600 hover:border-emerald-300 rounded-xl text-sm font-semibold transition-all">
+            <button className="flex items-center justify-center gap-1.5 px-4 py-2 border border-slate-200 text-slate-600 hover:text-emerald-600 hover:border-emerald-300 rounded-xl text-sm font-semibold transition-all min-h-[44px]">
               <Map size={15} />
               Bản đồ
             </button>

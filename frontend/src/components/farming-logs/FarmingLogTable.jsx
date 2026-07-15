@@ -35,14 +35,14 @@ export default function FarmingLogTable({ logs, onEdit, onDelete }) {
 
   return (
     <div className="overflow-x-auto">
-      <table className="w-full text-sm">
+      <table className="w-full text-sm min-w-[800px]">
         <thead>
           {/* Header rõ hơn: nền đậm nhẹ hơn, chữ slate-600, border-b rõ */}
           <tr className="bg-slate-100 text-slate-600 text-xs font-bold uppercase tracking-wider border-b-2 border-slate-200">
             <th className="text-left px-5 py-3.5 whitespace-nowrap">Ngày</th>
             <th className="text-left px-4 py-3.5 whitespace-nowrap">Khu canh tác</th>
             <th className="text-left px-4 py-3.5 whitespace-nowrap">Loại hoạt động</th>
-            <th className="text-left px-4 py-3.5">Nội dung</th>
+            <th className="text-left px-4 py-3.5 min-w-[200px]">Nội dung</th>
             <th className="text-left px-4 py-3.5 whitespace-nowrap">Người thực hiện</th>
             <th className="text-center px-4 py-3.5 whitespace-nowrap">Hình ảnh</th>
             <th className="text-center px-4 py-3.5 whitespace-nowrap">Thao tác</th>
@@ -66,7 +66,7 @@ export default function FarmingLogTable({ logs, onEdit, onDelete }) {
                 <ActivityBadge type={log.activityType} />
               </td>
               {/* Content */}
-              <td className="px-4 py-4 text-slate-600 max-w-[240px]">
+              <td className="px-4 py-4 text-slate-600">
                 <p className="line-clamp-2 leading-relaxed">{log.content}</p>
               </td>
               {/* Performer */}
@@ -105,22 +105,22 @@ export default function FarmingLogTable({ logs, onEdit, onDelete }) {
               </td>
               {/* Actions — luôn hiện nhẹ, hover rõ hơn với border */}
               <td className="px-4 py-4 text-center">
-                <div className="flex items-center justify-center gap-1.5 opacity-30 group-hover:opacity-100 transition-opacity duration-150">
+                <div className="flex items-center justify-center gap-2 opacity-100 lg:opacity-30 group-hover:opacity-100 transition-opacity duration-150">
                   {/* Nút Sửa: xanh nhẹ, border rõ */}
                   <button
                     onClick={() => onEdit && onEdit(log)}
                     title="Sửa nhật ký"
-                    className="w-7 h-7 flex items-center justify-center rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-600 hover:bg-emerald-100 hover:border-emerald-400 transition-all"
+                    className="w-8 h-8 md:w-7 md:h-7 flex items-center justify-center rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-600 hover:bg-emerald-100 hover:border-emerald-400 transition-all"
                   >
-                    <Pencil size={13} />
+                    <Pencil size={14} />
                   </button>
                   {/* Nút Xóa: đỏ nhẹ, border rõ */}
                   <button
                     onClick={() => onDelete && onDelete(log)}
                     title="Xóa nhật ký"
-                    className="w-7 h-7 flex items-center justify-center rounded-lg border border-red-200 bg-red-50 text-red-500 hover:bg-red-100 hover:border-red-400 transition-all"
+                    className="w-8 h-8 md:w-7 md:h-7 flex items-center justify-center rounded-lg border border-red-200 bg-red-50 text-red-500 hover:bg-red-100 hover:border-red-400 transition-all"
                   >
-                    <Trash2 size={13} />
+                    <Trash2 size={14} />
                   </button>
                 </div>
               </td>

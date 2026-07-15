@@ -255,16 +255,16 @@ export default function CostsHarvestsPage() {
           </div>
 
           {/* Right: Action buttons */}
-          <div className="flex gap-2 shrink-0">
+          <div className="flex flex-col sm:flex-row gap-2 shrink-0 w-full lg:w-auto">
             <button
               onClick={() => setIsExpenseModalOpen(true)}
-              className="flex items-center gap-1.5 px-5 py-2.5 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded-xl text-sm font-bold transition-colors border border-emerald-200"
+              className="flex items-center justify-center gap-1.5 px-5 py-2.5 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded-xl text-sm font-bold transition-colors border border-emerald-200 w-full sm:w-auto"
             >
               <Plus size={15} /> Ghi chi phí
             </button>
             <button
               onClick={() => { setEditingHarvest(null); setIsHarvestModalOpen(true); }}
-              className="flex items-center gap-1.5 px-5 py-2.5 bg-emerald-600 text-white hover:bg-emerald-700 rounded-xl text-sm font-bold transition-colors shadow-sm"
+              className="flex items-center justify-center gap-1.5 px-5 py-2.5 bg-emerald-600 text-white hover:bg-emerald-700 rounded-xl text-sm font-bold transition-colors shadow-sm w-full sm:w-auto"
             >
               <Plus size={15} /> Ghi thu hoạch
             </button>
@@ -295,21 +295,21 @@ export default function CostsHarvestsPage() {
 
       {/* ── Filter Bar ───────────────────────────────────────────────────── */}
       <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
-        <div className="flex flex-wrap gap-3 items-center">
-          <div className="relative flex-1 min-w-[200px]">
+        <div className="flex flex-col sm:flex-row gap-3 items-center w-full">
+          <div className="relative w-full sm:flex-1 min-w-[200px]">
             <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
               placeholder="Tìm kiếm giao dịch..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500"
+              className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 min-h-[44px]"
             />
           </div>
           <select
             value={selectedAreaId}
             onChange={(e) => setSelectedAreaId(e.target.value)}
-            className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-500"
+            className="w-full sm:w-auto px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-500 min-h-[44px]"
           >
             {areas.length === 0 && <option value="">Không có khu canh tác</option>}
             {areas.map(a => (
@@ -335,7 +335,7 @@ export default function CostsHarvestsPage() {
                 Chưa có khoản chi phí nào
               </div>
             ) : (
-              <table className="w-full text-sm">
+              <table className="w-full text-sm min-w-[600px]">
                 <thead>
                   <tr className="bg-slate-50 text-slate-500 text-xs font-bold uppercase tracking-wide">
                     <th className="text-left px-5 py-3">Hạng mục</th>
@@ -351,9 +351,9 @@ export default function CostsHarvestsPage() {
                     <tr key={c.id || c._id} className="hover:bg-slate-50 transition-colors group">
                       <td className="px-5 py-4 font-semibold text-slate-800">{c.title}</td>
                       <td className="px-3 py-4 text-slate-600">{selectedAreaName}</td>
-                      <td className="px-3 py-4 text-right font-bold text-red-600">{fmt(c.amount)}</td>
-                      <td className="px-3 py-4 text-center text-slate-500">{formatDate(c.expenseDate)}</td>
-                      <td className="px-3 py-4 text-center">
+                      <td className="px-3 py-4 text-right font-bold text-red-600 whitespace-nowrap">{fmt(c.amount)}</td>
+                      <td className="px-3 py-4 text-center text-slate-500 whitespace-nowrap">{formatDate(c.expenseDate)}</td>
+                      <td className="px-3 py-4 text-center whitespace-nowrap">
                         {c.paymentStatus === 'paid' ? (
                           <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 bg-emerald-50 px-2 py-1 rounded-full">
                             <CheckCircle2 size={12} /> Đã TT
@@ -365,20 +365,20 @@ export default function CostsHarvestsPage() {
                         )}
                       </td>
                       <td className="px-2 py-4 text-center">
-                        <div className="flex items-center justify-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <div className="flex items-center justify-center gap-2 opacity-100 lg:opacity-0 group-hover:opacity-100 transition-opacity">
                           <button
                             onClick={() => handleEditExpense(c)}
                             title="Sửa chi phí"
-                            className="w-7 h-7 flex items-center justify-center rounded-lg text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 transition-colors"
+                            className="w-8 h-8 md:w-7 md:h-7 flex items-center justify-center rounded-lg text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 transition-colors bg-slate-50 lg:bg-transparent"
                           >
-                            <Pencil size={13} />
+                            <Pencil size={14} />
                           </button>
                           <button
                             onClick={() => handleDeleteExpense(c)}
                             title="Xóa chi phí"
-                            className="w-7 h-7 flex items-center justify-center rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors"
+                            className="w-8 h-8 md:w-7 md:h-7 flex items-center justify-center rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors bg-slate-50 lg:bg-transparent"
                           >
-                            <Trash2 size={13} />
+                            <Trash2 size={14} />
                           </button>
                         </div>
                       </td>
@@ -405,7 +405,7 @@ export default function CostsHarvestsPage() {
                 Chưa có dữ liệu thu hoạch
               </div>
             ) : (
-              <table className="w-full text-sm">
+              <table className="w-full text-sm min-w-[700px]">
                 <thead>
                   <tr className="bg-slate-50 text-slate-500 text-xs font-bold uppercase tracking-wide">
                     <th className="text-left px-5 py-3">Khu</th>
@@ -422,25 +422,25 @@ export default function CostsHarvestsPage() {
                     <tr key={h.id || h._id} className="hover:bg-slate-50 transition-colors group">
                       <td className="px-5 py-4 font-semibold text-slate-800">{selectedAreaName}</td>
                       <td className="px-3 py-4 text-slate-600">{h.title}</td>
-                      <td className="px-3 py-4 text-right text-slate-700 font-medium">{(h.quantity || 0).toLocaleString('vi-VN')}</td>
-                      <td className="px-3 py-4 text-right text-slate-600">{fmt(h.unitPrice)}</td>
-                      <td className="px-3 py-4 text-right font-bold text-emerald-700">{fmt(h.totalRevenue)}</td>
-                      <td className="px-3 py-4 text-center text-slate-500">{formatDate(h.harvestDate)}</td>
+                      <td className="px-3 py-4 text-right text-slate-700 font-medium whitespace-nowrap">{(h.quantity || 0).toLocaleString('vi-VN')}</td>
+                      <td className="px-3 py-4 text-right text-slate-600 whitespace-nowrap">{fmt(h.unitPrice)}</td>
+                      <td className="px-3 py-4 text-right font-bold text-emerald-700 whitespace-nowrap">{fmt(h.totalRevenue)}</td>
+                      <td className="px-3 py-4 text-center text-slate-500 whitespace-nowrap">{formatDate(h.harvestDate)}</td>
                       <td className="px-2 py-4 text-center">
-                        <div className="flex items-center justify-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <div className="flex items-center justify-center gap-2 opacity-100 lg:opacity-0 group-hover:opacity-100 transition-opacity">
                           <button
                             onClick={() => handleEditHarvest(h)}
                             title="Sửa thu hoạch"
-                            className="w-7 h-7 flex items-center justify-center rounded-lg text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 transition-colors"
+                            className="w-8 h-8 md:w-7 md:h-7 flex items-center justify-center rounded-lg text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 transition-colors bg-slate-50 lg:bg-transparent"
                           >
-                            <Pencil size={13} />
+                            <Pencil size={14} />
                           </button>
                           <button
                             onClick={() => handleDeleteHarvest(h)}
                             title="Xóa thu hoạch"
-                            className="w-7 h-7 flex items-center justify-center rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors"
+                            className="w-8 h-8 md:w-7 md:h-7 flex items-center justify-center rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors bg-slate-50 lg:bg-transparent"
                           >
-                            <Trash2 size={13} />
+                            <Trash2 size={14} />
                           </button>
                         </div>
                       </td>

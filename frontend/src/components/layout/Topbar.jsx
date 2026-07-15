@@ -15,7 +15,7 @@ const SEARCH_OPTIONS = [
   { keywords: ['hướng dẫn', 'trợ giúp', 'help', 'guide'], path: '/help', label: 'Hướng dẫn sử dụng' },
 ];
 
-export default function Topbar() {
+export default function Topbar({ onToggleSidebar }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
 
@@ -70,14 +70,18 @@ export default function Topbar() {
   return (
     <header
       className="bg-white border-b shrink-0 sticky top-0 z-20 flex items-center justify-between"
-      style={{ height: 76, paddingLeft: 24, paddingRight: 24, borderColor: '#e5e7eb' }}
+      style={{ height: 72, paddingLeft: 16, paddingRight: 16, borderColor: '#e5e7eb' }}
     >
       {/* Mobile brand */}
       <div className="flex items-center md:hidden">
-        <button className="text-slate-500 hover:text-emerald-600 p-2 rounded-md hover:bg-emerald-50 transition-colors">
-          <Menu size={20} />
+        <button 
+          onClick={onToggleSidebar}
+          className="text-slate-500 hover:text-emerald-600 rounded-md hover:bg-emerald-50 transition-colors flex items-center justify-center"
+          style={{ minWidth: 44, minHeight: 44 }}
+        >
+          <Menu size={24} />
         </button>
-        <span className="ml-3 font-bold text-slate-900">Nông Trợ AI</span>
+        <span className="ml-2 font-bold text-slate-900 whitespace-nowrap text-lg">Nông Trợ AI</span>
       </div>
 
       {/* Search Bar */}

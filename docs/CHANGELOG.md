@@ -1,4 +1,4 @@
-﻿# CHANGELOG - NÃ´ng Trá»£ AI
+# CHANGELOG - NÃ´ng Trá»£ AI
 
 ## 1. ThÃ´ng tin tÃ i liá»‡u
 
@@ -102,6 +102,20 @@ DÃ¹ng khi liÃªn quan Ä‘áº¿n báº£o máº­t:
 * KhÃ´ng commit file `.env`.
 * ThÃªm middleware xÃ¡c thá»±c.
 * ThÃªm kiá»ƒm tra quyá»n sá»Ÿ há»¯u dá»¯ liá»‡u.
+
+---
+
+## [2026-07-15] - Hoàn thiện Báo cáo sản xuất với dữ liệu thực từ MongoDB
+
+### Added
+- Backend: Cập nhật `reportService.js` triển khai các Aggregation pipeline mạnh mẽ (`$facet`, `$group`) để tính toán chi tiết tổng thu, tổng chi, cơ cấu chi phí, so sánh thu/chi theo tháng.
+- Backend: Thay thế logic cũ bằng `getSummaryReport` và `getDetailsReport` hỗ trợ phân trang cho dữ liệu chi tiết chi phí và thu hoạch.
+- Frontend: Nâng cấp giao diện `ReportsPage.jsx` để kết nối trực tiếp với API `/api/reports/summary`. Giao diện mới hiển thị các thẻ tổng quan, biểu đồ trực quan bằng `recharts` và bảng lịch sử chi phí/thu hoạch.
+- Frontend: Cập nhật `reportService.js` để tích hợp 2 API báo cáo mới.
+
+### Changed
+- Backend: Đổi route từ `/overview` sang `/summary` và `/details` để phân tách rõ dữ liệu tóm tắt và dữ liệu bảng chi tiết.
+- Frontend: Cải thiện trải nghiệm UI/UX trang báo cáo, responsive tốt trên mobile, hiển thị trạng thái đang tải (Loading) và trạng thái trống (Empty) chuyên nghiệp. Đảm bảo dữ liệu tiền tệ và ngày tháng được định dạng chuẩn (`vi-VN`).
 
 ---
 

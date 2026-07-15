@@ -1,8 +1,12 @@
 import apiClient from './apiClient';
 
 export const reportService = {
-  getOverviewReport: async (filters) => {
-    const response = await apiClient.get('/reports/overview', { params: filters });
+  getReportSummary: async (filters) => {
+    const response = await apiClient.get('/reports/summary', { params: filters });
+    return response.data;
+  },
+  getReportDetails: async (filters) => {
+    const response = await apiClient.get('/reports/details', { params: filters });
     return response.data;
   }
 };

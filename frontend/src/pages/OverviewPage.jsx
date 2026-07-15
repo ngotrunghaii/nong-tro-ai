@@ -90,7 +90,7 @@ export default function OverviewPage() {
       <OverviewHero userName={userName} weatherData={weatherData} stats={stats} attentionItems={attentionItems} />
 
       {/* ── KPI CARDS ────────────────────────────────────────────────── */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 min-[480px]:grid-cols-2 xl:grid-cols-4 gap-4">
         <OverviewStatCard
           title="Tổng khu canh tác"
           value={`${stats.totalAreas} khu`}

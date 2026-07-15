@@ -225,14 +225,14 @@ export default function CultivationAreaListPage() {
               {(search || statusFilter !== 'all' || cropFilter !== 'all') ? (
                 <button
                   onClick={() => { setSearch(''); setStatusFilter('all'); setCropFilter('all'); }}
-                  className="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-sm font-bold transition-colors"
+                  className="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-sm font-bold transition-colors w-full sm:w-auto min-h-[44px]"
                 >
                   Xóa bộ lọc
                 </button>
               ) : (
                 <button
                   onClick={handleAddNew}
-                  className="flex items-center gap-2 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-bold transition-colors shadow-sm"
+                  className="flex items-center justify-center gap-2 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-bold transition-colors shadow-sm w-full sm:w-auto min-h-[44px]"
                 >
                   <Plus size={16} /> Thêm khu canh tác mới
                 </button>

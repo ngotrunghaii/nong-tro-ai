@@ -15,7 +15,7 @@ export default function OverviewHero({ userName, weatherData, stats, attentionIt
   }).format(new Date());
 
   return (
-    <div className="relative rounded-2xl overflow-hidden" style={{ minHeight: 300, boxShadow: '0 4px 20px rgba(0,0,0,0.08)' }}>
+    <div className="relative rounded-2xl overflow-hidden min-h-[220px] md:min-h-[300px]" style={{ boxShadow: '0 4px 20px rgba(0,0,0,0.08)' }}>
 
       {/* ── Background image (object-cover, no stretch) ──────────── */}
       <img
@@ -46,39 +46,39 @@ export default function OverviewHero({ userName, weatherData, stats, attentionIt
       />
 
       {/* ── Main content layer ────────────────────────────────────── */}
-      <div className="relative z-10 flex min-h-[300px] lg:min-h-[320px]">
+      <div className="relative z-10 flex min-h-[220px] md:min-h-[300px] lg:min-h-[320px]">
 
         {/* Left: text + CTAs */}
-        <div className="flex flex-col justify-center px-8 lg:px-12 pt-10 pb-8 w-full lg:w-[55%]">
+        <div className="flex flex-col justify-center px-5 md:px-8 lg:px-12 pt-8 md:pt-10 pb-6 md:pb-8 w-full lg:w-[55%]">
 
           {/* Eyebrow */}
-          <div className="flex items-center gap-2 mb-4">
+          <div className="flex items-center gap-2 mb-3 md:mb-4">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-            <span className="text-[11px] font-black uppercase tracking-[0.22em] text-emerald-300">
+            <span className="text-[10px] md:text-[11px] font-black uppercase tracking-[0.22em] text-emerald-300">
               Quản lý canh tác
             </span>
           </div>
 
           {/* Title */}
-          <h1 className="text-white leading-[1.1] mb-3 tracking-tight" style={{ fontSize: 'clamp(32px, 5vw, 48px)', fontWeight: 800 }}>
+          <h1 className="text-white leading-[1.1] mb-3 tracking-tight text-[32px] sm:text-[40px] md:text-[48px] font-[800]">
             Tổng quan<br />
             <span className="text-emerald-400">canh tác hôm nay</span>
           </h1>
 
           {/* Description */}
-          <p className="text-emerald-100/70 text-sm leading-relaxed mb-7 max-w-sm">
+          <p className="text-emerald-100/70 text-[14px] md:text-sm leading-relaxed mb-6 md:mb-7 max-w-sm">
             Theo dõi khu canh tác, mùa vụ, chi phí và cảnh báo quan trọng trong một màn hình.
           </p>
 
           {/* CTAs */}
-          <div className="flex flex-wrap gap-3 mb-7">
-            <Link to="/costs-harvests" className="flex items-center gap-2 bg-emerald-500 hover:bg-emerald-400 text-white px-6 py-3 rounded-xl text-[15px] font-semibold transition-all" style={{ boxShadow: '0 2px 8px rgba(16,185,129,0.25)' }}>
+          <div className="flex flex-col sm:flex-row flex-wrap gap-3 mb-6 md:mb-7 w-full sm:w-auto">
+            <Link to="/costs-harvests" className="flex items-center justify-center gap-2 bg-emerald-500 hover:bg-emerald-400 text-white px-6 py-3 rounded-xl text-[15px] font-semibold transition-all min-h-[48px] w-full sm:w-auto" style={{ boxShadow: '0 2px 8px rgba(16,185,129,0.25)' }}>
               <BookOpen size={18} />
               Ghi nhật ký mới
             </Link>
             <Link
               to="/cultivation-areas"
-              className="flex items-center gap-2 bg-white/10 hover:bg-white/20 border border-white/25 text-white px-6 py-3 rounded-xl text-[15px] font-bold transition-all backdrop-blur-sm"
+              className="flex items-center justify-center gap-2 bg-white/10 hover:bg-white/20 border border-white/25 text-white px-6 py-3 rounded-xl text-[15px] font-bold transition-all backdrop-blur-sm min-h-[48px] w-full sm:w-auto"
             >
               <MapPin size={18} />
               Xem khu canh tác
@@ -86,18 +86,18 @@ export default function OverviewHero({ userName, weatherData, stats, attentionIt
           </div>
 
           {/* Meta row */}
-          <div className="flex items-center flex-wrap gap-5 text-[12px] text-emerald-200/70">
+          <div className="flex flex-wrap gap-x-5 gap-y-2 text-[12px] text-emerald-200/70">
             <span className="flex items-center gap-1.5">
-              <Calendar size={13} className="text-emerald-400" />
+              <Calendar size={13} className="text-emerald-400 shrink-0" />
               Cập nhật {todayDate}
             </span>
             <span className="flex items-center gap-1.5">
-              <MapPin size={13} className="text-emerald-400" />
+              <MapPin size={13} className="text-emerald-400 shrink-0" />
               {areaCount} khu đang theo dõi
             </span>
             {alertCount > 0 && (
-              <span className="flex items-center gap-1.5 text-amber-300 font-semibold">
-                <AlertTriangle size={13} />
+              <span className="flex items-center gap-1.5 text-amber-300 font-semibold w-full sm:w-auto mt-1 sm:mt-0">
+                <AlertTriangle size={13} className="shrink-0" />
                 {alertCount} cảnh báo ưu tiên
               </span>
             )}
