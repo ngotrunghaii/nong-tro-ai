@@ -19,6 +19,7 @@ import Diagnosis from './pages/Diagnosis'
 import ReportsPage from './pages/ReportsPage'
 import HelpPage from './pages/HelpPage'
 import ProfilePage from './pages/ProfilePage'
+import DraftsPage from './pages/DraftsPage'
 import AdminDashboard from './pages/admin/AdminDashboard'
 import AdminUsers from './pages/admin/AdminUsers'
 import AdminCultivationAreas from './pages/admin/AdminCultivationAreas'
@@ -67,6 +68,7 @@ function App() {
           <Route path="/reports" element={<ReportsPage />} />
           <Route path="/help" element={<HelpPage />} />
           <Route path="/profile" element={<ProfilePage />} />
+          <Route path="/drafts" element={<DraftsPage />} />
           <Route path="/change-password" element={<ChangePasswordPage />} />
         </Route>
       </Routes>

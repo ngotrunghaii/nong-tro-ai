@@ -229,10 +229,18 @@ export const forgotPassword = async (req, res, next) => {
     try {
       // Typically URL format depends on frontend.
       const resetUrl = `${req.protocol}://${req.get('host')}/reset-password/${resetToken}`; 
-      // For local development it might be frontend's host.
-      // Usually, we should use an env var like FRONTEND_URL. Let's assume generic or relative.
-      // In this project frontend is running on 5173, backend on 5000.
-      const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
+      
+      let frontendUrl = process.env.FRONTEND_URL;
+      
+      if (!frontendUrl) {
+        if (process.env.NODE_ENV === 'production') {
+          console.error('Lỗi: Thiếu biến môi trường FRONTEND_URL trên production.');
+          return errorResponse(res, 'Cấu hình máy chủ bị lỗi. Vui lòng liên hệ quản trị viên.', [], 500);
+        }
+        // Fallback for development only
+        frontendUrl = 'http://localhost:5173';
+      }
+      
       const actualResetUrl = `${frontendUrl}/reset-password/${resetToken}`;
 
       const message = `Bạn nhận được email này vì bạn (hoặc ai đó) đã yêu cầu đặt lại mật khẩu cho tài khoản của bạn tại Nông Trợ AI.\n\n` +

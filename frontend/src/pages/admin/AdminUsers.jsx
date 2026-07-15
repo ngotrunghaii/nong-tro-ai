@@ -31,11 +31,7 @@ export default function AdminUsers() {
   const [actionType, setActionType] = useState(''); // 'lock' or 'unlock'
   const [actionLoading, setActionLoading] = useState(false);
 
-  useEffect(() => {
-    fetchUsers();
-  }, [filters.status, filters.role, pagination.page]);
-
-  async function fetchUsers() {
+  const fetchUsers = React.useCallback(async () => {
     try {
       setLoading(true);
       setError(null);
@@ -55,7 +51,11 @@ export default function AdminUsers() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [pagination.page, pagination.limit, filters.search, filters.status, filters.role]);
+
+  useEffect(() => {
+    fetchUsers();
+  }, [fetchUsers]);
 
   const handleSearch = (e) => {
     e.preventDefault();

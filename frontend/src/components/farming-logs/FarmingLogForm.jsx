@@ -1,7 +1,8 @@
-import React, { useState, useRef } from 'react';
-import { Upload, ChevronDown, Loader2, X, ImageIcon, WifiOff } from 'lucide-react';
+import React, { useState, useRef, useEffect } from 'react';
+import { Upload, ChevronDown, Loader2, X, ImageIcon, WifiOff, Save, RefreshCw } from 'lucide-react';
 import apiClient from '../../services/apiClient';
 import { useNetworkStatus } from '../../hooks/useNetworkStatus';
+import { useDraft } from '../../hooks/useDraft';
 
 // ─── Activity type: label → API enum ────────────────────────────────────────
 const ACTIVITY_TYPE_ENUM = {
@@ -93,24 +94,51 @@ export default function FarmingLogForm({ areas = [], defaultAreaId = '', editing
   const [dragOver, setDragOver]     = useState(false);
   const fileInputRef = useRef(null);
 
-  React.useEffect(() => {
-    if (editingLog) {
-      setForm({
-        areaId:       editingLog.cultivationArea || defaultAreaId,
-        activityType: ENUM_TO_LABEL[editingLog.activityType] || '',
-        date:         editingLog.activityDate ? new Date(editingLog.activityDate).toISOString().split('T')[0] : '',
-        content:      editingLog.content || '',
-        performer:    editingLog.performer || '',
-        note:         editingLog.note || '',
-      });
-      // Clear any previous images when switching to edit mode
-      setImageFiles([]);
+  // ── Draft integration ─────────────────────────────────────────────────────
+  const { draftStatus, hasUnsyncedDraft, draftData, saveDraftDebounced, deleteDraft } = useDraft('FARMING_LOG', 'FARMING_LOG_FORM');
+  const [showDraftPrompt, setShowDraftPrompt] = useState(false);
+
+  // Sync draft check
+  useEffect(() => {
+    if (!isEditing && hasUnsyncedDraft && draftData) {
+      setShowDraftPrompt(true);
     } else {
-      setForm(buildDefault(areas, defaultAreaId));
+      setShowDraftPrompt(false);
     }
-    setErrors({});
-    setSubmitError('');
-  }, [editingLog, areas, defaultAreaId]);
+  }, [isEditing, hasUnsyncedDraft, draftData]);
+
+  // Auto-save draft on form change or image change
+  useEffect(() => {
+    if (!isEditing && !showDraftPrompt && !isSubmitting) {
+      const isModified = Object.keys(form).some(k => form[k] && form[k] !== buildDefault(areas, defaultAreaId)[k]);
+      const hasImages = imageFiles.length > 0;
+      if (isModified || hasImages) {
+        const filesToSave = imageFiles.map(img => img.file);
+        saveDraftDebounced(form, filesToSave, form.areaId);
+      }
+    }
+  }, [form, imageFiles]);
+
+  useEffect(() => {
+    if (!showDraftPrompt) {
+      if (editingLog) {
+        setForm({
+          areaId:       editingLog.cultivationArea || defaultAreaId,
+          activityType: ENUM_TO_LABEL[editingLog.activityType] || '',
+          date:         editingLog.activityDate ? new Date(editingLog.activityDate).toISOString().split('T')[0] : '',
+          content:      editingLog.content || '',
+          performer:    editingLog.performer || '',
+          note:         editingLog.note || '',
+        });
+        // Clear any previous images when switching to edit mode
+        setImageFiles([]);
+      } else if (!hasUnsyncedDraft) {
+        setForm(buildDefault(areas, defaultAreaId));
+      }
+      setErrors({});
+      setSubmitError('');
+    }
+  }, [editingLog, areas, defaultAreaId, showDraftPrompt, hasUnsyncedDraft]);
 
   const handleChange = (field, value) => {
     setForm((prev) => ({ ...prev, [field]: value }));
@@ -157,6 +185,29 @@ export default function FarmingLogForm({ areas = [], defaultAreaId = '', editing
     setImageError('');
   };
 
+  // ── Draft Actions ──────────────────────────────────────────────────────────
+  const handleRestoreDraft = () => {
+    if (draftData) {
+      if (draftData.formData) setForm(draftData.formData);
+      if (draftData.images && Array.isArray(draftData.images)) {
+        const restoredImages = draftData.images.map(file => ({
+          file,
+          previewUrl: URL.createObjectURL(file)
+        }));
+        setImageFiles(restoredImages);
+      }
+    }
+    setShowDraftPrompt(false);
+  };
+
+  const handleDiscardDraft = async () => {
+    await deleteDraft();
+    setShowDraftPrompt(false);
+    setForm(buildDefault(areas, defaultAreaId));
+    imageFiles.forEach(({ previewUrl }) => URL.revokeObjectURL(previewUrl));
+    setImageFiles([]);
+  };
+
   // ── Validate ──────────────────────────────────────────────────────────────
   const validate = () => {
     const errs = {};
@@ -174,8 +225,23 @@ export default function FarmingLogForm({ areas = [], defaultAreaId = '', editing
     const errs = validate();
     if (Object.keys(errs).length > 0) { setErrors(errs); return; }
 
-    setIsSubmitting(true);
     setSubmitError('');
+
+    // Nếu offline và đang tạo mới, coi như lưu nháp thành công
+    if (!isOnline && !isEditing) {
+      setSubmitError('Đã lưu bản nháp trên thiết bị do không có kết nối mạng.');
+      setTimeout(() => {
+        handleCancel(); // Reset form and close
+      }, 1500);
+      return;
+    }
+
+    if (!isOnline && isEditing) {
+      setSubmitError('Không thể cập nhật nhật ký khi ngoại tuyến.');
+      return;
+    }
+
+    setIsSubmitting(true);
 
     try {
       let response;
@@ -220,6 +286,8 @@ export default function FarmingLogForm({ areas = [], defaultAreaId = '', editing
           }
         );
       }
+
+      await deleteDraft(); // Xóa bản nháp sau khi gửi thành công
 
       // Clean up object URLs
       imageFiles.forEach(({ previewUrl }) => URL.revokeObjectURL(previewUrl));
@@ -272,13 +340,51 @@ export default function FarmingLogForm({ areas = [], defaultAreaId = '', editing
           {!isOnline && (
             <div className="bg-amber-50 border border-amber-200 text-amber-700 text-xs font-semibold px-3 py-2.5 rounded-xl flex items-center gap-2">
               <WifiOff size={14} className="shrink-0" />
-              Đang ngoại tuyến. Dữ liệu hiện tại chỉ là bản nháp chưa đồng bộ.
+              Đang ngoại tuyến. Dữ liệu sẽ được lưu nháp trên thiết bị.
             </div>
           )}
 
-          {/* Khu canh tác */}
-          <Field label="Khu canh tác" required error={errors.areaId}>
-            <div className="relative">
+          {/* Draft status indicator */}
+          {!isEditing && draftStatus && !showDraftPrompt && (
+            <div className="flex items-center justify-end text-xs text-slate-500 gap-1.5">
+              {draftStatus === 'SAVING' && <><Loader2 size={12} className="animate-spin" /> Đang lưu bản nháp...</>}
+              {draftStatus === 'SAVED' && <><Save size={12} className="text-emerald-500" /> Đã lưu bản nháp</>}
+            </div>
+          )}
+
+          {/* Draft Prompt Overlay */}
+          {showDraftPrompt && (
+            <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-5 text-center my-2">
+              <div className="w-12 h-12 bg-white rounded-full flex items-center justify-center mx-auto mb-3 shadow-sm text-emerald-600">
+                <RefreshCw size={20} />
+              </div>
+              <h4 className="font-bold text-slate-900 mb-1">Khôi phục bản nháp</h4>
+              <p className="text-sm text-slate-600 mb-4">
+                Bạn có một bản nháp chưa hoàn tất. Bạn có muốn khôi phục không?
+              </p>
+              <div className="flex items-center justify-center gap-3">
+                <button
+                  type="button"
+                  onClick={handleDiscardDraft}
+                  className="px-4 py-2 bg-white border border-slate-300 text-slate-600 rounded-xl text-sm font-semibold hover:bg-slate-50"
+                >
+                  Bỏ bản nháp
+                </button>
+                <button
+                  type="button"
+                  onClick={handleRestoreDraft}
+                  className="px-4 py-2 bg-emerald-600 text-white rounded-xl text-sm font-semibold hover:bg-emerald-700 shadow-sm"
+                >
+                  Khôi phục
+                </button>
+              </div>
+            </div>
+          )}
+
+          <div className={showDraftPrompt ? 'opacity-50 pointer-events-none transition-opacity' : 'transition-opacity'}>
+            {/* Khu canh tác */}
+            <Field label="Khu canh tác" required error={errors.areaId}>
+              <div className="relative">
               <select
                 id="farminglog-area"
                 value={form.areaId}
@@ -452,6 +558,7 @@ export default function FarmingLogForm({ areas = [], defaultAreaId = '', editing
               className={`${inputClass(false)} resize-none disabled:opacity-60`}
             />
           </Field>
+          </div>
 
         </div>
 

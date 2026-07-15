@@ -19,6 +19,10 @@ export const protect = async (req, res, next) => {
         return errorResponse(res, 'Không tìm thấy người dùng.', [], 401);
       }
 
+      if (req.user.isActive === false) {
+        return errorResponse(res, 'Tài khoản của bạn đã bị khóa. Vui lòng liên hệ quản trị viên.', [], 403);
+      }
+
       // Check if user changed password after the token was issued
       if (req.user.passwordChangedAt) {
         const changedTimestamp = parseInt(req.user.passwordChangedAt.getTime() / 1000, 10);

@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { X, Wallet, AlertCircle, Loader2, Plus, ChevronUp, MapPin, WifiOff } from 'lucide-react';
+import { X, Wallet, AlertCircle, Loader2, Plus, ChevronUp, MapPin, WifiOff, Save, RefreshCw, Trash2 } from 'lucide-react';
 import apiClient from '../../services/apiClient';
 import { useNetworkStatus } from '../../hooks/useNetworkStatus';
+import { useDraft } from '../../hooks/useDraft';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -113,6 +114,26 @@ export default function ExpenseFormModal({
   const [isCreatingArea, setIsCreatingArea] = useState(false);
   const [areaCreateError, setAreaCreateError] = useState(null);
 
+  // Draft integration
+  const { draftStatus, hasUnsyncedDraft, draftData, saveDraftDebounced, deleteDraft } = useDraft('EXPENSE', 'EXPENSE_FORM');
+  const [showDraftPrompt, setShowDraftPrompt] = useState(false);
+
+  // Sync draft check
+  useEffect(() => {
+    if (isOpen && !isEditMode && hasUnsyncedDraft && draftData) {
+      setShowDraftPrompt(true);
+    } else {
+      setShowDraftPrompt(false);
+    }
+  }, [isOpen, isEditMode, hasUnsyncedDraft]);
+
+  // Auto-save draft on form change (only in create mode)
+  useEffect(() => {
+    if (isOpen && !isEditMode && !showDraftPrompt && !isSaving && Object.keys(form).some(k => form[k] && form[k] !== INITIAL_EXPENSE_FORM[k])) {
+      saveDraftDebounced(form, [], form.cultivationAreaId);
+    }
+  }, [form]); // Only watch form changes
+
   // Đồng bộ khi modal mở — điền dữ liệu cũ nếu đang sửa
   useEffect(() => {
     if (!isOpen) return;
@@ -158,6 +179,20 @@ export default function ExpenseFormModal({
   const setArea = (field) => (e) =>
     setAreaForm((prev) => ({ ...prev, [field]: e.target.value }));
 
+  // ── Draft Actions ──────────────────────────────────────────────────────────
+  const handleRestoreDraft = () => {
+    if (draftData && draftData.formData) {
+      setForm(draftData.formData);
+    }
+    setShowDraftPrompt(false);
+  };
+
+  const handleDiscardDraft = async () => {
+    await deleteDraft();
+    setShowDraftPrompt(false);
+    setForm({ ...INITIAL_EXPENSE_FORM, cultivationAreaId: defaultAreaId || '' });
+  };
+
   // ── Expense validation & submit ──────────────────────────────────────────
 
   const validateExpense = () => {
@@ -180,6 +215,23 @@ export default function ExpenseFormModal({
     if (Object.keys(errs).length > 0) { setErrors(errs); return; }
 
     setErrors({});
+    
+    // Nếu offline và đang tạo mới, coi như thành công lưu nháp
+    if (!isOnline && !isEditMode) {
+      setSuccessMsg('Đã lưu bản nháp trên thiết bị do không có kết nối mạng.');
+      setTimeout(() => {
+        setSuccessMsg('');
+        onClose();
+        onSuccess(); // Vẫn gọi onSuccess để đóng modal nhưng không fetch lại data được
+      }, 1500);
+      return;
+    }
+
+    if (!isOnline && isEditMode) {
+      setSaveError('Không thể cập nhật chi phí khi ngoại tuyến.');
+      return;
+    }
+
     setIsSaving(true);
     try {
       const body = {
@@ -203,6 +255,7 @@ export default function ExpenseFormModal({
       } else {
         await apiClient.post(`/cultivation-areas/${form.cultivationAreaId}/expenses`, body);
         setSuccessMsg('Đã ghi chi phí mới.');
+        await deleteDraft(); // Xóa bản nháp sau khi gửi thành công
       }
 
       setTimeout(() => {
@@ -321,15 +374,54 @@ export default function ExpenseFormModal({
           {!isOnline && (
             <div className="bg-amber-50 border border-amber-200 text-amber-700 text-xs font-semibold px-3 py-2.5 rounded-xl flex items-center gap-2">
               <WifiOff size={14} className="shrink-0" />
-              Đang ngoại tuyến. Dữ liệu hiện tại chỉ là bản nháp chưa đồng bộ.
+              Đang ngoại tuyến. Dữ liệu sẽ được lưu nháp trên thiết bị.
             </div>
           )}
 
-          {/* Khu canh tác */}
-          <div>
-            <label className="block text-sm font-bold text-slate-700 mb-1.5">
-              Khu canh tác <span className="text-red-500">*</span>
-            </label>
+          {/* Draft status indicator */}
+          {!isEditMode && draftStatus && !showDraftPrompt && (
+            <div className="flex items-center justify-end text-xs text-slate-500 gap-1.5">
+              {draftStatus === 'SAVING' && <><Loader2 size={12} className="animate-spin" /> Đang lưu bản nháp...</>}
+              {draftStatus === 'SAVED' && <><Save size={12} className="text-emerald-500" /> Đã lưu bản nháp trên thiết bị</>}
+            </div>
+          )}
+
+          {/* Draft Prompt Overlay */}
+          {showDraftPrompt && (
+            <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-5 text-center my-4">
+              <div className="w-12 h-12 bg-white rounded-full flex items-center justify-center mx-auto mb-3 shadow-sm text-emerald-600">
+                <RefreshCw size={20} />
+              </div>
+              <h4 className="font-bold text-slate-900 mb-1">Khôi phục bản nháp</h4>
+              <p className="text-sm text-slate-600 mb-4">
+                Bạn có một bản nháp chưa hoàn tất vào lúc {new Date(draftData.updatedAt).toLocaleString('vi-VN')}. 
+                Bạn có muốn khôi phục không?
+              </p>
+              <div className="flex items-center justify-center gap-3">
+                <button
+                  type="button"
+                  onClick={handleDiscardDraft}
+                  className="px-4 py-2 bg-white border border-slate-300 text-slate-600 rounded-xl text-sm font-semibold hover:bg-slate-50"
+                >
+                  Bỏ bản nháp
+                </button>
+                <button
+                  type="button"
+                  onClick={handleRestoreDraft}
+                  className="px-4 py-2 bg-emerald-600 text-white rounded-xl text-sm font-semibold hover:bg-emerald-700 shadow-sm"
+                >
+                  Khôi phục
+                </button>
+              </div>
+            </div>
+          )}
+
+          <div className={showDraftPrompt ? 'opacity-50 pointer-events-none transition-opacity' : 'transition-opacity'}>
+            {/* Khu canh tác */}
+            <div>
+              <label className="block text-sm font-bold text-slate-700 mb-1.5">
+                Khu canh tác <span className="text-red-500">*</span>
+              </label>
             <select
               value={form.cultivationAreaId}
               onChange={setExpense('cultivationAreaId')}
@@ -515,6 +607,7 @@ export default function ExpenseFormModal({
             <textarea rows={3} placeholder="Ghi chú thêm về khoản chi nếu có"
               value={form.note} onChange={setExpense('note')} disabled={isSaving}
               className={`${fieldCls()} resize-none`} />
+          </div>
           </div>
         </form>
 

@@ -1,8 +1,16 @@
 import axios from 'axios';
 import { authStorage } from '../utils/authStorage';
 
+const configuredBaseUrl = import.meta.env.VITE_API_BASE_URL;
+
+if (!configuredBaseUrl && import.meta.env.PROD) {
+  throw new Error("Thiếu cấu hình VITE_API_BASE_URL cho môi trường production");
+}
+
+const baseURL = configuredBaseUrl || 'http://localhost:5000/api';
+
 const apiClient = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api',
+  baseURL,
   timeout: 10000,
   headers: {
     'Content-Type': 'application/json',

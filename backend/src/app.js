@@ -1,6 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import morgan from 'morgan';
+import helmet from 'helmet';
 import healthRoutes from './routes/healthRoutes.js';
 import authRoutes from './routes/authRoutes.js';
 import cultivationAreaRoutes from './routes/cultivationArea.routes.js';
@@ -19,10 +20,14 @@ import { notFound, errorMiddleware } from './middleware/errorMiddleware.js';
 
 const app = express();
 
+// Security Config
+app.disable('x-powered-by');
+app.use(helmet());
+
 // Middleware
 app.use(cors());
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+app.use(express.json({ limit: '100kb' }));
+app.use(express.urlencoded({ extended: true, limit: '100kb' }));
 app.use(morgan('dev'));
 
 // Routes

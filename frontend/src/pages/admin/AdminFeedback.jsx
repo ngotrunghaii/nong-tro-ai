@@ -27,11 +27,7 @@ export default function AdminFeedback() {
   const [updateStatus, setUpdateStatus] = useState('');
   const [isUpdating, setIsUpdating] = useState(false);
 
-  useEffect(() => {
-    fetchFeedbacks(pagination.page);
-  }, [status, category]);
-
-  const fetchFeedbacks = async (page = 1, searchQuery = search) => {
+  const fetchFeedbacks = React.useCallback(async (page = 1, searchQuery = search) => {
     try {
       setLoading(true);
       const res = await adminService.getFeedbacks({ page, limit: pagination.limit, search: searchQuery, status, category });
@@ -42,7 +38,11 @@ export default function AdminFeedback() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [pagination.limit, status, category]);
+
+  useEffect(() => {
+    fetchFeedbacks(pagination.page);
+  }, [fetchFeedbacks, pagination.page]);
 
   const handleSearch = (e) => {
     e.preventDefault();

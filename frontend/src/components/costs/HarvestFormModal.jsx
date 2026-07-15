@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { X, Wheat, AlertCircle, Loader2, WifiOff } from 'lucide-react';
+import { X, Wheat, AlertCircle, Loader2, WifiOff, Save, RefreshCw } from 'lucide-react';
 import apiClient from '../../services/apiClient';
 import { useNetworkStatus } from '../../hooks/useNetworkStatus';
+import { useDraft } from '../../hooks/useDraft';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -70,9 +71,30 @@ export default function HarvestFormModal({ isOpen, onClose, areas, defaultAreaId
   const [successMsg, setSuccessMsg] = useState('');
   const isOnline = useNetworkStatus();
 
+  // Draft integration
+  const { draftStatus, hasUnsyncedDraft, draftData, saveDraftDebounced, deleteDraft } = useDraft('HARVEST', 'HARVEST_FORM');
+  const [showDraftPrompt, setShowDraftPrompt] = useState(false);
+  const isEditMode = Boolean(editingHarvest);
+
+  // Sync draft check
+  useEffect(() => {
+    if (isOpen && !isEditMode && hasUnsyncedDraft && draftData) {
+      setShowDraftPrompt(true);
+    } else {
+      setShowDraftPrompt(false);
+    }
+  }, [isOpen, isEditMode, hasUnsyncedDraft]);
+
+  // Auto-save draft on form change
+  useEffect(() => {
+    if (isOpen && !isEditMode && !showDraftPrompt && !isSaving && Object.keys(form).some(k => form[k] && form[k] !== INITIAL_FORM[k])) {
+      saveDraftDebounced(form, [], form.cultivationAreaId);
+    }
+  }, [form]);
+
   // Đồng bộ khu mặc định khi modal mở lại hoặc khi có editingHarvest
   useEffect(() => {
-    if (isOpen) {
+    if (isOpen && !showDraftPrompt) {
       if (editingHarvest) {
         setForm({
           cultivationAreaId: String(editingHarvest.cultivationArea || defaultAreaId || ''),
@@ -86,14 +108,14 @@ export default function HarvestFormModal({ isOpen, onClose, areas, defaultAreaId
           paymentStatus: editingHarvest.paymentStatus || 'paid',
           note: editingHarvest.note || '',
         });
-      } else {
+      } else if (!hasUnsyncedDraft) {
         setForm({ ...INITIAL_FORM, cultivationAreaId: defaultAreaId || '' });
       }
       setErrors({});
       setSaveError(null);
       setSuccessMsg('');
     }
-  }, [isOpen, defaultAreaId, editingHarvest]);
+  }, [isOpen, defaultAreaId, editingHarvest, showDraftPrompt, hasUnsyncedDraft]);
 
   // Đóng modal bằng phím Escape
   useEffect(() => {
@@ -117,6 +139,20 @@ export default function HarvestFormModal({ isOpen, onClose, areas, defaultAreaId
     if (q > 0 && p >= 0) return q * p;
     return null;
   })();
+
+  // ── Draft Actions ──────────────────────────────────────────────────────────
+  const handleRestoreDraft = () => {
+    if (draftData && draftData.formData) {
+      setForm(draftData.formData);
+    }
+    setShowDraftPrompt(false);
+  };
+
+  const handleDiscardDraft = async () => {
+    await deleteDraft();
+    setShowDraftPrompt(false);
+    setForm({ ...INITIAL_FORM, cultivationAreaId: defaultAreaId || '' });
+  };
 
   // ── Validate ─────────────────────────────────────────────────────────────
 
@@ -143,6 +179,23 @@ export default function HarvestFormModal({ isOpen, onClose, areas, defaultAreaId
     if (Object.keys(errs).length > 0) { setErrors(errs); return; }
 
     setErrors({});
+
+    // Nếu offline và đang tạo mới, coi như thành công lưu nháp
+    if (!isOnline && !isEditMode) {
+      setSuccessMsg('Đã lưu bản nháp trên thiết bị do không có kết nối mạng.');
+      setTimeout(() => {
+        setSuccessMsg('');
+        onClose();
+        onSuccess();
+      }, 1500);
+      return;
+    }
+
+    if (!isOnline && isEditMode) {
+      setSaveError('Không thể cập nhật thu hoạch khi ngoại tuyến.');
+      return;
+    }
+
     setIsSaving(true);
     try {
       const body = {
@@ -170,6 +223,7 @@ export default function HarvestFormModal({ isOpen, onClose, areas, defaultAreaId
           body
         );
         setSuccessMsg('Đã ghi thu hoạch mới.');
+        await deleteDraft(); // Xóa bản nháp sau khi gửi thành công
       }
 
       setTimeout(() => {
@@ -244,15 +298,54 @@ export default function HarvestFormModal({ isOpen, onClose, areas, defaultAreaId
           {!isOnline && (
             <div className="bg-amber-50 border border-amber-200 text-amber-700 text-xs font-semibold px-3 py-2.5 rounded-xl flex items-center gap-2">
               <WifiOff size={14} className="shrink-0" />
-              Đang ngoại tuyến. Dữ liệu hiện tại chỉ là bản nháp chưa đồng bộ.
+              Đang ngoại tuyến. Dữ liệu sẽ được lưu nháp trên thiết bị.
             </div>
           )}
 
-          {/* ── Khu canh tác ─────────────────────────────────────────────── */}
-          <div>
-            <label className="block text-sm font-bold text-slate-700 mb-1.5">
-              Khu canh tác <span className="text-red-500">*</span>
-            </label>
+          {/* Draft status indicator */}
+          {!isEditMode && draftStatus && !showDraftPrompt && (
+            <div className="flex items-center justify-end text-xs text-slate-500 gap-1.5">
+              {draftStatus === 'SAVING' && <><Loader2 size={12} className="animate-spin" /> Đang lưu bản nháp...</>}
+              {draftStatus === 'SAVED' && <><Save size={12} className="text-emerald-500" /> Đã lưu bản nháp trên thiết bị</>}
+            </div>
+          )}
+
+          {/* Draft Prompt Overlay */}
+          {showDraftPrompt && (
+            <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-5 text-center my-4">
+              <div className="w-12 h-12 bg-white rounded-full flex items-center justify-center mx-auto mb-3 shadow-sm text-emerald-600">
+                <RefreshCw size={20} />
+              </div>
+              <h4 className="font-bold text-slate-900 mb-1">Khôi phục bản nháp</h4>
+              <p className="text-sm text-slate-600 mb-4">
+                Bạn có một bản nháp chưa hoàn tất vào lúc {new Date(draftData.updatedAt).toLocaleString('vi-VN')}. 
+                Bạn có muốn khôi phục không?
+              </p>
+              <div className="flex items-center justify-center gap-3">
+                <button
+                  type="button"
+                  onClick={handleDiscardDraft}
+                  className="px-4 py-2 bg-white border border-slate-300 text-slate-600 rounded-xl text-sm font-semibold hover:bg-slate-50"
+                >
+                  Bỏ bản nháp
+                </button>
+                <button
+                  type="button"
+                  onClick={handleRestoreDraft}
+                  className="px-4 py-2 bg-emerald-600 text-white rounded-xl text-sm font-semibold hover:bg-emerald-700 shadow-sm"
+                >
+                  Khôi phục
+                </button>
+              </div>
+            </div>
+          )}
+
+          <div className={showDraftPrompt ? 'opacity-50 pointer-events-none transition-opacity' : 'transition-opacity'}>
+            {/* ── Khu canh tác ─────────────────────────────────────────────── */}
+            <div>
+              <label className="block text-sm font-bold text-slate-700 mb-1.5">
+                Khu canh tác <span className="text-red-500">*</span>
+              </label>
             <select
               value={form.cultivationAreaId}
               onChange={set('cultivationAreaId')}
@@ -408,6 +501,7 @@ export default function HarvestFormModal({ isOpen, onClose, areas, defaultAreaId
               disabled={isSaving}
               className={`${fieldCls()} resize-none`}
             />
+          </div>
           </div>
         </form>
 
