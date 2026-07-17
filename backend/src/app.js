@@ -22,10 +22,31 @@ const app = express();
 
 // Security Config
 app.disable('x-powered-by');
+app.set('trust proxy', 1); // For rate limit behind proxies like Render/Railway
 app.use(helmet());
 
 // Middleware
-app.use(cors());
+const allowedOrigins = process.env.NODE_ENV === 'production' 
+  ? [process.env.FRONTEND_URL] 
+  : ['http://localhost:5173', 'http://127.0.0.1:5173'];
+
+app.use(cors({
+  origin: function (origin, callback) {
+    if (!origin) return callback(null, true); // Allow server-to-server or tools like Postman
+    
+    if (process.env.NODE_ENV === 'production' && !process.env.FRONTEND_URL) {
+      console.error('LỖI CẤU HÌNH: Thiếu biến FRONTEND_URL trong môi trường production');
+      return callback(new Error('Lỗi cấu hình máy chủ CORS.'));
+    }
+
+    if (allowedOrigins.includes(origin)) {
+      return callback(null, true);
+    }
+    
+    callback(new Error('CORS Policy: Domain này không được phép truy cập.'));
+  },
+  credentials: true
+}));
 app.use(express.json({ limit: '100kb' }));
 app.use(express.urlencoded({ extended: true, limit: '100kb' }));
 app.use(morgan('dev'));
