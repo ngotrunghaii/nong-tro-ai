@@ -7,7 +7,7 @@ const DISCLAIMER =
 const OVERLOAD_CODES = [429, 500, 503, 504];
 
 // Timeout tổng cho toàn bộ AI Vision (ms)
-const AI_TOTAL_TIMEOUT_MS = 15000;
+const AI_TOTAL_TIMEOUT_MS = 30000;
 
 // Removed aiUnavailableFallback
 
@@ -131,7 +131,7 @@ const callGeminiOnce = async (ai, modelName, prompt, images) => {
 const tryModelsWithTimeout = (ai, models, prompt, images) => {
   return new Promise((resolve, reject) => {
     let timeoutHandle;
-    const errObj = new Error('AI_TIMEOUT');
+    const errObj = new Error('Dịch vụ AI đang phản hồi chậm. Vui lòng thử lại sau.');
     errObj.status = 503;
 
     timeoutHandle = setTimeout(() => {

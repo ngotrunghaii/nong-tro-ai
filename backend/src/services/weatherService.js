@@ -17,7 +17,8 @@ export const getWeatherData = async (lat, lon) => {
         appid: apiKey,
         units: 'metric',
         lang: 'vi'
-      }
+      },
+      timeout: 8000
     });
 
     let forecastData = null;
@@ -30,7 +31,8 @@ export const getWeatherData = async (lat, lon) => {
           appid: apiKey,
           units: 'metric',
           lang: 'vi'
-        }
+        },
+        timeout: 8000
       });
       forecastData = forecastRes.data;
     } catch (forecastError) {
@@ -49,10 +51,13 @@ export const getWeatherData = async (lat, lon) => {
   } catch (error) {
     console.error("[WeatherService] OpenWeather error:", {
       status: error.response?.status,
-      data: error.response?.data,
       message: error.message
     });
-    throw new Error('API_ERROR');
+    
+    if (error.code === 'ECONNABORTED' || error.message.includes('timeout')) {
+       throw new Error('Dịch vụ thời tiết đang phản hồi chậm. Vui lòng thử lại sau.');
+    }
+    throw new Error('Không thể kết nối đến dịch vụ thời tiết. Vui lòng thử lại sau.');
   }
 };
 
@@ -68,7 +73,8 @@ export const geocodeLocation = async (locationString) => {
         q: locationString,
         limit: 1,
         appid: apiKey
-      }
+      },
+      timeout: 8000
     });
 
     if (res.data && res.data.length > 0) {
