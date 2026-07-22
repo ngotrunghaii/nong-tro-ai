@@ -63,7 +63,7 @@ export default function WeatherPage() {
       }
     } catch (err) {
       console.error(err);
-      setError(err.response?.data?.message || err.message || 'Không thể tải dữ liệu thời tiết. Vui lòng thử lại sau.');
+      setError(err.response?.data?.message || err.message || 'Không thể tải dữ liệu thời tiết. Vui lòng kiểm tra kết nối hoặc thử lại sau.');
       setWeatherData(null);
     } finally {
       setIsLoading(false);
@@ -134,6 +134,8 @@ export default function WeatherPage() {
 
   const { current, forecastDays, recommendations, alerts, updatedAt } = displayData;
   const isMockData = !weatherData;
+  const isDev = import.meta.env.DEV;
+  const shouldShowWeather = weatherData || (isMockData && isDev);
 
   const rainChanceToday = Math.max(current?.rainChance || 0, forecastDays?.[0]?.rainChance || 0);
 
@@ -279,7 +281,19 @@ export default function WeatherPage() {
         </div>
       </div>
 
-      {/* ── TODAY'S WEATHER ─────────────────────────────────────────────────── */}
+      {!shouldShowWeather && error && (
+        <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center">
+          <AlertTriangle className="w-12 h-12 text-slate-300 mx-auto mb-3" />
+          <h3 className="text-lg font-bold text-slate-700 mb-1">Dữ liệu không khả dụng</h3>
+          <p className="text-sm text-slate-500">
+            Không thể tải dữ liệu thời tiết thực tế từ máy chủ. Vui lòng kiểm tra kết nối mạng hoặc thử lại sau.
+          </p>
+        </div>
+      )}
+
+      {shouldShowWeather && (
+        <>
+          {/* ── TODAY'S WEATHER ─────────────────────────────────────────────────── */}
       <div className="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 md:p-6 lg:p-8">
         <div className="flex flex-col lg:flex-row lg:items-center gap-8 lg:gap-12">
           
@@ -488,6 +502,8 @@ export default function WeatherPage() {
 
         </div>
       </div>
+        </>
+      )}
 
     </div>
   );

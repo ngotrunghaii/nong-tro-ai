@@ -69,6 +69,14 @@ export const createExpense = async (req, res, next) => {
 
     const { title, category, amount, currency, expenseDate, paymentStatus, paymentMethod, supplier, note } = req.body;
 
+    if (amount === undefined || amount === null || amount === '') {
+      return res.status(400).json({ success: false, message: 'Số tiền phải lớn hơn 0.' });
+    }
+    const amountNum = Number(amount);
+    if (isNaN(amountNum) || amountNum <= 0) {
+      return res.status(400).json({ success: false, message: 'Số tiền phải lớn hơn 0.' });
+    }
+
     const expense = new Expense({
       user: userId,
       cultivationArea: cultivationAreaId,

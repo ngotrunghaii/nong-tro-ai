@@ -122,9 +122,8 @@ export default function FarmingLogsPage() {
         const items = res.data?.data?.items || [];
         setAreas(items);
         if (items.length > 0) {
-          const firstId = items[0].id || items[0]._id;
-          setSelectedAreaId(firstId);
-          setPendingAreaId(firstId);
+          setSelectedAreaId('');
+          setPendingAreaId('');
         }
       } catch (err) {
         console.error('[FarmingLogs] fetchAreas error:', err);
@@ -138,7 +137,7 @@ export default function FarmingLogsPage() {
 
   // ── Fetch logs whenever selectedAreaId or applied filters change ──────────
   const fetchLogs = useCallback(async (areaId, type, from, to) => {
-    if (!areaId) {
+    if (!areaId && areas.length === 0) {
       setLogs([]);
       return;
     }
@@ -150,13 +149,39 @@ export default function FarmingLogsPage() {
       if (from)  params.dateFrom     = from;
       if (to)    params.dateTo       = to;
 
-      const res = await apiClient.get(
-        `/cultivation-areas/${areaId}/farming-logs`,
-        { params }
-      );
-      const items = res.data?.data?.items || [];
-      const areaName = areas.find((a) => (a.id || a._id) === areaId)?.name || '';
-      setLogs(items.map((log) => mapLogToRow(log, areaName)));
+      if (areaId) {
+        const res = await apiClient.get(
+          `/cultivation-areas/${areaId}/farming-logs`,
+          { params }
+        );
+        const items = res.data?.data?.items || [];
+        const areaName = areas.find((a) => (a.id || a._id) === areaId)?.name || '';
+        setLogs(items.map((log) => mapLogToRow(log, areaName)));
+      } else {
+        // Lấy nhật ký của tất cả khu canh tác
+        const promises = areas.map(a =>
+          apiClient.get(`/cultivation-areas/${a.id || a._id}/farming-logs`, { params })
+            .then(res => {
+              const items = res.data?.data?.items || [];
+              return items.map(log => mapLogToRow(log, a.name || ''));
+            })
+            .catch(err => {
+              console.error('Lỗi khi tải nhật ký khu vực', a.name, err);
+              return [];
+            })
+        );
+        const results = await Promise.all(promises);
+        const allLogs = results.flat();
+        
+        // Sắp xếp theo ngày giảm dần
+        allLogs.sort((a, b) => {
+          const dateA = new Date(a._raw.activityDate);
+          const dateB = new Date(b._raw.activityDate);
+          return dateB - dateA;
+        });
+        
+        setLogs(allLogs);
+      }
     } catch (err) {
       console.error('[FarmingLogs] fetchLogs error:', err);
       setApiError('Không thể tải danh sách nhật ký canh tác. Vui lòng thử lại.');
@@ -180,12 +205,11 @@ export default function FarmingLogsPage() {
 
   // ── Clear filters ─────────────────────────────────────────────────────────
   const handleClearFilters = () => {
-    const firstId = areas.length > 0 ? (areas[0].id || areas[0]._id) : '';
-    setPendingAreaId(firstId);
+    setPendingAreaId('');
     setPendingType('');
     setPendingFrom('');
     setPendingTo('');
-    setSelectedAreaId(firstId);
+    setSelectedAreaId('');
     setFilterType('');
     setFilterFrom('');
     setFilterTo('');
@@ -203,7 +227,8 @@ export default function FarmingLogsPage() {
   const handleDelete = async (log) => {
     if (!window.confirm(`Bạn có chắc muốn xóa nhật ký ngày ${log.date} (${log.activityType})?`)) return;
     try {
-      await apiClient.patch(`/cultivation-areas/${selectedAreaId}/farming-logs/${log.id}/archive`);
+      const targetAreaId = log._raw.cultivationArea || selectedAreaId;
+      await apiClient.patch(`/cultivation-areas/${targetAreaId}/farming-logs/${log.id}/archive`);
       showToast('Xóa nhật ký canh tác thành công.');
       fetchLogs(selectedAreaId, filterType, filterFrom, filterTo);
     } catch (error) {
@@ -297,8 +322,10 @@ export default function FarmingLogsPage() {
                     disabled={isLoadingAreas}
                     className="w-full appearance-none px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-500 pr-7 disabled:opacity-60 min-h-[44px]"
                   >
-                    {areas.length === 0 && (
+                    {areas.length === 0 ? (
                       <option value="">Không có khu canh tác</option>
+                    ) : (
+                      <option value="">Tất cả khu canh tác</option>
                     )}
                     {areas.map((a) => {
                       const id = a.id || a._id;

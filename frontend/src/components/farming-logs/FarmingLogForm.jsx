@@ -97,15 +97,16 @@ export default function FarmingLogForm({ areas = [], defaultAreaId = '', editing
   // ── Draft integration ─────────────────────────────────────────────────────
   const { draftStatus, hasUnsyncedDraft, draftData, saveDraftDebounced, deleteDraft } = useDraft('FARMING_LOG', 'FARMING_LOG_FORM');
   const [showDraftPrompt, setShowDraftPrompt] = useState(false);
+  const [draftPromptDismissed, setDraftPromptDismissed] = useState(false);
 
   // Sync draft check
   useEffect(() => {
-    if (!isEditing && hasUnsyncedDraft && draftData) {
+    if (!isEditing && hasUnsyncedDraft && draftData && !draftPromptDismissed) {
       setShowDraftPrompt(true);
     } else {
       setShowDraftPrompt(false);
     }
-  }, [isEditing, hasUnsyncedDraft, draftData]);
+  }, [isEditing, hasUnsyncedDraft, draftData, draftPromptDismissed]);
 
   // Auto-save draft on form change or image change
   useEffect(() => {
@@ -186,7 +187,7 @@ export default function FarmingLogForm({ areas = [], defaultAreaId = '', editing
   };
 
   // ── Draft Actions ──────────────────────────────────────────────────────────
-  const handleRestoreDraft = () => {
+  const handleRestoreDraft = async () => {
     if (draftData) {
       if (draftData.formData) setForm(draftData.formData);
       if (draftData.images && Array.isArray(draftData.images)) {
@@ -197,10 +198,13 @@ export default function FarmingLogForm({ areas = [], defaultAreaId = '', editing
         setImageFiles(restoredImages);
       }
     }
+    setDraftPromptDismissed(true);
+    await deleteDraft();
     setShowDraftPrompt(false);
   };
 
   const handleDiscardDraft = async () => {
+    setDraftPromptDismissed(true);
     await deleteDraft();
     setShowDraftPrompt(false);
     setForm(buildDefault(areas, defaultAreaId));

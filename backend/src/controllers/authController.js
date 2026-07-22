@@ -171,8 +171,8 @@ export const changePassword = async (req, res, next) => {
       return errorResponse(res, 'Mật khẩu mới và mật khẩu xác nhận không khớp.', [], 400);
     }
 
-    if (newPassword.length < 8) {
-      return errorResponse(res, 'Mật khẩu mới phải có ít nhất 8 ký tự.', [], 400);
+    if (newPassword.length < 6) {
+      return errorResponse(res, 'Mật khẩu mới phải có ít nhất 6 ký tự.', [], 400);
     }
 
     const user = await User.findById(req.user._id);
@@ -283,8 +283,8 @@ export const resetPassword = async (req, res, next) => {
       return errorResponse(res, 'Mật khẩu mới và mật khẩu xác nhận không khớp.', [], 400);
     }
 
-    if (newPassword.length < 8) {
-      return errorResponse(res, 'Mật khẩu mới phải có ít nhất 8 ký tự.', [], 400);
+    if (newPassword.length < 6) {
+      return errorResponse(res, 'Mật khẩu mới phải có ít nhất 6 ký tự.', [], 400);
     }
 
     // Hash the token from URL to compare with DB

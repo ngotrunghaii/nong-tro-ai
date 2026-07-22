@@ -49,17 +49,17 @@ export const createHarvest = async (req, res, next) => {
       note,
     } = req.body;
 
-    if (quantity < 0) {
+    if (quantity === undefined || quantity === null || quantity <= 0) {
       return res.status(400).json({
         success: false,
-        message: 'Dữ liệu không hợp lệ: quantity không được âm.',
+        message: 'Sản lượng phải lớn hơn 0',
       });
     }
 
-    if (unitPrice !== undefined && unitPrice < 0) {
+    if (unitPrice !== undefined && unitPrice <= 0) {
       return res.status(400).json({
         success: false,
-        message: 'Dữ liệu không hợp lệ: unitPrice không được âm.',
+        message: 'Đơn giá phải lớn hơn 0',
       });
     }
 
@@ -288,14 +288,14 @@ export const updateHarvest = async (req, res, next) => {
 
     if (quantity !== undefined) {
       if (quantity <= 0) {
-        return res.status(400).json({ success: false, message: 'Dữ liệu không hợp lệ: quantity phải lớn hơn 0.' });
+        return res.status(400).json({ success: false, message: 'Sản lượng phải lớn hơn 0' });
       }
       harvest.quantity = quantity;
     }
 
     if (unitPrice !== undefined) {
-      if (unitPrice < 0) {
-        return res.status(400).json({ success: false, message: 'Dữ liệu không hợp lệ: unitPrice không được âm.' });
+      if (unitPrice <= 0) {
+        return res.status(400).json({ success: false, message: 'Đơn giá phải lớn hơn 0' });
       }
       harvest.unitPrice = unitPrice;
     }
