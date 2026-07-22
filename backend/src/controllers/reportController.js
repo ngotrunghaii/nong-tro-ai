@@ -17,6 +17,7 @@ export const getSummaryReport = async (req, res, next) => {
       data: reportData
     });
   } catch (error) {
+    if (error.statusCode) res.status(error.statusCode);
     next(error);
   }
 };
@@ -41,6 +42,7 @@ export const getDetailsReport = async (req, res, next) => {
       data: detailsData
     });
   } catch (error) {
+    if (error.statusCode) res.status(error.statusCode);
     next(error);
   }
 };

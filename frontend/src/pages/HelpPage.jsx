@@ -57,8 +57,16 @@ export default function HelpPage() {
 
   const handleFeedbackSubmit = async (e) => {
     e.preventDefault();
-    if (!feedbackCategory || !feedbackSubject || !feedbackMessage) {
-      toast.error('Vui lòng điền đầy đủ thông tin phản hồi');
+    if (!feedbackCategory) {
+      toast.error('Vui lòng chọn loại vấn đề');
+      return;
+    }
+    if (!feedbackSubject.trim()) {
+      toast.error('Tiêu đề không được bỏ trống');
+      return;
+    }
+    if (!feedbackMessage.trim()) {
+      toast.error('Nội dung phản hồi không được bỏ trống');
       return;
     }
 

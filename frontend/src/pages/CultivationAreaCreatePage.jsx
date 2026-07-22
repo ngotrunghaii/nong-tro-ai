@@ -37,10 +37,20 @@ function validate(data) {
   const errs = {};
   if (!data.name.trim())         errs.name         = 'Tên khu canh tác là bắt buộc';
   if (!data.cropType)            errs.cropType      = 'Loại cây trồng là bắt buộc';
-  if (!data.areaSize)            errs.areaSize      = 'Diện tích là bắt buộc';
+  if (!data.areaSize) {
+    errs.areaSize = 'Diện tích là bắt buộc';
+  } else if (isNaN(Number(data.areaSize)) || Number(data.areaSize) <= 0) {
+    errs.areaSize = 'Diện tích phải lớn hơn 0';
+  }
+
   if (!data.location.trim())     errs.location      = 'Địa điểm là bắt buộc';
   if (!data.currentStage)        errs.currentStage  = 'Giai đoạn hiện tại là bắt buộc';
   
+  if (data.startDate && data.expectedHarvestDate) {
+    if (new Date(data.expectedHarvestDate) < new Date(data.startDate)) {
+      errs.expectedHarvestDate = 'Ngày dự kiến thu hoạch không được nhỏ hơn ngày bắt đầu';
+    }
+  }
   if (data.latitude !== '' && data.latitude !== null && data.latitude !== undefined) {
     const lat = Number(data.latitude);
     if (isNaN(lat) || lat < -90 || lat > 90) errs.latitude = 'Vĩ độ phải từ -90 đến 90';

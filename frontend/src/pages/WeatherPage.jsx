@@ -55,7 +55,13 @@ export default function WeatherPage() {
     }
 
     try {
-      const response = await getWeatherByArea(selectedArea);
+      const fetchPromise = getWeatherByArea(selectedArea);
+      const timeoutPromise = new Promise((_, reject) =>
+        setTimeout(() => reject(new Error('TIMEOUT')), 10000)
+      );
+      
+      const response = await Promise.race([fetchPromise, timeoutPromise]);
+      
       if (response.success) {
         setWeatherData(response.data);
       } else {
@@ -63,7 +69,11 @@ export default function WeatherPage() {
       }
     } catch (err) {
       console.error(err);
-      setError(err.response?.data?.message || err.message || 'Không thể tải dữ liệu thời tiết. Vui lòng kiểm tra kết nối hoặc thử lại sau.');
+      if (err.message === 'TIMEOUT') {
+        setError('Không thể tải dữ liệu thời tiết. Vui lòng kiểm tra kết nối hoặc thử lại sau.');
+      } else {
+        setError(err.response?.data?.message || err.message || 'Không thể tải dữ liệu thời tiết. Vui lòng kiểm tra kết nối hoặc thử lại sau.');
+      }
       setWeatherData(null);
     } finally {
       setIsLoading(false);

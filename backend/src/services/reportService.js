@@ -10,10 +10,17 @@ export const getSummaryReportData = async ({ userId, cultivationAreaId, dateFrom
   };
 
   if (cultivationAreaId && cultivationAreaId !== 'all') {
+    if (!mongoose.Types.ObjectId.isValid(cultivationAreaId)) {
+      const err = new Error('ID khu canh tác không hợp lệ.');
+      err.statusCode = 400;
+      throw err;
+    }
     // Validate that the cultivation area belongs to the user
     const area = await CultivationArea.findOne({ _id: cultivationAreaId, user: userId, status: { $ne: 'archived' } });
     if (!area) {
-      throw new Error('Khu canh tác không tồn tại hoặc bạn không có quyền truy cập.');
+      const err = new Error('Khu canh tác không tồn tại hoặc bạn không có quyền truy cập.');
+      err.statusCode = 404;
+      throw err;
     }
     matchFilter.cultivationArea = new mongoose.Types.ObjectId(cultivationAreaId);
   } else {
@@ -193,6 +200,11 @@ export const getDetailsReportData = async ({ userId, cultivationAreaId, dateFrom
   };
 
   if (cultivationAreaId && cultivationAreaId !== 'all') {
+    if (!mongoose.Types.ObjectId.isValid(cultivationAreaId)) {
+      const err = new Error('ID khu canh tác không hợp lệ.');
+      err.statusCode = 400;
+      throw err;
+    }
     matchFilter.cultivationArea = new mongoose.Types.ObjectId(cultivationAreaId);
   } else {
     const activeAreas = await CultivationArea.find({ user: userId, status: { $ne: 'archived' } }, '_id').lean();

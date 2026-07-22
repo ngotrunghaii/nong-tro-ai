@@ -8,20 +8,23 @@ export const createFeedback = async (req, res) => {
   try {
     const { category, subject, message } = req.body;
 
+    const trimmedSubject = subject ? subject.trim() : '';
+    const trimmedMessage = message ? message.trim() : '';
+
     // Validation
-    if (!category || !subject || !message) {
+    if (!category || !trimmedSubject || !trimmedMessage) {
       return errorResponse(res, 'Vui lòng cung cấp đủ loại vấn đề, tiêu đề và nội dung', 400);
     }
 
-    if (message.length < 10) {
+    if (trimmedMessage.length < 10) {
       return errorResponse(res, 'Nội dung phản hồi quá ngắn', 400);
     }
 
     const feedback = await Feedback.create({
       user: req.user._id,
       category,
-      subject,
-      message,
+      subject: trimmedSubject,
+      message: trimmedMessage,
       contactEmail: req.user.email
     });
 

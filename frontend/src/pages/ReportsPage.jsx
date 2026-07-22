@@ -162,7 +162,7 @@ export default function ReportsPage() {
               >
                 <option value="all">Tất cả khu canh tác</option>
                 {areas.map(a => (
-                  <option key={a._id} value={a._id}>{a.name}</option>
+                  <option key={a.id || a._id} value={a.id || a._id}>{a.name}</option>
                 ))}
               </select>
             </div>
