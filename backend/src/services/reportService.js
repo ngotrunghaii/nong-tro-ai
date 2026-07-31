@@ -23,21 +23,19 @@ export const getSummaryReportData = async ({ userId, cultivationAreaId, dateFrom
       throw err;
     }
     matchFilter.cultivationArea = new mongoose.Types.ObjectId(cultivationAreaId);
-  } else {
-    // Ensure we only query active cultivation areas
-    const activeAreas = await CultivationArea.find({ user: userId, status: { $ne: 'archived' } }, '_id').lean();
-    matchFilter.cultivationArea = { $in: activeAreas.map(a => a._id) };
   }
 
   // Handle Date Filters
   let expenseDateFilter = {};
   let harvestDateFilter = {};
   if (dateFrom || dateTo) {
-    if (dateFrom) {
-      expenseDateFilter.$gte = new Date(dateFrom);
-      harvestDateFilter.$gte = new Date(dateFrom);
+    if (dateFrom && String(dateFrom).trim() !== '') {
+      const start = new Date(dateFrom);
+      start.setHours(0, 0, 0, 0);
+      expenseDateFilter.$gte = start;
+      harvestDateFilter.$gte = start;
     }
-    if (dateTo) {
+    if (dateTo && String(dateTo).trim() !== '') {
       const end = new Date(dateTo);
       end.setHours(23, 59, 59, 999);
       expenseDateFilter.$lte = end;
@@ -72,7 +70,11 @@ export const getSummaryReportData = async ({ userId, cultivationAreaId, dateFrom
       {
         $group: {
           _id: "$unit",
-          totalRevenue: { $sum: "$totalRevenue" },
+          totalRevenue: {
+            $sum: {
+              $ifNull: ["$totalRevenue", { $multiply: ["$quantity", "$unitPrice"] }]
+            }
+          },
           totalQuantity: { $sum: "$quantity" },
           count: { $sum: 1 }
         }
@@ -154,7 +156,11 @@ export const getSummaryReportData = async ({ userId, cultivationAreaId, dateFrom
     {
       $group: {
         _id: { $dateToString: { format: "%Y-%m", date: "$harvestDate" } },
-        totalRevenue: { $sum: "$totalRevenue" }
+        totalRevenue: {
+          $sum: {
+            $ifNull: ["$totalRevenue", { $multiply: ["$quantity", "$unitPrice"] }]
+          }
+        }
       }
     }
   ]);
@@ -206,15 +212,16 @@ export const getDetailsReportData = async ({ userId, cultivationAreaId, dateFrom
       throw err;
     }
     matchFilter.cultivationArea = new mongoose.Types.ObjectId(cultivationAreaId);
-  } else {
-    const activeAreas = await CultivationArea.find({ user: userId, status: { $ne: 'archived' } }, '_id').lean();
-    matchFilter.cultivationArea = { $in: activeAreas.map(a => a._id) };
   }
 
   let dateFilter = {};
   if (dateFrom || dateTo) {
-    if (dateFrom) dateFilter.$gte = new Date(dateFrom);
-    if (dateTo) {
+    if (dateFrom && String(dateFrom).trim() !== '') {
+      const start = new Date(dateFrom);
+      start.setHours(0, 0, 0, 0);
+      dateFilter.$gte = start;
+    }
+    if (dateTo && String(dateTo).trim() !== '') {
       const end = new Date(dateTo);
       end.setHours(23, 59, 59, 999);
       dateFilter.$lte = end;

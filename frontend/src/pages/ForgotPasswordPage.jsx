@@ -1,15 +1,28 @@
 import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import apiClient from '../services/apiClient';
+import { authService } from '../services/authService';
 import toast from 'react-hot-toast';
-import { Mail, ArrowLeft, Loader2, KeyRound } from 'lucide-react';
+import { Mail, ArrowLeft, Loader2, KeyRound, Phone } from 'lucide-react';
 
 export default function ForgotPasswordPage() {
+  const navigate = useNavigate();
+  const [method, setMethod] = useState('email'); // 'email' or 'phone'
+  
+  // Email state
   const [email, setEmail] = useState('');
+  const [isEmailSent, setIsEmailSent] = useState(false);
+  
+  // Phone state
+  const [phone, setPhone] = useState('');
+  const [isOtpSent, setIsOtpSent] = useState(false);
+  const [otp, setOtp] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  
   const [loading, setLoading] = useState(false);
-  const [isSent, setIsSent] = useState(false);
 
-  const handleSubmit = async (e) => {
+  const handleEmailSubmit = async (e) => {
     e.preventDefault();
     if (!email) {
       toast.error('Vui lòng nhập email');
@@ -20,11 +33,61 @@ export default function ForgotPasswordPage() {
       setLoading(true);
       const res = await apiClient.post('/auth/forgot-password', { email });
       if (res.data.success) {
-        setIsSent(true);
+        setIsEmailSent(true);
         toast.success('Đã gửi yêu cầu khôi phục mật khẩu');
       }
     } catch (err) {
       toast.error(err.response?.data?.message || 'Có lỗi xảy ra. Vui lòng thử lại sau.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSendOtp = async (e) => {
+    e.preventDefault();
+    if (!phone) {
+      toast.error('Vui lòng nhập số điện thoại');
+      return;
+    }
+
+    try {
+      setLoading(true);
+      const res = await authService.forgotPasswordPhone(phone);
+      if (res.success) {
+        setIsOtpSent(true);
+        toast.success('Nếu số điện thoại tồn tại, mã khôi phục sẽ được gửi.');
+      }
+    } catch (err) {
+      toast.error(err.message || 'Có lỗi xảy ra. Vui lòng thử lại sau.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleResetPasswordPhone = async (e) => {
+    e.preventDefault();
+    if (!otp || otp.length !== 6) {
+      toast.error('Vui lòng nhập mã OTP gồm 6 chữ số');
+      return;
+    }
+    if (!newPassword || newPassword.length < 6) {
+      toast.error('Mật khẩu mới phải có ít nhất 6 ký tự');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      toast.error('Mật khẩu xác nhận không khớp');
+      return;
+    }
+
+    try {
+      setLoading(true);
+      const res = await authService.resetPasswordPhone({ phone, otp, password: newPassword });
+      if (res.success) {
+        toast.success('Đặt lại mật khẩu thành công. Vui lòng đăng nhập lại.');
+        navigate('/login');
+      }
+    } catch (err) {
+      toast.error(err.message || 'Có lỗi xảy ra. Vui lòng thử lại sau.');
     } finally {
       setLoading(false);
     }
@@ -41,63 +104,208 @@ export default function ForgotPasswordPage() {
         <h2 className="mt-6 text-center text-2xl font-bold text-slate-900 tracking-tight">
           Khôi phục mật khẩu
         </h2>
-        <p className="mt-2 text-center text-sm text-slate-600 px-4">
-          Nhập email đã đăng ký của bạn và chúng tôi sẽ gửi liên kết đặt lại mật khẩu.
-        </p>
+        
+        {(!isEmailSent && !isOtpSent) && import.meta.env.VITE_ENABLE_SMS_OTP === 'true' && (
+          <div className="mt-6 flex justify-center space-x-4">
+            <button
+              onClick={() => setMethod('email')}
+              className={`px-4 py-2 text-sm font-medium rounded-md flex items-center ${method === 'email' ? 'bg-emerald-600 text-white' : 'bg-white text-slate-700 border border-slate-300 hover:bg-slate-50'}`}
+            >
+              <Mail className="w-4 h-4 mr-2" />
+              Email
+            </button>
+            <button
+              onClick={() => setMethod('phone')}
+              className={`px-4 py-2 text-sm font-medium rounded-md flex items-center ${method === 'phone' ? 'bg-emerald-600 text-white' : 'bg-white text-slate-700 border border-slate-300 hover:bg-slate-50'}`}
+            >
+              <Phone className="w-4 h-4 mr-2" />
+              Số điện thoại
+            </button>
+          </div>
+        )}
+        
+        {(!isEmailSent && !isOtpSent) && (
+          <p className="mt-4 text-center text-sm text-slate-600 px-4">
+            {method === 'email' 
+              ? 'Nhập email đã đăng ký của bạn và chúng tôi sẽ gửi liên kết đặt lại mật khẩu.'
+              : 'Nhập số điện thoại đã đăng ký để nhận mã xác thực OTP.'}
+          </p>
+        )}
       </div>
 
       <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
         <div className="bg-white py-8 px-4 shadow-sm sm:rounded-2xl sm:px-10 border border-slate-100">
-          {isSent ? (
-            <div className="text-center space-y-4">
-              <div className="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-green-100">
-                <Mail className="h-6 w-6 text-green-600" aria-hidden="true" />
-              </div>
-              <h3 className="text-lg font-medium text-slate-900">Kiểm tra email của bạn</h3>
-              <p className="text-sm text-slate-500">
-                Chúng tôi đã gửi một liên kết khôi phục mật khẩu đến <strong>{email}</strong>. 
-                Vui lòng kiểm tra hộp thư đến (hoặc thư rác).
-              </p>
-              <div className="pt-4">
-                <Link
-                  to="/login"
-                  className="w-full flex justify-center py-2.5 px-4 border border-emerald-600 rounded-lg shadow-sm text-sm font-medium text-emerald-600 bg-white hover:bg-emerald-50 focus:outline-none transition-colors"
-                >
-                  Quay lại đăng nhập
-                </Link>
-              </div>
-            </div>
-          ) : (
-            <form className="space-y-6" onSubmit={handleSubmit}>
-              <div>
-                <label htmlFor="email" className="block text-sm font-medium text-slate-700">
-                  Địa chỉ email
-                </label>
-                <div className="mt-1">
-                  <input
-                    id="email"
-                    name="email"
-                    type="email"
-                    autoComplete="email"
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    className="appearance-none block w-full px-3 py-2.5 border border-slate-300 rounded-lg placeholder-slate-400 focus:outline-none focus:ring-emerald-500 focus:border-emerald-500 sm:text-sm"
-                    placeholder="vidu@email.com"
-                  />
+          
+          {/* LUỒNG EMAIL */}
+          {method === 'email' && (
+            isEmailSent ? (
+              <div className="text-center space-y-4">
+                <div className="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-green-100">
+                  <Mail className="h-6 w-6 text-green-600" aria-hidden="true" />
+                </div>
+                <h3 className="text-lg font-medium text-slate-900">Kiểm tra email của bạn</h3>
+                <p className="text-sm text-slate-500">
+                  Chúng tôi đã gửi một liên kết khôi phục mật khẩu đến <strong>{email}</strong>. 
+                  Vui lòng kiểm tra hộp thư đến (hoặc thư rác).
+                </p>
+                <div className="pt-4">
+                  <Link
+                    to="/login"
+                    className="w-full flex justify-center py-2.5 px-4 border border-emerald-600 rounded-lg shadow-sm text-sm font-medium text-emerald-600 bg-white hover:bg-emerald-50 focus:outline-none transition-colors"
+                  >
+                    Quay lại đăng nhập
+                  </Link>
                 </div>
               </div>
+            ) : (
+              <form className="space-y-6" onSubmit={handleEmailSubmit}>
+                <div>
+                  <label htmlFor="email" className="block text-sm font-medium text-slate-700">
+                    Địa chỉ email
+                  </label>
+                  <div className="mt-1">
+                    <input
+                      id="email"
+                      name="email"
+                      type="email"
+                      autoComplete="email"
+                      required
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      className="appearance-none block w-full px-3 py-2.5 border border-slate-300 rounded-lg placeholder-slate-400 focus:outline-none focus:ring-emerald-500 focus:border-emerald-500 sm:text-sm"
+                      placeholder="vidu@email.com"
+                    />
+                  </div>
+                </div>
 
-              <div>
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="w-full flex justify-center py-2.5 px-4 border border-transparent rounded-lg shadow-sm text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-emerald-500 disabled:opacity-50 transition-colors"
-                >
-                  {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : 'Gửi liên kết khôi phục'}
-                </button>
-              </div>
-            </form>
+                <div>
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="w-full flex justify-center py-2.5 px-4 border border-transparent rounded-lg shadow-sm text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-emerald-500 disabled:opacity-50 transition-colors"
+                  >
+                    {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : 'Gửi liên kết khôi phục'}
+                  </button>
+                </div>
+              </form>
+            )
+          )}
+
+          {/* LUỒNG SỐ ĐIỆN THOẠI */}
+          {method === 'phone' && (
+            isOtpSent ? (
+              <form className="space-y-6" onSubmit={handleResetPasswordPhone}>
+                <div className="text-center mb-6">
+                  <h3 className="text-lg font-medium text-slate-900">Nhập mã xác thực</h3>
+                  <p className="text-sm text-slate-500 mt-2">
+                    Mã xác thực đã được gửi đến số <strong>{phone}</strong>
+                  </p>
+                </div>
+
+                <div>
+                  <label htmlFor="otp" className="block text-sm font-medium text-slate-700">
+                    Mã OTP (6 số)
+                  </label>
+                  <div className="mt-1">
+                    <input
+                      id="otp"
+                      type="text"
+                      maxLength={6}
+                      required
+                      value={otp}
+                      onChange={(e) => setOtp(e.target.value.replace(/[^0-9]/g, ''))}
+                      className="appearance-none block w-full px-3 py-2.5 border border-slate-300 rounded-lg placeholder-slate-400 focus:outline-none focus:ring-emerald-500 focus:border-emerald-500 sm:text-sm text-center text-lg tracking-widest"
+                      placeholder="------"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label htmlFor="newPassword" className="block text-sm font-medium text-slate-700">
+                    Mật khẩu mới
+                  </label>
+                  <div className="mt-1">
+                    <input
+                      id="newPassword"
+                      type="password"
+                      required
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      className="appearance-none block w-full px-3 py-2.5 border border-slate-300 rounded-lg placeholder-slate-400 focus:outline-none focus:ring-emerald-500 focus:border-emerald-500 sm:text-sm"
+                      placeholder="Tối thiểu 6 ký tự"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label htmlFor="confirmPassword" className="block text-sm font-medium text-slate-700">
+                    Xác nhận mật khẩu
+                  </label>
+                  <div className="mt-1">
+                    <input
+                      id="confirmPassword"
+                      type="password"
+                      required
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      className="appearance-none block w-full px-3 py-2.5 border border-slate-300 rounded-lg placeholder-slate-400 focus:outline-none focus:ring-emerald-500 focus:border-emerald-500 sm:text-sm"
+                      placeholder="Nhập lại mật khẩu mới"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="w-full flex justify-center py-2.5 px-4 border border-transparent rounded-lg shadow-sm text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-emerald-500 disabled:opacity-50 transition-colors mb-4"
+                  >
+                    {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : 'Đặt lại mật khẩu'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSendOtp}
+                    disabled={loading}
+                    className="w-full flex justify-center py-2.5 px-4 border border-emerald-600 rounded-lg shadow-sm text-sm font-medium text-emerald-600 bg-white hover:bg-emerald-50 focus:outline-none transition-colors"
+                  >
+                    {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : 'Gửi lại mã OTP'}
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <form className="space-y-6" onSubmit={handleSendOtp}>
+                <div>
+                  <label htmlFor="phone" className="block text-sm font-medium text-slate-700">
+                    Số điện thoại
+                  </label>
+                  <div className="mt-1">
+                    <input
+                      id="phone"
+                      type="tel"
+                      required
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                      className="appearance-none block w-full px-3 py-2.5 border border-slate-300 rounded-lg placeholder-slate-400 focus:outline-none focus:ring-emerald-500 focus:border-emerald-500 sm:text-sm"
+                      placeholder="0901234567"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="w-full flex justify-center py-2.5 px-4 border border-transparent rounded-lg shadow-sm text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-emerald-500 disabled:opacity-50 transition-colors"
+                  >
+                    {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : 'Gửi mã OTP'}
+                  </button>
+                </div>
+                
+                <p className="text-xs text-center text-slate-500 italic mt-4">
+                  * SMS OTP là tính năng tùy chọn và sẽ được bật khi hệ thống hỗ trợ.
+                </p>
+              </form>
+            )
           )}
 
           <div className="mt-6 text-center">

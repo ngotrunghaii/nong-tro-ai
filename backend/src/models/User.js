@@ -41,6 +41,13 @@ const userSchema = new mongoose.Schema(
     passwordChangedAt: Date,
     resetPasswordToken: String,
     resetPasswordExpire: Date,
+    resetOtpHash: String,
+    resetOtpExpire: Date,
+    resetOtpAttempts: {
+      type: Number,
+      default: 0
+    },
+    resetOtpLastSentAt: Date,
   },
   {
     timestamps: true,
@@ -75,6 +82,10 @@ userSchema.methods.toJSON = function () {
   delete obj.password;
   delete obj.resetPasswordToken;
   delete obj.resetPasswordExpire;
+  delete obj.resetOtpHash;
+  delete obj.resetOtpExpire;
+  delete obj.resetOtpAttempts;
+  delete obj.resetOtpLastSentAt;
   return obj;
 };
 

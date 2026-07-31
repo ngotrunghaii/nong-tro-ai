@@ -111,7 +111,14 @@ export default function ReportsPage() {
   }
 
   const { summary, monthlyComparison, expenseCategories, harvestQuantities, recentExpenses, recentHarvests } = reportData || {};
-  const hasData = summary && (summary.expenseCount > 0 || summary.harvestCount > 0);
+  const hasData = summary && (
+    summary.totalExpenses > 0 || 
+    summary.totalRevenue > 0 || 
+    summary.expenseCount > 0 || 
+    summary.harvestCount > 0 || 
+    (recentExpenses && recentExpenses.length > 0) || 
+    (recentHarvests && recentHarvests.length > 0)
+  );
 
   const formatMoney = (amount) => {
     return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(amount || 0);

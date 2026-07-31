@@ -1,5 +1,5 @@
 import express from 'express';
-import { registerUser, loginUser, getUserProfile, updateUserProfile, changePassword, forgotPassword, resetPassword } from '../controllers/authController.js';
+import { registerUser, loginUser, getUserProfile, updateUserProfile, changePassword, forgotPassword, resetPassword, forgotPasswordPhone, resetPasswordPhone } from '../controllers/authController.js';
 import { protect } from '../middleware/authMiddleware.js';
 import rateLimit from 'express-rate-limit';
 import multer from 'multer';
@@ -20,5 +20,7 @@ router.patch('/profile', protect, upload.single('avatar'), updateUserProfile);
 router.patch('/change-password', protect, authLimiter, changePassword);
 router.post('/forgot-password', authLimiter, forgotPassword);
 router.post('/reset-password/:token', authLimiter, resetPassword);
+router.post('/forgot-password-phone', authLimiter, forgotPasswordPhone);
+router.post('/reset-password-phone', authLimiter, resetPasswordPhone);
 
 export default router;

@@ -3,7 +3,7 @@ import generateToken from '../utils/generateToken.js';
 import { successResponse, errorResponse } from '../utils/apiResponse.js';
 import crypto from 'crypto';
 import sendEmail from '../services/emailService.js';
-
+import { sendSms, normalizeVietnamPhone } from '../services/smsService.js';
 export const registerUser = async (req, res, next) => {
   try {
     const { fullName, email, phone, password } = req.body;
@@ -219,27 +219,8 @@ export const forgotPassword = async (req, res, next) => {
     const resetToken = user.createPasswordResetToken();
     await user.save({ validateBeforeSave: false });
 
-    // In dev mode, log token so user can test without SMTP
-    if (process.env.NODE_ENV !== 'production') {
-      console.log(`[DEV] Reset Token for ${email}: ${resetToken}`);
-    }
-
-    // Attempt to send email, but don't fail the request if it fails
-    // Instead we could log the error. But the user should still get the common message.
     try {
-      // Typically URL format depends on frontend.
-      const resetUrl = `${req.protocol}://${req.get('host')}/reset-password/${resetToken}`; 
-      
-      let frontendUrl = process.env.FRONTEND_URL;
-      
-      if (!frontendUrl) {
-        if (process.env.NODE_ENV === 'production') {
-          console.error('Lỗi: Thiếu biến môi trường FRONTEND_URL trên production.');
-          return errorResponse(res, 'Cấu hình máy chủ bị lỗi. Vui lòng liên hệ quản trị viên.', [], 500);
-        }
-        // Fallback for development only
-        frontendUrl = 'http://localhost:5173';
-      }
+      let frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
       
       const actualResetUrl = `${frontendUrl}/reset-password/${resetToken}`;
 
@@ -249,21 +230,39 @@ export const forgotPassword = async (req, res, next) => {
                       `Lưu ý: Liên kết này chỉ có hiệu lực trong 15 phút.\n` +
                       `Nếu bạn không yêu cầu, vui lòng bỏ qua email này và mật khẩu của bạn sẽ không bị thay đổi.\n`;
 
+      const html = `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 10px;">
+          <h2 style="color: #059669; text-align: center; margin-bottom: 5px;">Nông Trợ AI</h2>
+          <h3 style="color: #1e293b; text-align: center; margin-top: 0;">Khôi phục mật khẩu của bạn</h3>
+          <p style="color: #334155; font-size: 16px;">Xin chào ${user.fullName || 'bạn'},</p>
+          <p style="color: #334155; font-size: 16px;">Bạn vừa yêu cầu đặt lại mật khẩu cho tài khoản Nông Trợ AI. Nhấn nút bên dưới để tiếp tục.</p>
+          <div style="text-align: center; margin: 30px 0;">
+            <a href="${actualResetUrl}" style="background-color: #059669; color: white; padding: 12px 24px; text-decoration: none; border-radius: 5px; font-weight: bold; display: inline-block;">ĐẶT LẠI MẬT KHẨU</a>
+          </div>
+          <p style="color: #64748b; font-size: 14px;">Hoặc copy đường link này vào trình duyệt:</p>
+          <p style="color: #059669; font-size: 14px; word-break: break-all;">${actualResetUrl}</p>
+          <p style="color: #ef4444; font-size: 14px; margin-top: 30px;">Link có hiệu lực trong 15 phút. Nếu bạn không yêu cầu, hãy bỏ qua email này.</p>
+          <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 20px 0;" />
+          <p style="color: #94a3b8; font-size: 12px; text-align: center;">© 2026 Nông Trợ AI. Tất cả các quyền được bảo lưu.</p>
+        </div>
+      `;
+
       await sendEmail({
         email: user.email,
         subject: 'Nông Trợ AI - Đặt lại mật khẩu',
-        message
+        message,
+        html
       });
+      
+      console.log('Reset password email sent');
       return successResponse(res, commonMessage, {}, 200);
     } catch (err) {
-      console.error('Lỗi khi gửi email đặt lại mật khẩu:', err);
+      console.error('Lỗi khi gửi email đặt lại mật khẩu:', err.message || 'Unknown Error');
       user.resetPasswordToken = undefined;
       user.resetPasswordExpire = undefined;
       await user.save({ validateBeforeSave: false });
-      // Even if email fails, respond with common message or error.
-      // But typically, if email is properly configured, it sends.
-      // For now, return generic message or explicit error.
-      return errorResponse(res, 'Không thể gửi email. Vui lòng thử lại sau.', [], 500);
+      
+      return errorResponse(res, 'Không thể gửi email khôi phục mật khẩu. Vui lòng thử lại sau.', [], 500);
     }
   } catch (error) {
     next(error);
@@ -308,6 +307,161 @@ export const resetPassword = async (req, res, next) => {
     await user.save();
 
     return successResponse(res, 'Đặt lại mật khẩu thành công. Bạn có thể đăng nhập bằng mật khẩu mới.', {}, 200);
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const forgotPasswordPhone = async (req, res, next) => {
+  try {
+    if (process.env.ENABLE_SMS_OTP !== 'true') {
+      return errorResponse(res, 'Chức năng khôi phục bằng SMS hiện chưa được bật. Vui lòng sử dụng email.', [], 503);
+    }
+
+    const { phone } = req.body;
+    if (!phone) {
+      return errorResponse(res, 'Vui lòng cung cấp số điện thoại.', [], 400);
+    }
+
+    let normalizedPhone;
+    try {
+      normalizedPhone = normalizeVietnamPhone(phone);
+    } catch (err) {
+      return errorResponse(res, 'Số điện thoại không hợp lệ.', [], 400);
+    }
+
+    const phoneOriginal = phone.trim();
+    let phoneStartWith0 = normalizedPhone;
+    if (normalizedPhone.startsWith('+84')) {
+      phoneStartWith0 = '0' + normalizedPhone.slice(3);
+    }
+
+    const user = await User.findOne({
+      $or: [
+        { phone: phoneOriginal },
+        { phone: normalizedPhone },
+        { phone: phoneStartWith0 }
+      ],
+      isActive: true
+    });
+
+    const commonMessage = 'Nếu số điện thoại tồn tại, mã khôi phục sẽ được gửi.';
+
+    if (!user) {
+      return successResponse(res, commonMessage, {}, 200);
+    }
+
+    if (user.resetOtpLastSentAt && Date.now() - user.resetOtpLastSentAt.getTime() < 60000) {
+      return errorResponse(res, 'Vui lòng đợi trước khi gửi lại mã.', [], 429);
+    }
+
+    const otp = crypto.randomInt(100000, 1000000).toString();
+    const otpHash = crypto.createHash('sha256').update(otp).digest('hex');
+
+    user.resetOtpHash = otpHash;
+    user.resetOtpExpire = Date.now() + 5 * 60 * 1000;
+    user.resetOtpAttempts = 0;
+    user.resetOtpLastSentAt = Date.now();
+    await user.save({ validateBeforeSave: false });
+
+    try {
+      const message = `Mã khôi phục mật khẩu Nông Trợ AI của bạn là: ${otp}. Mã có hiệu lực trong 5 phút.`;
+      await sendSms({ to: normalizedPhone, message });
+      
+      if (process.env.NODE_ENV !== 'production') {
+        console.log('Password reset OTP SMS sent');
+      }
+
+      return successResponse(res, commonMessage, {}, 200);
+    } catch (err) {
+      user.resetOtpHash = undefined;
+      user.resetOtpExpire = undefined;
+      user.resetOtpAttempts = 0;
+      user.resetOtpLastSentAt = undefined;
+      await user.save({ validateBeforeSave: false });
+      return errorResponse(res, 'Không thể gửi mã khôi phục. Vui lòng thử lại sau.', [], 500);
+    }
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const resetPasswordPhone = async (req, res, next) => {
+  try {
+    if (process.env.ENABLE_SMS_OTP !== 'true') {
+      return errorResponse(res, 'Chức năng khôi phục bằng SMS hiện chưa được bật. Vui lòng sử dụng email.', [], 503);
+    }
+
+    const { phone, otp, password } = req.body;
+
+    if (!phone || !otp || !password) {
+      return errorResponse(res, 'Vui lòng cung cấp đủ thông tin.', [], 400);
+    }
+
+    if (password.length < 6) {
+      return errorResponse(res, 'Mật khẩu phải có ít nhất 6 ký tự.', [], 400);
+    }
+
+    let normalizedPhone;
+    try {
+      normalizedPhone = normalizeVietnamPhone(phone);
+    } catch (err) {
+      return errorResponse(res, 'Số điện thoại không hợp lệ.', [], 400);
+    }
+
+    const phoneOriginal = phone.trim();
+    let phoneStartWith0 = normalizedPhone;
+    if (normalizedPhone.startsWith('+84')) {
+      phoneStartWith0 = '0' + normalizedPhone.slice(3);
+    }
+
+    const user = await User.findOne({
+      $or: [
+        { phone: phoneOriginal },
+        { phone: normalizedPhone },
+        { phone: phoneStartWith0 }
+      ],
+      isActive: true
+    });
+
+    if (!user || !user.resetOtpHash) {
+      return errorResponse(res, 'Mã khôi phục không hợp lệ hoặc đã hết hạn.', [], 400);
+    }
+
+    if (user.resetOtpExpire < Date.now()) {
+      user.resetOtpHash = undefined;
+      user.resetOtpExpire = undefined;
+      user.resetOtpAttempts = 0;
+      user.resetOtpLastSentAt = undefined;
+      await user.save({ validateBeforeSave: false });
+      return errorResponse(res, 'Mã khôi phục đã hết hạn.', [], 400);
+    }
+
+    if (user.resetOtpAttempts >= 5) {
+      user.resetOtpHash = undefined;
+      user.resetOtpExpire = undefined;
+      user.resetOtpAttempts = 0;
+      user.resetOtpLastSentAt = undefined;
+      await user.save({ validateBeforeSave: false });
+      return errorResponse(res, 'Bạn đã nhập sai quá nhiều lần. Vui lòng gửi lại mã mới.', [], 400);
+    }
+
+    const inputOtpHash = crypto.createHash('sha256').update(otp).digest('hex');
+    if (inputOtpHash !== user.resetOtpHash) {
+      user.resetOtpAttempts += 1;
+      await user.save({ validateBeforeSave: false });
+      return errorResponse(res, 'Mã khôi phục không đúng.', [], 400);
+    }
+
+    user.password = password;
+    user.passwordChangedAt = Date.now();
+    user.resetOtpHash = undefined;
+    user.resetOtpExpire = undefined;
+    user.resetOtpAttempts = 0;
+    user.resetOtpLastSentAt = undefined;
+    await user.save();
+
+    return successResponse(res, 'Đặt lại mật khẩu thành công.', {}, 200);
   } catch (error) {
     next(error);
   }

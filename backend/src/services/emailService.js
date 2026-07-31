@@ -1,20 +1,26 @@
 import nodemailer from 'nodemailer';
 
 const sendEmail = async (options) => {
+  const { EMAIL_HOST, EMAIL_PORT, EMAIL_USER, EMAIL_PASS, EMAIL_FROM } = process.env;
+
+  if (!EMAIL_HOST || !EMAIL_PORT || !EMAIL_USER || !EMAIL_PASS || !EMAIL_FROM) {
+    throw new Error('Thiếu cấu hình gửi email (EMAIL_HOST, EMAIL_PORT, EMAIL_USER, EMAIL_PASS, EMAIL_FROM). Vui lòng kiểm tra lại cấu hình hệ thống.');
+  }
+
   // Create a transporter
   const transporter = nodemailer.createTransport({
-    host: process.env.EMAIL_HOST,
-    port: process.env.EMAIL_PORT,
-    secure: process.env.EMAIL_PORT == 465, // true for 465, false for other ports
+    host: EMAIL_HOST,
+    port: EMAIL_PORT,
+    secure: EMAIL_PORT == 465, // true for 465, false for other ports
     auth: {
-      user: process.env.EMAIL_USER,
-      pass: process.env.EMAIL_PASS,
+      user: EMAIL_USER,
+      pass: EMAIL_PASS,
     },
   });
 
   // Define the email options
   const mailOptions = {
-    from: `${process.env.EMAIL_FROM_NAME || 'Nông Trợ AI'} <${process.env.EMAIL_FROM}>`,
+    from: `${process.env.EMAIL_FROM_NAME || 'Nông Trợ AI'} <${EMAIL_FROM}>`,
     to: options.email,
     subject: options.subject,
     text: options.message,
