@@ -1,11 +1,11 @@
-import React from 'react';
+
 import { ChevronLeft, ChevronRight, ChevronDown } from 'lucide-react';
 
-export default function CultivationPagination({ total, page, perPage }) {
+export default function CultivationPagination({ total, page, perPage, totalPages, onPageChange }) {
   return (
     <div className="flex flex-col sm:flex-row items-center justify-between gap-4 py-3">
       <p className="text-sm text-slate-500">
-        Hiển thị <span className="font-bold text-slate-700">1 – {total}</span> trong tổng số{' '}
+        Hiển thị <span className="font-bold text-slate-700">{total === 0 ? 0 : (page - 1) * perPage + 1} – {Math.min(page * perPage, total)}</span> trong tổng số{' '}
         <span className="font-bold text-slate-700">{total}</span> khu canh tác
       </p>
 
@@ -22,13 +22,21 @@ export default function CultivationPagination({ total, page, perPage }) {
 
         {/* Pagination buttons */}
         <div className="flex items-center gap-1">
-          <button className="w-9 h-9 flex items-center justify-center rounded-xl border border-slate-200 text-slate-400 hover:text-emerald-600 hover:border-emerald-300 transition-colors disabled:opacity-40" disabled>
+          <button 
+            onClick={() => onPageChange(page - 1)}
+            disabled={page <= 1}
+            className="w-9 h-9 flex items-center justify-center rounded-xl border border-slate-200 text-slate-400 hover:text-emerald-600 hover:border-emerald-300 transition-colors disabled:opacity-40"
+          >
             <ChevronLeft size={16} />
           </button>
           <button className="w-9 h-9 flex items-center justify-center rounded-xl bg-emerald-600 text-white text-sm font-bold shadow-sm">
-            1
+            {page}
           </button>
-          <button className="w-9 h-9 flex items-center justify-center rounded-xl border border-slate-200 text-slate-400 hover:text-emerald-600 hover:border-emerald-300 transition-colors disabled:opacity-40" disabled>
+          <button 
+            onClick={() => onPageChange(page + 1)}
+            disabled={page >= totalPages}
+            className="w-9 h-9 flex items-center justify-center rounded-xl border border-slate-200 text-slate-400 hover:text-emerald-600 hover:border-emerald-300 transition-colors disabled:opacity-40"
+          >
             <ChevronRight size={16} />
           </button>
         </div>

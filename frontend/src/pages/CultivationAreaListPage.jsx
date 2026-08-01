@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Plus, FolderOpen, AlertCircle } from 'lucide-react';
 import apiClient from '../services/apiClient';
@@ -58,13 +58,45 @@ export default function CultivationAreaListPage() {
   const [sortBy, setSortBy] = useState('newest');
   const [viewMode, setViewMode] = useState('grid');
 
+  const [page, setPage] = useState(1);
+  const [totalItems, setTotalItems] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+
+  useEffect(() => {
+    const handler = setTimeout(() => {
+      setDebouncedSearch(search);
+    }, 500);
+    return () => clearTimeout(handler);
+  }, [search]);
+
+  const getCropCode = (vietnameseName) => {
+    const entry = Object.entries(CROP_LABELS).find(([, val]) => val === vietnameseName);
+    return entry ? entry[0] : vietnameseName;
+  };
+
   useEffect(() => {
     async function fetchAreas() {
       setIsLoading(true);
       setApiError(null);
       try {
-        const response = await apiClient.get('/cultivation-areas');
+        const params = new URLSearchParams();
+        if (debouncedSearch) params.append('search', debouncedSearch);
+        if (statusFilter !== 'all') params.append('status', statusFilter);
+        if (cropFilter !== 'all') params.append('cropType', getCropCode(cropFilter));
+        
+        let apiSortBy = 'newest';
+        if (sortBy === 'name') apiSortBy = 'name_asc';
+        else if (sortBy === 'area') apiSortBy = 'area_desc';
+        params.append('sort', apiSortBy);
+        
+        params.append('page', page);
+        params.append('limit', 10);
+
+        const response = await apiClient.get(`/cultivation-areas?${params.toString()}`);
         const items = response.data.data.items || [];
+        setTotalItems(response.data.data.pagination?.totalItems || 0);
+        setTotalPages(response.data.data.pagination?.totalPages || 1);
         
         const mapped = items.map(item => ({
           ...item,
@@ -96,39 +128,7 @@ export default function CultivationAreaListPage() {
       }
     };
     fetchAreas();
-  }, []);
-
-  // ── Client-side filtering (mock) ─────────────────────────────────
-  const filteredAreas = useMemo(() => {
-    let result = areas;
-
-    if (search.trim()) {
-      const q = search.toLowerCase();
-      result = result.filter(
-        (a) =>
-          a.name.toLowerCase().includes(q) ||
-          a.location.toLowerCase().includes(q) ||
-          a.cropType.toLowerCase().includes(q)
-      );
-    }
-
-    if (statusFilter !== 'all') {
-      const map = { active: 'Hoạt động', paused: 'Tạm dừng' };
-      result = result.filter((a) => a.status === map[statusFilter] || a.statusCode === statusFilter);
-    }
-
-    if (cropFilter !== 'all') {
-      result = result.filter((a) => a.cropType === cropFilter || a.cropTypeCode === cropFilter);
-    }
-
-    if (sortBy === 'name') {
-      result = [...result].sort((a, b) => a.name.localeCompare(b.name));
-    } else if (sortBy === 'area') {
-      result = [...result].sort((a, b) => parseFloat(b.area) - parseFloat(a.area));
-    }
-
-    return result;
-  }, [areas, search, statusFilter, cropFilter, sortBy]);
+  }, [debouncedSearch, statusFilter, cropFilter, sortBy, page]);
 
   // ── Handlers (UI only, no API yet) ───────────────────────────────
   const handleAddNew  = () => navigate('/cultivation-areas/create');
@@ -164,10 +164,10 @@ export default function CultivationAreaListPage() {
 
       {/* ── FILTER TOOLBAR ──────────────────────────────────────── */}
       <CultivationFilterBar
-        search={search}             onSearchChange={setSearch}
-        statusFilter={statusFilter} onStatusChange={setStatusFilter}
-        cropFilter={cropFilter}     onCropChange={setCropFilter}
-        sortBy={sortBy}             onSortChange={setSortBy}
+        search={search}             onSearchChange={(val) => { setSearch(val); setPage(1); }}
+        statusFilter={statusFilter} onStatusChange={(val) => { setStatusFilter(val); setPage(1); }}
+        cropFilter={cropFilter}     onCropChange={(val) => { setCropFilter(val); setPage(1); }}
+        sortBy={sortBy}             onSortChange={(val) => { setSortBy(val); setPage(1); }}
         viewMode={viewMode}         onViewModeChange={setViewMode}
       />
 
@@ -187,20 +187,20 @@ export default function CultivationAreaListPage() {
       ) : !apiError && (
         <>
           {/* ── RESULT COUNT ────────────────────────────────────────── */}
-          {filteredAreas.length > 0 && (
+          {areas.length > 0 && (
             <p className="text-sm text-slate-500 px-1">
-              Tìm thấy <span className="font-bold text-slate-700">{filteredAreas.length}</span> khu canh tác
+              Tìm thấy <span className="font-bold text-slate-700">{totalItems}</span> khu canh tác
             </p>
           )}
 
           {/* ── CARD GRID / LIST ────────────────────────────────────── */}
-          {filteredAreas.length > 0 ? (
+          {areas.length > 0 ? (
             <div className={
               viewMode === 'grid'
                 ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6'
                 : 'flex flex-col gap-4'
             }>
-              {filteredAreas.map((area) => (
+              {areas.map((area) => (
                 <CultivationAreaCard
                   key={area.id}
                   area={area}
@@ -224,7 +224,7 @@ export default function CultivationAreaListPage() {
               </p>
               {(search || statusFilter !== 'all' || cropFilter !== 'all') ? (
                 <button
-                  onClick={() => { setSearch(''); setStatusFilter('all'); setCropFilter('all'); }}
+                  onClick={() => { setSearch(''); setStatusFilter('all'); setCropFilter('all'); setPage(1); }}
                   className="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-sm font-bold transition-colors w-full sm:w-auto min-h-[44px]"
                 >
                   Xóa bộ lọc
@@ -241,8 +241,14 @@ export default function CultivationAreaListPage() {
           )}
 
           {/* ── PAGINATION ──────────────────────────────────────────── */}
-          {filteredAreas.length > 0 && (
-            <CultivationPagination total={filteredAreas.length} page={1} perPage={10} />
+          {areas.length > 0 && (
+            <CultivationPagination 
+              total={totalItems} 
+              page={page} 
+              perPage={10} 
+              totalPages={totalPages}
+              onPageChange={setPage}
+            />
           )}
         </>
       )}
