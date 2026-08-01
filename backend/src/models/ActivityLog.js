@@ -2,11 +2,14 @@ import mongoose from 'mongoose';
 
 export const ACTIVITY_ACTIONS = [
   'USER_LOCKED',
-  'USER_UNLOCKED'
+  'USER_UNLOCKED',
+  'FEEDBACK_STATUS_UPDATED',
+  'FEEDBACK_RESPONDED'
 ];
 
 export const ACTIVITY_TARGET_TYPES = [
-  'USER'
+  'USER',
+  'FEEDBACK'
 ];
 
 const activityLogSchema = new mongoose.Schema(
