@@ -1,43 +1,10 @@
-import React from 'react';
+
 import { ArrowRight, MapPin } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { formatArea, getVietnameseName } from '../../utils/formatUtils';
 
-const MOCK_CROPS = [
-  {
-    name: 'Sầu riêng',
-    stage: 'Ra hoa',
-    pct: 68,
-    barColor: '#10b981',
-    bgColor: '#d1fae5',
-    avatarGrad: 'from-emerald-600 to-emerald-400',
-    emoji: '🌳',
-    areaText: 'DT: 10.000 m²',
-  },
-  {
-    name: 'Lúa',
-    stage: 'Làm đòng',
-    pct: 85,
-    barColor: '#3b82f6',
-    bgColor: '#dbeafe',
-    avatarGrad: 'from-blue-500 to-cyan-400',
-    emoji: '🌾',
-    areaText: 'DT: 5.000 m²',
-  },
-  {
-    name: 'Mì / Sắn',
-    stage: 'Phát triển ổn định',
-    pct: 45,
-    barColor: '#f59e0b',
-    bgColor: '#fef3c7',
-    avatarGrad: 'from-amber-500 to-yellow-400',
-    emoji: '🍠',
-    areaText: null,
-  },
-];
-
 export default function OverviewCropStatus({ areas }) {
-  let displayCrops = MOCK_CROPS;
+  let displayCrops = [];
 
   const translateCropType = (type) => {
     if (!type) return 'Chưa cập nhật';
@@ -85,8 +52,8 @@ export default function OverviewCropStatus({ areas }) {
         areaText = `DT: ${area.area}`;
       }
 
-      let stageText = 'Đang theo dõi';
-      let fakePct = 40;
+      let stageText;
+      let fakePct;
       if (area.status === 'warning') {
         stageText = 'Cần cập nhật nhật ký';
         fakePct = 50;
@@ -169,7 +136,7 @@ export default function OverviewCropStatus({ areas }) {
           ))
         ) : (
           <div className="py-8 text-center text-sm text-slate-500">
-            Chưa có khu canh tác nào.
+            Chưa có dữ liệu mùa vụ
           </div>
         )}
       </div>

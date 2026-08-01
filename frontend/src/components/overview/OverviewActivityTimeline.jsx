@@ -1,12 +1,10 @@
-import React from 'react';
+
 import { ArrowRight, Wallet, Wheat, Clock } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { getVietnameseName, formatMoney } from '../../utils/formatUtils';
 
-const MOCK_ACTIVITIES = [];
-
 export default function OverviewActivityTimeline({ activities }) {
-  let displayActivities = MOCK_ACTIVITIES;
+  let displayActivities = [];
   
   if (activities && activities.length > 0) {
     displayActivities = activities.map((act, idx) => {
@@ -100,7 +98,7 @@ export default function OverviewActivityTimeline({ activities }) {
           ))
         ) : (
           <div className="py-8 text-center text-sm text-slate-500">
-            Chưa có hoạt động nào được ghi nhận.
+            Chưa có hoạt động gần đây
           </div>
         )}
       </div>
