@@ -1,8 +1,8 @@
 import jwt from 'jsonwebtoken';
+import { env } from '../config/env.js';
 
 const generateToken = (id, role) => {
-  const secret = process.env.JWT_SECRET || 'fallback_secret_for_dev';
-  return jwt.sign({ id, role }, secret, {
+  return jwt.sign({ id, role }, env.jwtSecret, {
     expiresIn: '30d',
   });
 };
