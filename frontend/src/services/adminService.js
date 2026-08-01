@@ -7,9 +7,9 @@ export const adminService = {
       return response.data;
     } catch (error) {
       if (error.response && error.response.data) {
-        throw new Error(error.response.data.message || 'Lỗi khi tải dữ liệu quản trị.');
+        throw new Error(error.response.data.message || 'Lỗi khi tải dữ liệu quản trị.', { cause: error });
       }
-      throw new Error('Không thể kết nối đến server.');
+      throw new Error('Không thể kết nối đến server.', { cause: error });
     }
   },
 
@@ -19,9 +19,9 @@ export const adminService = {
       return response.data;
     } catch (error) {
       if (error.response && error.response.data) {
-        throw new Error(error.response.data.message || 'Lỗi khi tải danh sách người dùng.');
+        throw new Error(error.response.data.message || 'Lỗi khi tải danh sách người dùng.', { cause: error });
       }
-      throw new Error('Không thể kết nối đến server.');
+      throw new Error('Không thể kết nối đến server.', { cause: error });
     }
   },
 
@@ -31,9 +31,9 @@ export const adminService = {
       return response.data;
     } catch (error) {
       if (error.response && error.response.data) {
-        throw new Error(error.response.data.message || 'Lỗi khi tải chi tiết người dùng.');
+        throw new Error(error.response.data.message || 'Lỗi khi tải chi tiết người dùng.', { cause: error });
       }
-      throw new Error('Không thể kết nối đến server.');
+      throw new Error('Không thể kết nối đến server.', { cause: error });
     }
   },
 
@@ -43,9 +43,9 @@ export const adminService = {
       return response.data;
     } catch (error) {
       if (error.response && error.response.data) {
-        throw new Error(error.response.data.message || 'Lỗi khi cập nhật trạng thái người dùng.');
+        throw new Error(error.response.data.message || 'Lỗi khi cập nhật trạng thái người dùng.', { cause: error });
       }
-      throw new Error('Không thể kết nối đến server.');
+      throw new Error('Không thể kết nối đến server.', { cause: error });
     }
   },
 
@@ -55,9 +55,9 @@ export const adminService = {
       return response.data;
     } catch (error) {
       if (error.response && error.response.data) {
-        throw new Error(error.response.data.message || 'Lỗi khi tải danh sách khu canh tác.');
+        throw new Error(error.response.data.message || 'Lỗi khi tải danh sách khu canh tác.', { cause: error });
       }
-      throw new Error('Không thể kết nối đến server.');
+      throw new Error('Không thể kết nối đến server.', { cause: error });
     }
   },
 
@@ -67,9 +67,9 @@ export const adminService = {
       return response.data;
     } catch (error) {
       if (error.response && error.response.data) {
-        throw new Error(error.response.data.message || 'Lỗi khi tải chi tiết khu canh tác.');
+        throw new Error(error.response.data.message || 'Lỗi khi tải chi tiết khu canh tác.', { cause: error });
       }
-      throw new Error('Không thể kết nối đến server.');
+      throw new Error('Không thể kết nối đến server.', { cause: error });
     }
   },
 
@@ -79,9 +79,9 @@ export const adminService = {
       return response.data;
     } catch (error) {
       if (error.response && error.response.data) {
-        throw new Error(error.response.data.message || 'Lỗi khi tải danh sách hoạt động.');
+        throw new Error(error.response.data.message || 'Lỗi khi tải danh sách hoạt động.', { cause: error });
       }
-      throw new Error('Không thể kết nối đến server.');
+      throw new Error('Không thể kết nối đến server.', { cause: error });
     }
   },
 
@@ -91,9 +91,9 @@ export const adminService = {
       return response.data;
     } catch (error) {
       if (error.response && error.response.data) {
-        throw new Error(error.response.data.message || 'Lỗi khi tải chi tiết hoạt động.');
+        throw new Error(error.response.data.message || 'Lỗi khi tải chi tiết hoạt động.', { cause: error });
       }
-      throw new Error('Không thể kết nối đến server.');
+      throw new Error('Không thể kết nối đến server.', { cause: error });
     }
   },
 

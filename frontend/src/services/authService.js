@@ -7,9 +7,9 @@ export const authService = {
       return response.data; // Includes success, message, data
     } catch (error) {
       if (error.response && error.response.data) {
-        throw new Error(error.response.data.message || 'Lỗi khi đăng ký tài khoản.');
+        throw new Error(error.response.data.message || 'Lỗi khi đăng ký tài khoản.', { cause: error });
       }
-      throw new Error('Không thể kết nối đến server.');
+      throw new Error('Không thể kết nối đến server.', { cause: error });
     }
   },
   
@@ -19,9 +19,9 @@ export const authService = {
       return response.data;
     } catch (error) {
       if (error.response && error.response.data) {
-        throw new Error(error.response.data.message || 'Lỗi khi đăng nhập.');
+        throw new Error(error.response.data.message || 'Lỗi khi đăng nhập.', { cause: error });
       }
-      throw new Error('Không thể kết nối đến server.');
+      throw new Error('Không thể kết nối đến server.', { cause: error });
     }
   },
   
@@ -31,9 +31,9 @@ export const authService = {
       return response.data;
     } catch (error) {
       if (error.response && error.response.data) {
-        throw new Error(error.response.data.message || 'Lỗi khi gửi mã OTP.');
+        throw new Error(error.response.data.message || 'Lỗi khi gửi mã OTP.', { cause: error });
       }
-      throw new Error('Không thể kết nối đến server.');
+      throw new Error('Không thể kết nối đến server.', { cause: error });
     }
   },
 
@@ -43,9 +43,9 @@ export const authService = {
       return response.data;
     } catch (error) {
       if (error.response && error.response.data) {
-        throw new Error(error.response.data.message || 'Lỗi khi đặt lại mật khẩu.');
+        throw new Error(error.response.data.message || 'Lỗi khi đặt lại mật khẩu.', { cause: error });
       }
-      throw new Error('Không thể kết nối đến server.');
+      throw new Error('Không thể kết nối đến server.', { cause: error });
     }
   }
 };

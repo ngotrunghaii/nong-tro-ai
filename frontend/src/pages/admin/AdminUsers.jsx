@@ -33,8 +33,6 @@ export default function AdminUsers() {
 
   const fetchUsers = React.useCallback(async () => {
     try {
-      setLoading(true);
-      setError(null);
       const res = await adminService.getUsers({
         page: pagination.page,
         limit: pagination.limit,
@@ -59,18 +57,23 @@ export default function AdminUsers() {
 
   const handleSearch = (e) => {
     e.preventDefault();
+    setLoading(true);
+    setError(null);
     setFilters(prev => ({ ...prev, search: searchInput }));
     setPagination(prev => ({ ...prev, page: 1 }));
-    fetchUsers(); // Call immediately for search
   };
 
   const handleFilterChange = (key, value) => {
+    setLoading(true);
+    setError(null);
     setFilters(prev => ({ ...prev, [key]: value }));
     setPagination(prev => ({ ...prev, page: 1 }));
   };
 
   const handlePageChange = (newPage) => {
     if (newPage >= 1 && newPage <= pagination.totalPages) {
+      setLoading(true);
+      setError(null);
       setPagination(prev => ({ ...prev, page: newPage }));
     }
   };

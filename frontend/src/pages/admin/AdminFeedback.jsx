@@ -2,11 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { 
   MessageSquare, 
   Search, 
-  Filter, 
   Eye, 
-  CheckCircle,
-  XCircle,
-  Clock,
   Loader2,
   X
 } from 'lucide-react';
@@ -41,7 +37,14 @@ export default function AdminFeedback() {
   }, [pagination.limit, status, category]);
 
   useEffect(() => {
-    fetchFeedbacks(pagination.page);
+    let ignore = false;
+    const run = async () => {
+      if (!ignore) {
+        await fetchFeedbacks(pagination.page);
+      }
+    };
+    run();
+    return () => { ignore = true; };
   }, [fetchFeedbacks, pagination.page]);
 
   const handleSearch = (e) => {
