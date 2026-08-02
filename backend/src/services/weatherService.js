@@ -68,7 +68,7 @@ export const geocodeLocation = async (locationString) => {
   }
 
   try {
-    const res = await axios.get('http://api.openweathermap.org/geo/1.0/direct', {
+    const res = await axios.get('https://api.openweathermap.org/geo/1.0/direct', {
       params: {
         q: locationString,
         limit: 1,

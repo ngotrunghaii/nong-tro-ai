@@ -1,9 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { indexedDBService } from '../utils/indexedDB';
 import { useAuth } from '../contexts/AuthContext';
 import { useNetworkStatus } from '../hooks/useNetworkStatus';
-import { Save, Trash2, ArrowRight, Wallet, Wheat, BookOpen, AlertCircle, WifiOff, Clock } from 'lucide-react';
+import { Save, Trash2, ArrowRight, Wallet, Wheat, BookOpen, WifiOff, Clock } from 'lucide-react';
 
 export default function DraftsPage() {
   const { user } = useAuth();
@@ -13,12 +13,6 @@ export default function DraftsPage() {
 
   const [drafts, setDrafts] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
-
-  useEffect(() => {
-    if (userId) {
-      loadDrafts();
-    }
-  }, [userId]);
 
   const loadDrafts = async () => {
     setIsLoading(true);
@@ -31,6 +25,14 @@ export default function DraftsPage() {
       setIsLoading(false);
     }
   };
+
+  useEffect(() => {
+    if (userId) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      loadDrafts();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId]);
 
   const handleDelete = async (draftId) => {
     if (!window.confirm('Bạn có chắc muốn xóa bản nháp này?')) return;
@@ -79,11 +81,11 @@ export default function DraftsPage() {
               <div className="w-10 h-10 rounded-xl bg-slate-200 flex items-center justify-center">
                 <Save size={20} className="text-slate-700" />
               </div>
-              <span className="text-xs font-bold uppercase tracking-widest text-slate-600 bg-slate-200 px-2.5 py-1 rounded-full">
+              <span className="text-xs font-semibold uppercase tracking-widest text-slate-600 bg-slate-200 px-2.5 py-1 rounded-full">
                 Quản lý
               </span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 leading-tight mt-3">
+            <h1 className="text-2xl sm:text-3xl font-bold text-slate-800 leading-tight mt-3">
               Bản nháp ngoại tuyến
             </h1>
             <p className="text-slate-500 mt-1.5 text-sm max-w-lg">
@@ -93,7 +95,7 @@ export default function DraftsPage() {
           {drafts.length > 0 && (
             <button
               onClick={handleClearAll}
-              className="flex items-center justify-center gap-2 px-5 py-2.5 bg-white border border-red-200 text-red-600 hover:bg-red-50 rounded-xl text-sm font-bold transition-colors shadow-sm shrink-0 w-full sm:w-auto"
+              className="flex items-center justify-center gap-2 px-5 py-2.5 bg-white border border-red-200 text-red-600 hover:bg-red-50 rounded-xl text-sm font-semibold transition-colors shadow-sm shrink-0 w-full sm:w-auto"
             >
               <Trash2 size={16} />
               Xóa tất cả
@@ -117,7 +119,7 @@ export default function DraftsPage() {
       ) : drafts.length === 0 ? (
         <div className="py-20 px-6 text-center bg-white rounded-3xl border border-slate-200 shadow-sm">
           <Save size={48} className="mx-auto text-slate-200 mb-4" />
-          <p className="font-bold text-slate-700 text-lg mb-2">Không có bản nháp nào</p>
+          <p className="font-semibold text-slate-700 text-lg mb-2">Không có bản nháp nào</p>
           <p className="text-sm text-slate-500 max-w-sm mx-auto">
             Tất cả dữ liệu của bạn đã được đồng bộ an toàn với máy chủ.
           </p>
@@ -144,7 +146,7 @@ export default function DraftsPage() {
                 </div>
                 
                 <div className="flex-1">
-                  <h3 className="font-extrabold text-lg text-slate-800 mb-1">{meta.title}</h3>
+                  <h3 className="font-semibold text-lg text-slate-800 mb-1">{meta.title}</h3>
                   <div className="flex items-center gap-1.5 text-xs text-slate-500 mb-4 font-medium">
                     <Clock size={12} />
                     Cập nhật: {new Date(draft.updatedAt).toLocaleString('vi-VN')}
@@ -163,7 +165,7 @@ export default function DraftsPage() {
 
                 <button
                   onClick={() => handleContinue(draft.type)}
-                  className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-slate-100 hover:bg-emerald-50 text-slate-700 hover:text-emerald-700 rounded-xl text-sm font-bold transition-colors"
+                  className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-slate-100 hover:bg-emerald-50 text-slate-700 hover:text-emerald-700 rounded-xl text-sm font-semibold transition-colors"
                 >
                   Mở form tiếp tục <ArrowRight size={14} />
                 </button>

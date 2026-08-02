@@ -1,4 +1,5 @@
 import express from 'express';
+import rateLimit from 'express-rate-limit';
 import {
   createDiagnosis,
   getDiagnoses,
@@ -11,10 +12,16 @@ import { uploadAiDiagnosisImages } from '../middlewares/uploadMiddleware.js';
 
 const router = express.Router();
 
+const aiLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000, // 1 giờ
+  max: 10, // Tối đa 10 lần chẩn đoán/giờ
+  message: { success: false, message: 'Bạn đã đạt giới hạn gọi AI. Vui lòng thử lại sau 1 giờ.' },
+});
+
 // POST /api/ai-diagnosis  — upload ảnh + tạo chẩn đoán
 // GET  /api/ai-diagnosis  — lấy lịch sử chẩn đoán
 router.route('/')
-  .post(protect, uploadAiDiagnosisImages, createDiagnosis)
+  .post(protect, aiLimiter, uploadAiDiagnosisImages, createDiagnosis)
   .get(protect, getDiagnoses);
 
 // GET /api/ai-diagnosis/health — kiểm tra trạng thái AI Vision
