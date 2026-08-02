@@ -3,6 +3,7 @@ import { X, Wheat, AlertCircle, Loader2, WifiOff, Save, RefreshCw } from 'lucide
 import apiClient from '../../services/apiClient';
 import { useNetworkStatus } from '../../hooks/useNetworkStatus';
 import { useDraft } from '../../hooks/useDraft';
+import { parseVNMoneyInput, numberToVietnameseWords } from '../../utils/formatUtils';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -427,23 +428,44 @@ export default function HarvestFormModal({ isOpen, onClose, areas, defaultAreaId
           {/* ── Đơn giá + Doanh thu tạm tính ─────────────────────────────── */}
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-bold text-slate-700 mb-1.5">Đơn giá (đ/đơn vị)</label>
+              <label className="block text-sm font-bold text-slate-700 mb-1.5">Giá bán mỗi đơn vị</label>
               <input
-                type="number"
-                min="0"
-                placeholder="8000"
-                value={form.unitPrice}
-                onChange={set('unitPrice')}
+                type="text"
+                placeholder="Ví dụ: 8000 hoặc 8k"
+                value={form.unitPrice ? Number(form.unitPrice).toLocaleString('vi-VN') : ''}
+                onChange={(e) => setForm(prev => ({...prev, unitPrice: parseVNMoneyInput(e.target.value)}))}
                 disabled={isSaving}
                 className={fieldCls(errors.unitPrice)}
               />
+              {form.unitPrice && !errors.unitPrice && (
+                <p className="text-xs text-emerald-700 mt-1.5 font-medium italic">
+                  {numberToVietnameseWords(form.unitPrice)}
+                </p>
+              )}
               {errors.unitPrice && <FieldError msg={errors.unitPrice} />}
             </div>
             <div>
               <label className="block text-sm font-bold text-slate-700 mb-1.5">Doanh thu tạm tính</label>
-              <div className={`${fieldCls()} bg-slate-100 cursor-default font-bold text-emerald-700`}>
-                {previewRevenue !== null ? fmtVND(previewRevenue) : '—'}
+              <div className={`${fieldCls()} bg-slate-100 cursor-default flex flex-col justify-center min-h-[42px]`}>
+                {previewRevenue !== null ? (
+                  <>
+                    <div className="font-bold text-emerald-700 text-base">{fmtVND(previewRevenue)}</div>
+                    <div className="text-[11px] text-slate-500 mt-0.5">
+                      {form.quantity} {UNIT_OPTIONS.find(u => u.value === form.unit)?.label || form.unit} × {fmtVND(form.unitPrice)}
+                    </div>
+                  </>
+                ) : (
+                  <span className="text-slate-400 font-medium">—</span>
+                )}
               </div>
+              
+              {/* Warning for unusually high numbers */}
+              {((Number(form.unitPrice) > 1000000 && form.unit !== 'ton') || previewRevenue > 1000000000) && (
+                <div className="mt-2 flex items-start gap-1.5 text-xs text-amber-600 bg-amber-50 p-2 rounded-lg border border-amber-200">
+                  <AlertCircle size={14} className="mt-0.5 shrink-0" />
+                  <span>Số tiền này có vẻ rất cao. Bạn kiểm tra có nhập dư số 0 không?</span>
+                </div>
+              )}
             </div>
           </div>
 

@@ -3,6 +3,7 @@ import { X, Wallet, AlertCircle, Loader2, Plus, ChevronUp, MapPin, WifiOff, Save
 import apiClient from '../../services/apiClient';
 import { useNetworkStatus } from '../../hooks/useNetworkStatus';
 import { useDraft } from '../../hooks/useDraft';
+import { parseVNMoneyInput, numberToVietnameseWords } from '../../utils/formatUtils';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -552,10 +553,17 @@ export default function ExpenseFormModal({
             </div>
             <div>
               <label className="block text-sm font-bold text-slate-700 mb-1.5">
-                Số tiền (đ) <span className="text-red-500">*</span>
+                Tổng số tiền đã chi <span className="text-red-500">*</span>
               </label>
-              <input type="number" min="0" placeholder="2500000"
-                value={form.amount} onChange={setExpense('amount')} disabled={isSaving} className={fieldCls(errors.amount)} />
+              <input type="text" placeholder="Ví dụ: 2,5tr hoặc 2.500.000"
+                value={form.amount ? Number(form.amount).toLocaleString('vi-VN') : ''} 
+                onChange={(e) => setForm(prev => ({...prev, amount: parseVNMoneyInput(e.target.value)}))} 
+                disabled={isSaving} className={fieldCls(errors.amount)} />
+              {form.amount && !errors.amount && (
+                <p className="text-xs text-emerald-700 mt-1.5 font-medium italic">
+                  {numberToVietnameseWords(form.amount)}
+                </p>
+              )}
               {errors.amount && <FieldError msg={errors.amount} />}
             </div>
           </div>
