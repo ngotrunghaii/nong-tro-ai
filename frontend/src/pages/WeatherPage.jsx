@@ -1,8 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { 
   CloudSun, Wind, Droplets, AlertTriangle, RefreshCw, Sun, MapPin, Sunrise, Sunset, Cloud, CloudRain, Sprout, ShieldAlert, Bug, Leaf, CalendarDays, LineChart, Loader2
 } from 'lucide-react';
-import { mockWeatherData } from './weatherMockData';
 import { getWeatherByArea } from '../services/weatherService';
 import apiClient from '../services/apiClient';
 import { useNetworkStatus } from '../hooks/useNetworkStatus';
@@ -89,7 +88,7 @@ export default function WeatherPage() {
   }, [selectedArea]);
 
   // Map new API structure to display structure
-  let displayData;
+  let displayData = null;
   
   if (weatherData) {
     displayData = {
@@ -107,45 +106,15 @@ export default function WeatherPage() {
       alerts: weatherData.advisories.filter(a => a.level === 'high').map(a => ({ text: a.description })),
       updatedAt: weatherData.updatedAt
     };
-  } else {
-    // Fallback to mock data if no area selected
-    displayData = {
-      current: {
-        temperature: mockWeatherData.current.temp,
-        feelsLike: mockWeatherData.current.feelsLike,
-        humidity: mockWeatherData.current.humidity,
-        pressure: 1012,
-        windSpeed: mockWeatherData.current.wind,
-        rainChance: mockWeatherData.current.rainChance,
-        description: mockWeatherData.current.condition,
-        icon: '04d',
-        sunrise: mockWeatherData.current.sunrise,
-        sunset: mockWeatherData.current.sunset
-      },
-      forecastDays: mockWeatherData.forecast.map(f => ({
-        date: '2026-06-24',
-        label: f.dayName,
-        description: f.condition,
-        tempMin: f.minTemp,
-        tempMax: f.maxTemp,
-        rainChance: f.rainChance,
-        suggestion: f.suggestion,
-        icon: f.icon
-      })),
-      recommendations: mockWeatherData.tips.map(t => ({
-        level: t.priority === 'Cao' ? 'high' : (t.priority === 'Trung bình' ? 'medium' : 'low'),
-        title: t.title,
-        description: t.desc
-      })),
-      alerts: mockWeatherData.alerts.map(a => ({ text: a.text })),
-      updatedAt: mockWeatherData.current.updatedAt
-    };
   }
 
-  const { current, forecastDays, recommendations, alerts, updatedAt } = displayData;
-  const isMockData = !weatherData;
-  const isDev = import.meta.env.DEV;
-  const shouldShowWeather = weatherData || (isMockData && isDev);
+  const current = displayData?.current;
+  const forecastDays = displayData?.forecastDays || [];
+  const recommendations = displayData?.recommendations || [];
+  const alerts = displayData?.alerts || [];
+  const updatedAt = displayData?.updatedAt;
+
+  const shouldShowWeather = !!weatherData;
 
   const rainChanceToday = Math.max(current?.rainChance || 0, forecastDays?.[0]?.rainChance || 0);
 
@@ -230,11 +199,6 @@ export default function WeatherPage() {
               <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-sky-100 text-sky-700 tracking-wider">
                 THỜI TIẾT
               </span>
-              {isMockData && (
-                <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-100 text-amber-700 tracking-wider border border-amber-200">
-                  DỮ LIỆU MINH HỌA
-                </span>
-              )}
               <h1 className="text-xl font-bold text-slate-800 tracking-tight w-full sm:w-auto">Theo dõi thời tiết nông nghiệp</h1>
             </div>
             <p className="text-sm text-slate-600 max-w-xl">
@@ -291,13 +255,33 @@ export default function WeatherPage() {
         </div>
       </div>
 
+      {!shouldShowWeather && !error && !selectedArea && (
+        <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center">
+          <CloudSun className="w-12 h-12 text-slate-300 mx-auto mb-3" />
+          <h3 className="text-lg font-bold text-slate-700 mb-1">Chưa chọn khu vực</h3>
+          <p className="text-sm text-slate-500">
+            Vui lòng chọn khu vực để xem thời tiết.
+          </p>
+        </div>
+      )}
+
       {!shouldShowWeather && error && (
         <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center">
           <AlertTriangle className="w-12 h-12 text-slate-300 mx-auto mb-3" />
           <h3 className="text-lg font-bold text-slate-700 mb-1">Dữ liệu không khả dụng</h3>
           <p className="text-sm text-slate-500">
-            Không thể tải dữ liệu thời tiết thực tế từ máy chủ. Vui lòng kiểm tra kết nối mạng hoặc thử lại sau.
+            {error}
           </p>
+        </div>
+      )}
+
+      {!shouldShowWeather && !error && selectedArea && !isLoading && (
+        <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center">
+           <Cloud className="w-12 h-12 text-slate-300 mx-auto mb-3" />
+           <h3 className="text-lg font-bold text-slate-700 mb-1">Không có dữ liệu</h3>
+           <p className="text-sm text-slate-500">
+             Chưa có dữ liệu thời tiết cho khu vực này.
+           </p>
         </div>
       )}
 
