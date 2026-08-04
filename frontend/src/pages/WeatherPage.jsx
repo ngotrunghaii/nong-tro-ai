@@ -494,7 +494,7 @@ export default function WeatherPage() {
           </div>
 
           {/* 3 Chế độ chọn (Tabs) */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 p-1.5 bg-slate-100/80 rounded-2xl border border-slate-200/60 mb-4">
+          <div className="flex flex-col sm:flex-row w-full gap-1.5 p-1.5 bg-slate-100/80 rounded-2xl border border-slate-200/60 mb-4 overflow-hidden">
             {/* Tab 1: Khu canh tác của tôi */}
             <button
               onClick={() => {
@@ -503,10 +503,10 @@ export default function WeatherPage() {
                   setSelectedAreaId(areas[0].id);
                 }
               }}
-              className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-bold transition-all ${
+              className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
                 activeTab === 'area'
-                  ? 'bg-white text-emerald-800 shadow-sm border border-slate-200/80'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/50'
+                  ? 'bg-white text-emerald-700 shadow-sm border border-slate-200/80 ring-1 ring-black/5'
+                  : 'text-slate-500 hover:text-slate-700 hover:bg-slate-200/50 border border-transparent'
               }`}
             >
               <TreePine size={16} className={activeTab === 'area' ? 'text-emerald-600' : 'text-slate-400'} />
@@ -517,10 +517,10 @@ export default function WeatherPage() {
             <button
               onClick={handleUseCurrentLocation}
               disabled={isLocating}
-              className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-bold transition-all ${
+              className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
                 activeTab === 'current_geo'
-                  ? 'bg-white text-emerald-800 shadow-sm border border-slate-200/80'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/50'
+                  ? 'bg-white text-emerald-700 shadow-sm border border-slate-200/80 ring-1 ring-black/5'
+                  : 'text-slate-500 hover:text-slate-700 hover:bg-slate-200/50 border border-transparent'
               }`}
             >
               {isLocating ? (
@@ -534,10 +534,10 @@ export default function WeatherPage() {
             {/* Tab 3: Chọn / Tìm địa phương */}
             <button
               onClick={() => setActiveTab('location')}
-              className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-bold transition-all ${
+              className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
                 activeTab === 'location'
-                  ? 'bg-white text-emerald-800 shadow-sm border border-slate-200/80'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/50'
+                  ? 'bg-white text-emerald-700 shadow-sm border border-slate-200/80 ring-1 ring-black/5'
+                  : 'text-slate-500 hover:text-slate-700 hover:bg-slate-200/50 border border-transparent'
               }`}
             >
               <Search size={16} className={activeTab === 'location' ? 'text-emerald-600' : 'text-slate-400'} />
@@ -649,7 +649,7 @@ export default function WeatherPage() {
                       setSelectedLocation(e.target.value);
                       setSearchQuery('');
                     }}
-                    className="w-full bg-white border border-slate-200 text-xs font-semibold text-slate-800 rounded-xl px-3 py-2.5 focus:ring-emerald-500 focus:border-emerald-500 shadow-2xs cursor-pointer"
+                    className="w-full h-[42px] bg-white border border-slate-200 text-xs font-semibold text-slate-800 rounded-xl px-3 focus:ring-emerald-500 focus:border-emerald-500 shadow-2xs cursor-pointer outline-none transition-all"
                   >
                     <option value="" disabled>-- Chọn Tỉnh / Thành phố --</option>
                     {popularLocations.map((p) => (
@@ -661,20 +661,20 @@ export default function WeatherPage() {
                 </div>
 
                 {/* Form tìm kiếm địa danh */}
-                <form onSubmit={handleSearchSubmit} className="sm:col-span-7 flex items-center gap-2">
+                <form onSubmit={handleSearchSubmit} className="sm:col-span-7 flex flex-row items-center gap-2.5">
                   <div className="relative flex-1">
                     <input
                       type="text"
-                      placeholder="Hoặc gõ Huyện / Xã / Tỉnh (VD: Tân Châu, Cai Lậy, Bảo Lộc...)"
+                      placeholder="Hoặc gõ Huyện / Xã / Tỉnh (VD: Tân Châu...)"
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
-                      className="w-full bg-white border border-slate-200 text-xs text-slate-800 rounded-xl pl-9 pr-3 py-2.5 focus:ring-emerald-500 focus:border-emerald-500 shadow-2xs placeholder:text-slate-400"
+                      className="w-full h-[42px] bg-white border border-slate-200 text-xs text-slate-800 rounded-xl pl-9 pr-3 focus:ring-emerald-500 focus:border-emerald-500 shadow-2xs placeholder:text-slate-400 outline-none transition-all"
                     />
-                    <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3 pointer-events-none" />
+                    <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   </div>
                   <button
                     type="submit"
-                    className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition shadow-2xs shrink-0"
+                    className="h-[42px] px-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition shadow-2xs shrink-0 flex items-center justify-center whitespace-nowrap"
                   >
                     Tìm kiếm
                   </button>
