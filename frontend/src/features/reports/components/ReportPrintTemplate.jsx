@@ -1,282 +1,613 @@
 import React from 'react';
+import { normalizeReportData } from '../utils/reportNormalizer';
+import { buildReportPages } from '../utils/buildReportPages';
+export { buildReportPages };
 
-const ReportPrintTemplate = ({ reportData }) => {
-  if (!reportData) return null;
+/**
+ * ReportPrintTemplate
+ * Component render HTML hoàn chỉnh phục vụ in ấn / chuyển đổi sang PDF.
+ */
+const ReportPrintTemplate = ({ reportData, filters: directFilters }) => {
+  const data = normalizeReportData(reportData, directFilters);
+  const { metadata, summary, assessment, expenseCategories, areas } = data;
+  const pages = buildReportPages(data);
 
-  const today = new Date();
-  const dateStr = today.toLocaleDateString('vi-VN');
-  const timeStr = today.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
-  const reportId = `REP-${today.getFullYear()}${(today.getMonth() + 1).toString().padStart(2, '0')}${today.getDate().toString().padStart(2, '0')}-${Math.floor(Math.random() * 1000)}`;
+  const isProfitable = summary.status === 'PROFITABLE';
+  const isLoss = summary.status === 'LOSS';
 
-  let userName = "Nguyen Van A";
-  try {
-    const userStr = localStorage.getItem('user');
-    if (userStr) {
-      const user = JSON.parse(userStr);
-      if (user.name) userName = user.name;
-    }
-  } catch (e) {
-    // Ignore error
-  }
-
-  const {
-    summary,
-    overview = [],
-    areaPerformance = [],
-    costStructure = [],
-    insights = [],
-    filters = {}
-  } = reportData;
-
-  const hasCost = costStructure.length > 0;
-  
-  // Custom logic to parse harvest format from "1230 (đợt: 2)" to "1.230 kg / 2 đợt"
-  const formatHarvest = (harvestStr) => {
-    if (!harvestStr || harvestStr === '-' || harvestStr === '0') return '0 kg';
-    return harvestStr.replace(/\(đợt:\s*(\d+)\)/, '/ $1 đợt');
+  // Bảng màu thiết kế chuyên nghiệp Nông Trợ AI
+  const colors = {
+    primary: '#047857', // Emerald 700
+    primaryLight: '#ECFDF5', // Emerald 50
+    primaryBorder: '#A7F3D0', // Emerald 200
+    revenue: '#1D4ED8', // Blue 700
+    expense: '#B45309', // Amber 700
+    profit: isProfitable ? '#059669' : isLoss ? '#DC2626' : '#475569',
+    textMain: '#0F172A', // Slate 900
+    textMuted: '#334155', // Slate 700
+    textSub: '#64748B', // Slate 500
+    bgHeader: '#047857',
+    bgZebra: '#F8FAFC',
+    borderLight: '#E2E8F0',
+    borderDark: '#CBD5E1'
   };
 
-  const parseNumber = (valStr) => {
-    if (!valStr || valStr === '-' || valStr === '0') return '0đ';
-    return valStr;
+  // Styles chung cho trang A4 (794px x 1123px ở 96 DPI)
+  const pageContainerStyle = {
+    width: '794px',
+    height: '1123px',
+    minHeight: '1123px',
+    maxHeight: '1123px',
+    backgroundColor: '#FFFFFF',
+    color: colors.textMain,
+    fontFamily: '"Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+    padding: '24px 32px 20px 32px',
+    boxSizing: 'border-box',
+    display: 'flex',
+    flexDirection: 'column',
+    justifyContent: 'space-between',
+    position: 'relative',
+    overflow: 'hidden',
+    pageBreakInside: 'avoid',
+    breakInside: 'avoid'
+  };
+
+  const sectionHeadingStyle = {
+    fontSize: '11px',
+    fontWeight: '800',
+    color: colors.primary,
+    borderLeft: `4px solid ${colors.primary}`,
+    paddingLeft: '7px',
+    marginBottom: '6px',
+    textTransform: 'uppercase',
+    letterSpacing: '0.3px',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    pageBreakInside: 'avoid',
+    breakInside: 'avoid'
+  };
+
+  const tableHeaderStyle = {
+    backgroundColor: colors.bgHeader,
+    color: '#FFFFFF',
+    fontWeight: '700',
+    fontSize: '9.5px',
+    padding: '5px 6px',
+    textAlign: 'left',
+    border: '1px solid #065F46'
+  };
+
+  const tableCellStyle = {
+    padding: '4px 6px',
+    fontSize: '9px',
+    border: `1px solid ${colors.borderLight}`,
+    color: colors.textMain,
+    lineHeight: '1.25'
   };
 
   return (
-    <div className="max-w-[210mm] mx-auto bg-white p-6" style={{ fontFamily: 'Times New Roman, Times, serif', color: '#1f2937', fontSize: '13px', lineHeight: '1.4' }}>
-      {/* HEADER */}
-      <div className="flex justify-between items-start mb-4">
-        <div>
-          <h1 className="text-sm font-bold uppercase mb-1">NÔNG TRỢ AI</h1>
-          <p className="text-xs max-w-[300px]">
-            Hệ thống web hỗ trợ quản lý canh tác cho hộ nông dân đa cây trồng
-          </p>
-        </div>
-        <div className="text-right text-xs space-y-1">
-          <p><span className="font-bold">Mã báo cáo:</span> {reportId}</p>
-          <p><span className="font-bold">Ngày xuất:</span> {dateStr} {timeStr}</p>
-          <p><span className="font-bold">Người xuất:</span> {userName}</p>
-          <p><span className="font-bold">Vai trò:</span> Chủ hộ / Quản lý</p>
-        </div>
-      </div>
-      
-      <div className="border-b border-gray-400 mb-6"></div>
+    <div style={{ backgroundColor: '#E2E8F0', padding: 0, margin: 0 }}>
+      {pages.map((page) => {
+        if (page.type === 'OVERVIEW') {
+          return (
+            <div key={`page-${page.pageNumber}`} className="pdf-page-container" style={pageContainerStyle}>
+              <div>
+                {/* 1. HEADER THƯƠNG HIỆU */}
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'flex-start',
+                    paddingBottom: '10px',
+                    borderBottom: `2px solid ${colors.primary}`,
+                    marginBottom: '10px'
+                  }}
+                >
+                  <div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <span
+                        style={{
+                          backgroundColor: colors.primary,
+                          color: '#FFFFFF',
+                          fontWeight: '900',
+                          fontSize: '11px',
+                          padding: '2px 6px',
+                          borderRadius: '4px'
+                        }}
+                      >
+                        NÔNG TRỢ AI
+                      </span>
+                      <span style={{ fontSize: '13px', fontWeight: '800', color: colors.primary, letterSpacing: '0.4px' }}>
+                        HỆ THỐNG QUẢN LÝ CANH TÁC THÔNG MINH
+                      </span>
+                    </div>
+                    <div style={{ fontSize: '9px', color: colors.textSub, marginTop: '2px' }}>
+                      Nền tảng hỗ trợ kỹ thuật số & hạch toán kinh tế nông hộ đa cây trồng
+                    </div>
+                  </div>
 
-      {/* TITLE */}
-      <div className="text-center mb-6">
-        <h2 className="text-lg font-bold uppercase mb-2">BÁO CÁO TỔNG HỢP TÌNH HÌNH CANH TÁC</h2>
-        <div className="text-xs flex justify-center gap-6">
-          <p><span className="font-bold">Kỳ báo cáo:</span> {filters.period || 'Tùy chọn'}</p>
-          <p><span className="font-bold">Phạm vi dữ liệu:</span> Chi phí, thu hoạch, nhật ký canh tác và chẩn đoán cây trồng</p>
-        </div>
-      </div>
+                  <div style={{ textAlign: 'right', fontSize: '9px', lineHeight: '1.35', color: colors.textSub }}>
+                    <div>
+                      Mã báo cáo: <strong style={{ color: colors.primary, fontSize: '9.5px' }}>{metadata.reportCode}</strong>
+                    </div>
+                    <div>
+                      Ngày xuất: <strong style={{ color: colors.textMain }}>{metadata.exportDate}</strong>
+                    </div>
+                    <div>
+                      Người xuất: <strong style={{ color: colors.textMain }}>{metadata.userName}</strong>
+                    </div>
+                  </div>
+                </div>
 
-      {/* I. THÔNG TIN TỔNG HỢP */}
-      <div className="mb-5 page-break-avoid">
-        <h3 className="font-bold text-sm mb-2 uppercase">I. THÔNG TIN TỔNG HỢP</h3>
-        <table className="w-full text-xs border-collapse border border-gray-800">
-          <thead>
-            <tr className="bg-gray-100">
-              <th className="border border-gray-800 px-2 py-1.5 text-center font-bold w-1/3">Chỉ tiêu</th>
-              <th className="border border-gray-800 px-2 py-1.5 text-center font-bold w-1/3">Giá trị</th>
-              <th className="border border-gray-800 px-2 py-1.5 text-center font-bold w-1/3">Ghi chú</th>
-            </tr>
-          </thead>
-          <tbody>
-            {overview.length > 0 ? (
-              overview.map((stat, idx) => (
-                <tr key={idx}>
-                  <td className="border border-gray-800 px-2 py-1.5">{stat.title}</td>
-                  <td className="border border-gray-800 px-2 py-1.5 text-right font-bold pr-4">{parseNumber(stat.value)}</td>
-                  <td className="border border-gray-800 px-2 py-1.5 italic text-gray-700">{stat.footer || ''}</td>
-                </tr>
-              ))
-            ) : (
-              <tr>
-                <td colSpan="3" className="border border-gray-800 px-2 py-4 text-center italic">
-                  Chưa có số liệu tổng quan trong kỳ báo cáo.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-        {!hasCost && (
-          <p className="text-xs italic mt-2 text-gray-800 font-bold">
-            * Cảnh báo: Lợi nhuận tạm tính có thể chưa chính xác do chưa có dữ liệu chi phí.
-          </p>
-        )}
-      </div>
+                {/* 2. TIÊU ĐỀ BÁO CÁO & PHẠM VI */}
+                <div style={{ textAlign: 'center', margin: '6px 0 10px 0' }}>
+                  <h1
+                    style={{
+                      fontSize: '16.5px',
+                      fontWeight: '900',
+                      color: colors.primary,
+                      margin: '0 0 4px 0',
+                      textTransform: 'uppercase',
+                      letterSpacing: '0.5px'
+                    }}
+                  >
+                    BÁO CÁO HIỆU QUẢ CANH TÁC & TÀI CHÍNH
+                  </h1>
+                  <div style={{ display: 'flex', justifyContent: 'center', gap: '8px', fontSize: '9.5px' }}>
+                    <span
+                      style={{
+                        backgroundColor: '#F1F5F9',
+                        padding: '2px 8px',
+                        borderRadius: '12px',
+                        color: colors.textMuted,
+                        border: '1px solid #CBD5E1'
+                      }}
+                    >
+                      Kỳ báo cáo: <strong style={{ color: colors.textMain }}>{metadata.period}</strong>
+                    </span>
+                    <span
+                      style={{
+                        backgroundColor: colors.primaryLight,
+                        padding: '2px 8px',
+                        borderRadius: '12px',
+                        color: colors.primary,
+                        border: `1px solid ${colors.primaryBorder}`,
+                        fontWeight: '700'
+                      }}
+                    >
+                      Phạm vi: {metadata.cultivationAreaName}
+                    </span>
+                  </div>
+                </div>
 
-      {/* II. TÓM TẮT KỲ BÁO CÁO */}
-      <div className="mb-5 page-break-avoid">
-        <h3 className="font-bold text-sm mb-2 uppercase">II. TÓM TẮT KỲ BÁO CÁO</h3>
-        <div className="border-t border-b border-gray-400 py-2 text-xs leading-relaxed text-justify">
-          {summary ? (
-            <p>{summary}</p>
-          ) : (
-            <p>Trong kỳ báo cáo, hệ thống ghi nhận các hoạt động canh tác cơ bản dựa trên dữ liệu đã được cung cấp. Vui lòng cập nhật đầy đủ thông tin chi phí và thu hoạch để các chỉ số phân tích đạt độ chính xác cao nhất.</p>
-          )}
-          {!hasCost && (
-            <p className="mt-1">Dữ liệu chi phí chưa được ghi nhận đầy đủ nên lợi nhuận chỉ mang tính tạm tính.</p>
-          )}
-        </div>
-      </div>
+                {/* 3. KHỐI KPI TỔNG QUAN */}
+                <div style={{ marginBottom: '10px' }}>
+                  <div style={sectionHeadingStyle}>
+                    <span>I. TỔNG QUAN KẾT QUẢ KINH TẾ</span>
+                  </div>
 
-      {/* III. HIỆU QUẢ THEO KHU CANH TÁC */}
-      <div className="mb-5">
-        <h3 className="font-bold text-sm mb-2 uppercase">III. HIỆU QUẢ THEO KHU CANH TÁC</h3>
-        <table className="w-full text-xs border-collapse border border-gray-800">
-          <thead>
-            <tr className="bg-gray-100">
-              <th className="border border-gray-800 px-2 py-1.5 text-center font-bold">Khu canh tác</th>
-              <th className="border border-gray-800 px-2 py-1.5 text-center font-bold">Loại cây</th>
-              <th className="border border-gray-800 px-2 py-1.5 text-center font-bold">Chi phí</th>
-              <th className="border border-gray-800 px-2 py-1.5 text-center font-bold">Thu hoạch</th>
-              <th className="border border-gray-800 px-2 py-1.5 text-center font-bold">Lợi nhuận</th>
-              <th className="border border-gray-800 px-2 py-1.5 text-center font-bold">Tình trạng</th>
-              <th className="border border-gray-800 px-2 py-1.5 text-center font-bold w-1/5">Ghi chú đánh giá</th>
-            </tr>
-          </thead>
-          <tbody>
-            {areaPerformance.length > 0 ? (
-              areaPerformance.map((item, idx) => {
-                let statusText = item.status;
-                if (statusText === 'Tốt') statusText = 'Hiệu quả tốt';
-                else if (statusText === 'Cảnh báo') statusText = 'Cần theo dõi';
-                else if (statusText === 'Bình thường') statusText = 'Ổn định';
-                
-                return (
-                  <tr key={idx} className="page-break-avoid">
-                    <td className="border border-gray-800 px-2 py-1.5 align-top">
-                      <div className="font-bold">{item.name}</div>
-                      <div className="text-[10px] mt-0.5">DT: {item.area}</div>
-                    </td>
-                    <td className="border border-gray-800 px-2 py-1.5 align-top">{item.crop}</td>
-                    <td className="border border-gray-800 px-2 py-1.5 align-top text-right pr-2">{parseNumber(item.cost)}</td>
-                    <td className="border border-gray-800 px-2 py-1.5 align-top text-right pr-2">{formatHarvest(item.harvest)}</td>
-                    <td className="border border-gray-800 px-2 py-1.5 align-top text-right pr-2 font-bold">{parseNumber(item.profit)}</td>
-                    <td className="border border-gray-800 px-2 py-1.5 align-top text-center">{statusText}</td>
-                    <td className="border border-gray-800 px-2 py-1.5 align-top italic">{item.note || ''}</td>
-                  </tr>
-                );
-              })
-            ) : (
-              <tr>
-                <td colSpan="7" className="border border-gray-800 px-2 py-4 text-center italic">
-                  Chưa có dữ liệu khu canh tác trong kỳ báo cáo.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '8px', marginBottom: '6px' }}>
+                    {/* Card 1: Doanh thu */}
+                    <div
+                      style={{
+                        backgroundColor: '#EFF6FF',
+                        border: '1px solid #BFDBFE',
+                        borderRadius: '6px',
+                        padding: '7px 8px',
+                        textAlign: 'center'
+                      }}
+                    >
+                      <div style={{ fontSize: '9px', fontWeight: '700', color: '#1E40AF', textTransform: 'uppercase' }}>
+                        Tổng Doanh Thu
+                      </div>
+                      <div style={{ fontSize: '14.5px', fontWeight: '900', color: '#1D4ED8', marginTop: '2px' }}>
+                        {summary.totalRevenueFormatted}
+                      </div>
+                      <div style={{ fontSize: '8.5px', color: '#3B82F6', marginTop: '1px' }}>
+                        Từ {summary.harvestCount} đợt thu hoạch
+                      </div>
+                    </div>
 
-      {/* IV. CƠ CẤU CHI PHÍ */}
-      <div className="mb-5 page-break-avoid">
-        <h3 className="font-bold text-sm mb-2 uppercase">IV. CƠ CẤU CHI PHÍ</h3>
-        {costStructure.length > 0 ? (
-          <table className="w-full text-xs border-collapse border border-gray-800">
-            <thead>
-              <tr className="bg-gray-100">
-                <th className="border border-gray-800 px-2 py-1.5 text-center font-bold">Nhóm chi phí</th>
-                <th className="border border-gray-800 px-2 py-1.5 text-center font-bold">Giá trị ước tính</th>
-                <th className="border border-gray-800 px-2 py-1.5 text-center font-bold">Tỷ trọng</th>
-                <th className="border border-gray-800 px-2 py-1.5 text-center font-bold w-1/3">Nhận xét</th>
-              </tr>
-            </thead>
-            <tbody>
-              {costStructure.map((item, idx) => (
-                <tr key={idx}>
-                  <td className="border border-gray-800 px-2 py-1.5 font-bold">{item.name}</td>
-                  <td className="border border-gray-800 px-2 py-1.5 text-right pr-4">Theo tỷ trọng</td>
-                  <td className="border border-gray-800 px-2 py-1.5 text-center">{item.value}%</td>
-                  <td className="border border-gray-800 px-2 py-1.5 italic">Khoản chi chiếm {item.value}% tổng chi phí</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        ) : (
-          <div className="border border-gray-800 p-3 text-xs italic text-justify text-gray-700">
-            Chưa có dữ liệu chi phí trong kỳ báo cáo. Người dùng cần cập nhật các khoản chi để hệ thống đánh giá hiệu quả chính xác hơn.
+                    {/* Card 2: Chi phí */}
+                    <div
+                      style={{
+                        backgroundColor: '#FFFBEB',
+                        border: '1px solid #FDE68A',
+                        borderRadius: '6px',
+                        padding: '7px 8px',
+                        textAlign: 'center'
+                      }}
+                    >
+                      <div style={{ fontSize: '9px', fontWeight: '700', color: '#92400E', textTransform: 'uppercase' }}>
+                        Tổng Chi Phí
+                      </div>
+                      <div style={{ fontSize: '14.5px', fontWeight: '900', color: '#B45309', marginTop: '2px' }}>
+                        {summary.totalExpensesFormatted}
+                      </div>
+                      <div style={{ fontSize: '8.5px', color: '#D97706', marginTop: '1px' }}>
+                        Hạch toán {summary.expenseCount} khoản mục
+                      </div>
+                    </div>
+
+                    {/* Card 3: Lợi nhuận ròng */}
+                    <div
+                      style={{
+                        backgroundColor: isProfitable ? '#F0FDF4' : isLoss ? '#FEF2F2' : '#F8FAFC',
+                        border: `1px solid ${isProfitable ? '#86EFAC' : isLoss ? '#FCA5A5' : '#CBD5E1'}`,
+                        borderRadius: '6px',
+                        padding: '7px 8px',
+                        textAlign: 'center'
+                      }}
+                    >
+                      <div
+                        style={{
+                          fontSize: '9px',
+                          fontWeight: '700',
+                          color: isProfitable ? '#166534' : isLoss ? '#991B1B' : '#475569',
+                          textTransform: 'uppercase'
+                        }}
+                      >
+                        Lợi Nhuận Ròng
+                      </div>
+                      <div style={{ fontSize: '14.5px', fontWeight: '900', color: colors.profit, marginTop: '2px' }}>
+                        {summary.netProfitFormatted}
+                      </div>
+                      <div
+                        style={{
+                          fontSize: '8.5px',
+                          color: isProfitable ? '#15803D' : isLoss ? '#DC2626' : '#64748B',
+                          marginTop: '1px',
+                          fontWeight: '600'
+                        }}
+                      >
+                        Tỷ suất: {summary.profitMarginFormatted}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Dòng phụ: Sản lượng & ROI */}
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      backgroundColor: '#F8FAFC',
+                      border: `1px solid ${colors.borderLight}`,
+                      borderRadius: '6px',
+                      padding: '4px 8px',
+                      fontSize: '9px'
+                    }}
+                  >
+                    <div>
+                      <strong>Tổng sản lượng nông sản:</strong>{' '}
+                      <span style={{ color: colors.primary, fontWeight: '700' }}>{summary.totalYieldText}</span>
+                    </div>
+                    <div>
+                      <strong>Tỷ suất hoàn vốn (ROI):</strong>{' '}
+                      <span style={{ color: colors.profit, fontWeight: '700' }}>{summary.roiFormatted}</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 4. NHẬN XÉT & KHUYẾN NGHỊ ĐIỀU HÀNH */}
+                <div style={{ marginBottom: '10px' }}>
+                  <div style={sectionHeadingStyle}>
+                    <span>II. ĐÁNH GIÁ & KHUYẾN NGHỊ VẬN HÀNH TỰ ĐỘNG</span>
+                  </div>
+
+                  <div
+                    style={{
+                      backgroundColor: isProfitable ? '#F0FDF4' : isLoss ? '#FEF2F2' : '#F8FAFC',
+                      border: `1px solid ${isProfitable ? '#86EFAC' : isLoss ? '#FCA5A5' : '#CBD5E1'}`,
+                      borderRadius: '6px',
+                      padding: '6px 8px',
+                      fontSize: '9px',
+                      lineHeight: '1.35'
+                    }}
+                  >
+                    <div style={{ marginBottom: '2px' }}>
+                      <span
+                        style={{
+                          display: 'inline-block',
+                          padding: '1px 5px',
+                          borderRadius: '3px',
+                          fontSize: '8px',
+                          fontWeight: '800',
+                          textTransform: 'uppercase',
+                          backgroundColor: isProfitable ? '#059669' : isLoss ? '#DC2626' : '#64748B',
+                          color: '#FFFFFF',
+                          marginRight: '6px'
+                        }}
+                      >
+                        {isProfitable ? 'Đạt hiệu quả' : isLoss ? 'Cảnh báo thâm hụt' : 'Cần bổ sung dữ liệu'}
+                      </span>
+                      <span style={{ fontWeight: '600', color: colors.textMain }}>{assessment.summary}</span>
+                    </div>
+                    <div style={{ color: colors.textMuted, fontSize: '8.5px' }}>
+                      <strong>Khuyến nghị:</strong> {assessment.recommendation}
+                    </div>
+                  </div>
+                </div>
+
+                {/* 5. DANH SÁCH KHU CANH TÁC */}
+                <div style={{ marginBottom: '10px' }}>
+                  <div style={sectionHeadingStyle}>
+                    <span>III. DANH SÁCH KHU CANH TÁC ÁP DỤNG ({areas.length} KHU VỰC)</span>
+                  </div>
+
+                  <table style={{ width: '100%', borderCollapse: 'collapse', border: `1px solid ${colors.borderLight}` }}>
+                    <thead style={{ display: 'table-header-group' }}>
+                      <tr style={{ breakInside: 'avoid', pageBreakInside: 'avoid' }}>
+                        <th style={{ ...tableHeaderStyle, width: '8%', textAlign: 'center' }}>STT</th>
+                        <th style={{ ...tableHeaderStyle, width: '30%' }}>Tên khu canh tác</th>
+                        <th style={{ ...tableHeaderStyle, width: '18%' }}>Cây trồng</th>
+                        <th style={{ ...tableHeaderStyle, width: '18%', textAlign: 'right' }}>Diện tích</th>
+                        <th style={{ ...tableHeaderStyle, width: '14%', textAlign: 'center' }}>Giai đoạn</th>
+                        <th style={{ ...tableHeaderStyle, width: '12%', textAlign: 'center' }}>Trạng thái</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {areas.length > 0 ? (
+                        areas.slice(0, 4).map((area, idx) => (
+                          <tr key={idx} style={{ backgroundColor: idx % 2 === 0 ? '#FFFFFF' : colors.bgZebra, breakInside: 'avoid', pageBreakInside: 'avoid' }}>
+                            <td style={{ ...tableCellStyle, textAlign: 'center', color: colors.textSub }}>{area.stt}</td>
+                            <td style={{ ...tableCellStyle, fontWeight: '700' }}>{area.name}</td>
+                            <td style={{ ...tableCellStyle }}>{area.cropType}</td>
+                            <td style={{ ...tableCellStyle, textAlign: 'right', fontWeight: '600' }}>{area.areaFormatted}</td>
+                            <td style={{ ...tableCellStyle, textAlign: 'center' }}>{area.currentStage}</td>
+                            <td style={{ ...tableCellStyle, textAlign: 'center', color: colors.primary, fontWeight: '600' }}>
+                              {area.status}
+                            </td>
+                          </tr>
+                        ))
+                      ) : (
+                        <tr>
+                          <td colSpan="6" style={{ ...tableCellStyle, textAlign: 'center', fontStyle: 'italic', color: colors.textSub }}>
+                            Chưa có dữ liệu khu canh tác
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* 6. CƠ CẤU CHI PHÍ THEO NHÓM */}
+                <div style={{ marginBottom: '6px' }}>
+                  <div style={sectionHeadingStyle}>
+                    <span>IV. CƠ CẤU CHI PHÍ CANH TÁC THEO NHÓM</span>
+                  </div>
+
+                  <table style={{ width: '100%', borderCollapse: 'collapse', border: `1px solid ${colors.borderLight}` }}>
+                    <thead style={{ display: 'table-header-group' }}>
+                      <tr style={{ breakInside: 'avoid', pageBreakInside: 'avoid' }}>
+                        <th style={{ ...tableHeaderStyle, width: '8%', textAlign: 'center' }}>STT</th>
+                        <th style={{ ...tableHeaderStyle, width: '40%' }}>Nhóm chi phí</th>
+                        <th style={{ ...tableHeaderStyle, width: '28%', textAlign: 'right' }}>Số tiền (VNĐ)</th>
+                        <th style={{ ...tableHeaderStyle, width: '24%', textAlign: 'center' }}>Tỷ trọng (%)</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {expenseCategories.length > 0 ? (
+                        expenseCategories.slice(0, 4).map((cat, idx) => (
+                          <tr key={idx} style={{ backgroundColor: idx % 2 === 0 ? '#FFFFFF' : colors.bgZebra, breakInside: 'avoid', pageBreakInside: 'avoid' }}>
+                            <td style={{ ...tableCellStyle, textAlign: 'center', color: colors.textSub }}>{cat.stt}</td>
+                            <td style={{ ...tableCellStyle, fontWeight: '600' }}>{cat.category}</td>
+                            <td style={{ ...tableCellStyle, textAlign: 'right', fontWeight: '700', color: colors.expense }}>
+                              {cat.amountFormatted}
+                            </td>
+                            <td style={{ ...tableCellStyle, textAlign: 'center', fontWeight: '700', color: colors.primary }}>
+                              {cat.percentageFormatted}
+                            </td>
+                          </tr>
+                        ))
+                      ) : (
+                        <tr>
+                          <td colSpan="4" style={{ ...tableCellStyle, textAlign: 'center', fontStyle: 'italic', color: colors.textSub }}>
+                            Chưa có ghi nhận khoản chi nào trong kỳ báo cáo
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              {/* FOOTER TRANG 1 */}
+              <div
+                style={{
+                  paddingTop: '6px',
+                  borderTop: `1px solid ${colors.borderLight}`,
+                  fontSize: '8.5px',
+                  color: colors.textSub,
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center'
+                }}
+              >
+                <span>Nông Trợ AI — Báo cáo sản xuất & tài chính nông nghiệp</span>
+                <span>Trang {page.pageNumber}/{page.totalPages}</span>
+              </div>
+            </div>
+          );
+        }
+
+        // =========================================================================
+        // TRANG CHI TIẾT (TRANG 2 TRỞ ĐI)
+        // =========================================================================
+        return (
+          <div key={`page-${page.pageNumber}`} className="pdf-page-container" style={pageContainerStyle}>
+            <div>
+              {/* Mini Header Trang Chi tiết */}
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                <div style={{ fontSize: '11.5px', fontWeight: '800', color: colors.primary, textTransform: 'uppercase' }}>
+                  NÔNG TRỢ AI — BÁO CÁO CHI TIẾT GIAO DỊCH
+                </div>
+                <div style={{ fontSize: '8.5px', color: colors.textSub }}>
+                  Mã: <strong style={{ color: colors.textMain }}>{metadata.reportCode}</strong> | Khu vực: {metadata.cultivationAreaName}
+                </div>
+              </div>
+              <div style={{ height: '2px', backgroundColor: colors.primary, marginBottom: '10px', borderRadius: '2px' }}></div>
+
+              {/* Render từng Section đã được tính toán dung lượng */}
+              {page.sections?.map((sec, secIdx) => {
+                if (sec.type === 'EXPENSES') {
+                  return (
+                    <div key={`sec-exp-${secIdx}`} style={{ marginBottom: '10px', breakInside: 'avoid', pageBreakInside: 'avoid' }}>
+                      <div style={sectionHeadingStyle}>
+                        <span>{sec.title}</span>
+                      </div>
+
+                      <table style={{ width: '100%', borderCollapse: 'collapse', border: `1px solid ${colors.borderLight}` }}>
+                        <thead style={{ display: 'table-header-group' }}>
+                          <tr style={{ breakInside: 'avoid', pageBreakInside: 'avoid' }}>
+                            <th style={{ ...tableHeaderStyle, width: '12%', textAlign: 'center' }}>Ngày</th>
+                            <th style={{ ...tableHeaderStyle, width: '32%' }}>Khoản chi</th>
+                            <th style={{ ...tableHeaderStyle, width: '18%' }}>Danh mục</th>
+                            <th style={{ ...tableHeaderStyle, width: '20%' }}>Khu vực</th>
+                            <th style={{ ...tableHeaderStyle, width: '18%', textAlign: 'right' }}>Số tiền</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {sec.items && sec.items.length > 0 ? (
+                            sec.items.map((exp, idx) => (
+                              <tr key={idx} style={{ backgroundColor: idx % 2 === 0 ? '#FFFFFF' : colors.bgZebra, breakInside: 'avoid', pageBreakInside: 'avoid' }}>
+                                <td style={{ ...tableCellStyle, textAlign: 'center', color: colors.textSub }}>{exp.dateFormatted}</td>
+                                <td style={{ ...tableCellStyle, fontWeight: '600' }}>{exp.title}</td>
+                                <td style={{ ...tableCellStyle }}>{exp.category}</td>
+                                <td style={{ ...tableCellStyle, color: colors.textMuted }}>{exp.areaName}</td>
+                                <td style={{ ...tableCellStyle, textAlign: 'right', fontWeight: '700', color: '#DC2626' }}>
+                                  {exp.amountFormatted}
+                                </td>
+                              </tr>
+                            ))
+                          ) : (
+                            <tr>
+                              <td colSpan="5" style={{ ...tableCellStyle, textAlign: 'center', fontStyle: 'italic', color: colors.textSub }}>
+                                Chưa có ghi nhận khoản chi nào trong kỳ
+                              </td>
+                            </tr>
+                          )}
+
+                          {/* Dòng tổng chỉ hiển thị khi đã kết thúc bảng chi phí */}
+                          {sec.showTotal && (
+                            <tr style={{ backgroundColor: '#FEE2E2', borderTop: '2px solid #F87171', breakInside: 'avoid', pageBreakInside: 'avoid' }}>
+                              <td colSpan="4" style={{ ...tableCellStyle, fontWeight: '800', color: '#991B1B', textTransform: 'uppercase' }}>
+                                TỔNG CỘNG CHI PHÍ
+                              </td>
+                              <td style={{ ...tableCellStyle, textAlign: 'right', fontWeight: '900', color: '#DC2626', fontSize: '10px' }}>
+                                {sec.totalAmount}
+                              </td>
+                            </tr>
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  );
+                }
+
+                if (sec.type === 'HARVESTS') {
+                  return (
+                    <div key={`sec-har-${secIdx}`} style={{ marginBottom: '10px', breakInside: 'avoid', pageBreakInside: 'avoid' }}>
+                      <div style={sectionHeadingStyle}>
+                        <span>{sec.title}</span>
+                      </div>
+
+                      <table style={{ width: '100%', borderCollapse: 'collapse', border: `1px solid ${colors.borderLight}` }}>
+                        <thead style={{ display: 'table-header-group' }}>
+                          <tr style={{ breakInside: 'avoid', pageBreakInside: 'avoid' }}>
+                            <th style={{ ...tableHeaderStyle, width: '12%', textAlign: 'center' }}>Ngày</th>
+                            <th style={{ ...tableHeaderStyle, width: '30%' }}>Đợt thu hoạch</th>
+                            <th style={{ ...tableHeaderStyle, width: '20%' }}>Khu vực</th>
+                            <th style={{ ...tableHeaderStyle, width: '18%', textAlign: 'center' }}>Sản lượng</th>
+                            <th style={{ ...tableHeaderStyle, width: '20%', textAlign: 'right' }}>Doanh thu</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {sec.items && sec.items.length > 0 ? (
+                            sec.items.map((har, idx) => (
+                              <tr key={idx} style={{ backgroundColor: idx % 2 === 0 ? '#FFFFFF' : colors.bgZebra, breakInside: 'avoid', pageBreakInside: 'avoid' }}>
+                                <td style={{ ...tableCellStyle, textAlign: 'center', color: colors.textSub }}>{har.dateFormatted}</td>
+                                <td style={{ ...tableCellStyle, fontWeight: '600' }}>{har.title}</td>
+                                <td style={{ ...tableCellStyle, color: colors.textMuted }}>{har.areaName}</td>
+                                <td style={{ ...tableCellStyle, textAlign: 'center', fontWeight: '700' }}>{har.quantityFormatted}</td>
+                                <td style={{ ...tableCellStyle, textAlign: 'right', fontWeight: '700', color: colors.revenue }}>
+                                  {har.totalRevenueFormatted}
+                                </td>
+                              </tr>
+                            ))
+                          ) : (
+                            <tr>
+                              <td colSpan="5" style={{ ...tableCellStyle, textAlign: 'center', fontStyle: 'italic', color: colors.textSub }}>
+                                Chưa có ghi nhận đợt thu hoạch nào trong kỳ
+                              </td>
+                            </tr>
+                          )}
+
+                          {/* Dòng tổng chỉ hiển thị khi đã kết thúc bảng thu hoạch */}
+                          {sec.showTotal && (
+                            <tr style={{ backgroundColor: '#DBEAFE', borderTop: '2px solid #60A5FA', breakInside: 'avoid', pageBreakInside: 'avoid' }}>
+                              <td colSpan="4" style={{ ...tableCellStyle, fontWeight: '800', color: '#1E40AF', textTransform: 'uppercase' }}>
+                                TỔNG CỘNG DOANH THU
+                              </td>
+                              <td style={{ ...tableCellStyle, textAlign: 'right', fontWeight: '900', color: colors.revenue, fontSize: '10px' }}>
+                                {sec.totalRevenue}
+                              </td>
+                            </tr>
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  );
+                }
+
+                if (sec.type === 'SIGNATURE') {
+                  return (
+                    <div key={`sec-sig-${secIdx}`} style={{ marginTop: '12px', breakInside: 'avoid', pageBreakInside: 'avoid' }}>
+                      <div style={sectionHeadingStyle}>
+                        <span>{sec.title}</span>
+                      </div>
+                      <div style={{ fontSize: '8.5px', color: colors.textMuted, lineHeight: '1.35', marginBottom: '8px' }}>
+                        • Báo cáo hiệu quả canh tác được tổng hợp tự động từ nhật ký canh tác trên hệ thống Nông Trợ AI.<br />
+                        • Số liệu dùng cho công tác theo dõi nội bộ, đánh giá hiệu quả mùa vụ và báo cáo quản lý hợp tác xã.
+                      </div>
+
+                      <div style={{ display: 'flex', justifyContent: 'space-around', fontSize: '10px', marginTop: '6px' }}>
+                        <div style={{ textAlign: 'center' }}>
+                          <div style={{ fontWeight: '800', color: colors.textMain, textTransform: 'uppercase' }}>Người kiểm tra / HTX</div>
+                          <div style={{ fontStyle: 'italic', fontSize: '8.5px', color: colors.textSub, margin: '2px 0 36px 0' }}>(Ký và ghi rõ họ tên)</div>
+                        </div>
+                        <div style={{ textAlign: 'center' }}>
+                          <div style={{ fontWeight: '800', color: colors.textMain, textTransform: 'uppercase' }}>Người lập báo cáo</div>
+                          <div style={{ fontStyle: 'italic', fontSize: '8.5px', color: colors.textSub, margin: '2px 0 36px 0' }}>(Ký và ghi rõ họ tên)</div>
+                          <div style={{ fontWeight: '800', color: colors.textMain }}>{sec.userName}</div>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                }
+
+                return null;
+              })}
+            </div>
+
+            {/* FOOTER TRANG CHI TIẾT */}
+            <div
+              style={{
+                paddingTop: '6px',
+                borderTop: `1px solid ${colors.borderLight}`,
+                fontSize: '8.5px',
+                color: colors.textSub,
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center'
+              }}
+            >
+              <span>Nông Trợ AI — https://nongtroai.vn</span>
+              <span>Trang {page.pageNumber}/{page.totalPages}</span>
+            </div>
           </div>
-        )}
-      </div>
-
-      {/* V. NHẬN ĐỊNH VÀ ĐỀ XUẤT */}
-      <div className="mb-5 page-break-avoid">
-        <h3 className="font-bold text-sm mb-2 uppercase">V. NHẬN ĐỊNH VÀ ĐỀ XUẤT</h3>
-        <table className="w-full text-xs border-collapse border border-gray-800 mb-3">
-          <thead>
-            <tr className="bg-gray-100">
-              <th className="border border-gray-800 px-2 py-1.5 text-center font-bold w-10">STT</th>
-              <th className="border border-gray-800 px-2 py-1.5 text-center font-bold">Nội dung nhận định</th>
-              <th className="border border-gray-800 px-2 py-1.5 text-center font-bold w-24">Mức ưu tiên</th>
-            </tr>
-          </thead>
-          <tbody>
-            {insights.length > 0 ? (
-              insights.map((insight, idx) => {
-                let priorityText = insight.priority;
-                if (priorityText === 'Tốt') priorityText = 'Thông tin';
-                else if (priorityText === 'Cần chú ý') priorityText = 'Lưu ý';
-                else if (priorityText === 'Cảnh báo') priorityText = 'Khẩn cấp';
-                
-                return (
-                  <tr key={idx}>
-                    <td className="border border-gray-800 px-2 py-1.5 text-center">{idx + 1}</td>
-                    <td className="border border-gray-800 px-2 py-1.5 leading-relaxed">{insight.text}</td>
-                    <td className="border border-gray-800 px-2 py-1.5 text-center font-bold">{priorityText}</td>
-                  </tr>
-                );
-              })
-            ) : (
-              <tr>
-                <td colSpan="3" className="border border-gray-800 px-2 py-4 text-center italic">
-                  Chưa có nhận định tự động nào trong kỳ này.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-        
-        {insights.length <= 2 && (
-          <div className="mt-2">
-            <p className="font-bold text-xs underline mb-1">Đề xuất cập nhật dữ liệu:</p>
-            <ul className="list-disc pl-5 text-xs space-y-1">
-              <li>Bổ sung chi phí giống cây, phân bón, nhân công.</li>
-              <li>Cập nhật giá bán sau mỗi đợt thu hoạch.</li>
-              <li>Ghi nhật ký canh tác định kỳ để đối chiếu hiệu quả.</li>
-              <li>Kiểm tra lại các khu có lợi nhuận thấp hoặc chưa có thu hoạch.</li>
-            </ul>
-          </div>
-        )}
-      </div>
-
-      {/* VI. GHI CHÚ */}
-      <div className="mb-2 page-break-avoid">
-        <h3 className="font-bold text-sm mb-2 uppercase">VI. GHI CHÚ</h3>
-        <ul className="list-disc pl-5 text-xs space-y-1 mb-6">
-          <li>Dữ liệu được tổng hợp từ thông tin người dùng đã nhập vào hệ thống.</li>
-          <li>Doanh thu và lợi nhuận là số liệu tạm tính phục vụ quản lý canh tác.</li>
-          <li>Kết quả chẩn đoán AI chỉ mang tính tham khảo, không thay thế tư vấn chuyên gia nông nghiệp.</li>
-        </ul>
-        
-        <div className="flex justify-between text-xs mt-6 px-12">
-          <div className="text-center">
-            <p className="font-bold mb-1">Người kiểm tra</p>
-            <p className="italic mb-16">(Ký và ghi rõ họ tên)</p>
-          </div>
-          <div className="text-center">
-            <p className="font-bold mb-1">Người lập báo cáo</p>
-            <p className="italic mb-16">(Ký và ghi rõ họ tên)</p>
-            <p className="font-bold">{userName}</p>
-          </div>
-        </div>
-      </div>
-
-      {/* FOOTER */}
-      <div className="mt-8 pt-2 border-t border-gray-400 text-[10px] text-gray-500 text-center page-break-avoid">
-        Nông Trợ AI - Báo cáo được tạo tự động từ dữ liệu người dùng nhập vào hệ thống
-      </div>
+        );
+      })}
     </div>
   );
 };

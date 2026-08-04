@@ -8,7 +8,8 @@ import {
   CircleDollarSign,
   PieChart as PieChartIcon,
   Loader2,
-  FileText
+  FileText,
+  Download
 } from 'lucide-react';
 import {
   BarChart,
@@ -26,6 +27,8 @@ import {
 
 import apiClient from '../services/apiClient';
 import { reportService } from '../services/reportService';
+import { exportReportToPdf } from '../features/reports/utils/exportReportPdf.js';
+import { exportReportToExcel } from '../features/reports/utils/exportReportExcel.js';
 
 const COLORS = ['#10b981', '#3b82f6', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#14b8a6', '#f97316', '#64748b', '#0ea5e9'];
 
@@ -38,6 +41,8 @@ export default function ReportsPage() {
   const [reportData, setReportData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [exportingPdf, setExportingPdf] = useState(false);
+  const [exportingExcel, setExportingExcel] = useState(false);
 
   // Fetch areas
   useEffect(() => {
@@ -73,10 +78,10 @@ export default function ReportsPage() {
     }
   };
 
-  // Initial fetch and fetch when filters change (if button approach is not preferred. Based on user prompt "Nút xem báo cáo", we should use a form submit)
+  // Initial fetch and fetch when filters change
   useEffect(() => {
     fetchReport();
-  }, []); // Only fetch initially
+  }, []);
 
   const handleFilterSubmit = (e) => {
     e.preventDefault();
@@ -87,7 +92,6 @@ export default function ReportsPage() {
     setFilterArea('all');
     setDateFrom('');
     setDateTo('');
-    // Need to fetch again with empty filters, we can just do it in the next tick
     setTimeout(() => {
       setLoading(true);
       reportService.getReportSummary({}).then(res => {
@@ -97,6 +101,98 @@ export default function ReportsPage() {
         setLoading(false);
       });
     }, 0);
+  };
+
+  const formatMoney = (amount) => {
+    return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(amount || 0);
+  };
+
+  const formatDate = (dateStr) => {
+    if (!dateStr) return '';
+    return new Date(dateStr).toLocaleDateString('vi-VN');
+  };
+
+  const prepareExportData = async () => {
+    const params = {};
+    if (filterArea && filterArea !== 'all') params.cultivationAreaId = filterArea;
+    if (dateFrom) params.dateFrom = dateFrom;
+    if (dateTo) params.dateTo = dateTo;
+
+    let currentSummary = reportData;
+    try {
+      currentSummary = await reportService.getReportSummary(params);
+    } catch (e) {
+      console.warn('Could not fetch fresh summary for export, using state:', e);
+    }
+
+    let fullExpenses = currentSummary?.recentExpenses || reportData?.recentExpenses || [];
+    let fullHarvests = currentSummary?.recentHarvests || reportData?.recentHarvests || [];
+
+    try {
+      const [expRes, harRes] = await Promise.allSettled([
+        reportService.getReportDetails({ ...params, type: 'expense', limit: 1000 }),
+        reportService.getReportDetails({ ...params, type: 'harvest', limit: 1000 })
+      ]);
+
+      if (expRes.status === 'fulfilled' && expRes.value?.data) {
+        fullExpenses = expRes.value.data;
+      }
+      if (harRes.status === 'fulfilled' && harRes.value?.data) {
+        fullHarvests = harRes.value.data;
+      }
+    } catch (e) {
+      console.warn('Could not fetch full details for export, using summary:', e);
+    }
+
+    const targetArea = areas.find(a => String(a.id || a._id) === String(filterArea));
+    const filteredAreas = (filterArea && filterArea !== 'all')
+      ? (targetArea ? [targetArea] : areas.filter(a => String(a.id || a._id) === String(filterArea)))
+      : (areas || []);
+
+    const areaDisplayName = filterArea === 'all'
+      ? 'Tất cả khu canh tác'
+      : (targetArea?.name || 'Khu canh tác đã chọn');
+
+    return {
+      ...currentSummary,
+      expenses: fullExpenses,
+      harvests: fullHarvests,
+      areas: filteredAreas,
+      filters: {
+        cultivationAreaId: filterArea,
+        areaId: filterArea,
+        dateFrom,
+        dateTo,
+        period: dateFrom && dateTo ? `${formatDate(dateFrom)} - ${formatDate(dateTo)}` : 'Tất cả khoảng thời gian',
+        area: areaDisplayName
+      }
+    };
+  };
+
+  const handleExportPdf = async () => {
+    setExportingPdf(true);
+    try {
+      const exportData = await prepareExportData();
+      await exportReportToPdf(exportData);
+    } catch (err) {
+      console.error('Export PDF Error:', err);
+      alert(`Lỗi khi xuất PDF: ${err.message || err.toString()}`);
+    } finally {
+      setExportingPdf(false);
+    }
+  };
+
+  const handleExportExcel = async () => {
+    setExportingExcel(true);
+    try {
+      const exportData = await prepareExportData();
+      await exportReportToExcel(exportData);
+    } catch (err) {
+      console.error('Export Excel Error:', err);
+      alert(`Lỗi khi xuất Excel: ${err.message || err.toString()}`);
+    } finally {
+      setExportingExcel(false);
+    }
   };
 
   if (loading && !reportData) {
@@ -120,15 +216,6 @@ export default function ReportsPage() {
     (recentHarvests && recentHarvests.length > 0)
   );
 
-  const formatMoney = (amount) => {
-    return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(amount || 0);
-  };
-
-  const formatDate = (dateStr) => {
-    if (!dateStr) return '';
-    return new Date(dateStr).toLocaleDateString('vi-VN');
-  };
-
   return (
     <div className="min-h-screen bg-slate-50 p-4 md:p-6 lg:p-8">
       <div className="max-w-7xl mx-auto space-y-6">
@@ -150,6 +237,26 @@ export default function ReportsPage() {
                 Theo dõi chi phí, doanh thu và hiệu quả canh tác
               </p>
             </div>
+            {hasData && (
+              <div className="flex flex-col sm:flex-row items-center gap-3 mt-4 md:mt-0">
+                <button
+                  onClick={handleExportExcel}
+                  disabled={exportingExcel || exportingPdf}
+                  className="w-full sm:w-auto flex items-center justify-center gap-2 px-4 py-2 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-lg text-sm font-medium hover:bg-emerald-100 transition-colors disabled:opacity-50"
+                >
+                  {exportingExcel ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />}
+                  {exportingExcel ? 'Đang xuất...' : 'Xuất Excel'}
+                </button>
+                <button
+                  onClick={handleExportPdf}
+                  disabled={exportingExcel || exportingPdf}
+                  className="w-full sm:w-auto flex items-center justify-center gap-2 px-4 py-2 bg-blue-50 text-blue-700 border border-blue-200 rounded-lg text-sm font-medium hover:bg-blue-100 transition-colors disabled:opacity-50"
+                >
+                  {exportingPdf ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />}
+                  {exportingPdf ? 'Đang xuất...' : 'Xuất PDF'}
+                </button>
+              </div>
+            )}
           </div>
         </div>
 
