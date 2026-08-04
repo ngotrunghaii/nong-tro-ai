@@ -1,13 +1,19 @@
 import express from 'express';
-import { getWeatherOverview, getWeatherByArea } from '../controllers/weatherController.js';
+import { getWeatherForecast, getWeatherOverview, getWeatherByArea, getPopularLocations } from '../controllers/weatherController.js';
 import { protect } from '../middleware/authMiddleware.js';
 
 const router = express.Router();
 
-// Lấy thông tin thời tiết tổng quan, bắt buộc đăng nhập
+// Endpoint chính: Dự báo thời tiết & khuyến cáo canh tác (hỗ trợ cultivationAreaId, lat, lng, q, location, province, district)
+router.get('/forecast', protect, getWeatherForecast);
+
+// Lấy danh sách địa phương phổ biến
+router.get('/popular-locations', protect, getPopularLocations);
+
+// Tương thích ngược: Lấy thông tin thời tiết tổng quan
 router.get('/overview', protect, getWeatherOverview);
 
-// Lấy thông tin thời tiết cho 1 khu canh tác cụ thể
+// Tương thích ngược: Lấy thông tin thời tiết cho 1 khu canh tác cụ thể
 router.get('/area/:areaId', protect, getWeatherByArea);
 
 export default router;

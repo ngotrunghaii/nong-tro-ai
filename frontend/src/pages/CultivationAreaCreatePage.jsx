@@ -65,10 +65,10 @@ function validate(data) {
 
 /* ── Tips panel ── */
 const TIPS = [
-  'Điền đầy đủ thông tin giúp quản lý hiệu quả hơn',
-  'Tọa độ giúp bạn xem vị trí trên bản đồ',
-  'Giai đoạn cây trồng giúp hệ thống gợi ý cảnh báo phù hợp',
-  'Bạn có thể chỉnh sửa thông tin sau khi tạo',
+  'Điền tên và loại cây trồng chính của khu vườn',
+  'Nhập địa chỉ vườn dễ nhớ (Ấp, Xã, Huyện, Tỉnh)',
+  'Bấm "Dùng vị trí hiện tại" để tự động nhận dự báo thời tiết và khuyến cáo canh tác chính xác',
+  'Bạn có thể chỉnh sửa lại thông tin bất kỳ lúc nào',
 ];
 
 export default function CultivationAreaCreatePage() {

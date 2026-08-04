@@ -59,8 +59,11 @@ Hệ thống sử dụng cấu trúc JSON trả về thống nhất cho mọi AP
 - `POST /api/cultivation-areas/:id/farming-logs`: Tạo nhật ký (hỗ trợ multipart/form-data để upload ảnh lên Cloudinary).
 - `PUT` / `PATCH .../archive`: Sửa hoặc xóa mềm nhật ký.
 
-### 3.6. Weather APIs (Thời tiết)
-- `GET /api/weather/overview`: Lấy dữ liệu thời tiết (current & forecast 5 ngày) từ OpenWeatherMap kèm các gợi ý canh tác được backend sinh ra. Hỗ trợ query params `lat`, `lon`, `cultivationAreaId`.
+### 3.6. Weather APIs (Thời tiết & Khuyến cáo canh tác)
+- `GET /api/weather/forecast`: Lấy dự báo thời tiết chi tiết (thời tiết hiện tại, dự báo 5–7 ngày, chuỗi 24 giờ, chỉ số rủi ro tổng hợp `riskLevel` và danh sách khuyến cáo canh tác thông minh). Hỗ trợ query params: `cultivationAreaId`, `lat`, `lng` (từ GPS), `q`, `location`, `province`, `district`. Có cơ chế Fallback Mock data thông minh khi thiếu API key hoặc API bên ngoài lỗi, và trả về thông báo 404 thân thiện khi không tìm thấy địa danh.
+- `GET /api/weather/popular-locations`: Lấy danh mục các tỉnh thành và trung tâm nông nghiệp gợi ý.
+- `GET /api/weather/overview`: (Tương thích ngược) Lấy dữ liệu thời tiết tổng quan.
+- `GET /api/weather/area/:areaId`: (Tương thích ngược) Lấy dữ liệu thời tiết theo khu canh tác cụ thể.
 
 ### 3.7. AI Diagnosis APIs (Chẩn đoán sâu bệnh)
 - `GET /api/ai-diagnosis`: Lấy lịch sử chẩn đoán của user.

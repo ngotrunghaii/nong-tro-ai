@@ -70,6 +70,21 @@ export const createCultivationArea = async (req, res) => {
       }
     }
 
+    let finalLat = latitude !== undefined && latitude !== '' && latitude !== null ? Number(latitude) : null;
+    let finalLng = longitude !== undefined && longitude !== '' && longitude !== null ? Number(longitude) : null;
+
+    let finalCoordinates = parsedCoordinates || null;
+    if (finalLat != null && finalLng != null) {
+      finalCoordinates = { lat: finalLat, lng: finalLng };
+    } else if (finalCoordinates && finalCoordinates.lat != null && finalCoordinates.lng != null) {
+      finalLat = Number(finalCoordinates.lat);
+      finalLng = Number(finalCoordinates.lng);
+    } else {
+      finalCoordinates = { lat: null, lng: null };
+      finalLat = null;
+      finalLng = null;
+    }
+
     const cultivationAreaData = {
       user: req.user._id,
       name,
@@ -78,15 +93,15 @@ export const createCultivationArea = async (req, res) => {
       areaUnit: areaUnit || 'ha',
       plantCount: plantCount ? Number(plantCount) : null,
       location,
-      coordinates: parsedCoordinates,
+      coordinates: finalCoordinates,
       currentStage,
       startDate: startDate || null,
       expectedHarvestDate: expectedHarvestDate || null,
       waterSource: waterSource || null,
       farmingMethod: farmingMethod || null,
       note: note || '',
-      latitude: latitude !== undefined && latitude !== '' ? Number(latitude) : null,
-      longitude: longitude !== undefined && longitude !== '' ? Number(longitude) : null,
+      latitude: finalLat,
+      longitude: finalLng,
       status: 'active', // ignore req.body.status
     };
 
@@ -324,15 +339,32 @@ export const updateCultivationArea = async (req, res) => {
     if (areaUnit !== undefined) area.areaUnit = areaUnit;
     if (plantCount !== undefined) area.plantCount = plantCount === '' || plantCount === null ? null : Number(plantCount);
     if (location !== undefined) area.location = location;
-    if (parsedCoordinates !== undefined) area.coordinates = parsedCoordinates;
     if (currentStage !== undefined) area.currentStage = currentStage;
     if (startDate !== undefined) area.startDate = startDate || null;
     if (expectedHarvestDate !== undefined) area.expectedHarvestDate = expectedHarvestDate || null;
     if (waterSource !== undefined) area.waterSource = waterSource || null;
     if (farmingMethod !== undefined) area.farmingMethod = farmingMethod || null;
     if (note !== undefined) area.note = note;
-    if (latitude !== undefined) area.latitude = latitude === '' || latitude === null ? null : Number(latitude);
-    if (longitude !== undefined) area.longitude = longitude === '' || longitude === null ? null : Number(longitude);
+
+    if (latitude !== undefined || longitude !== undefined || coordinates !== undefined) {
+      let finalLat = latitude !== undefined ? (latitude === '' || latitude === null ? null : Number(latitude)) : area.latitude;
+      let finalLng = longitude !== undefined ? (longitude === '' || longitude === null ? null : Number(longitude)) : area.longitude;
+
+      let finalCoords = parsedCoordinates !== undefined ? parsedCoordinates : area.coordinates;
+      if (finalLat != null && finalLng != null) {
+        finalCoords = { lat: finalLat, lng: finalLng };
+      } else if (finalCoords && finalCoords.lat != null && finalCoords.lng != null && (finalLat == null || finalLng == null) && latitude === undefined && longitude === undefined) {
+        finalLat = Number(finalCoords.lat);
+        finalLng = Number(finalCoords.lng);
+      } else {
+        finalCoords = { lat: null, lng: null };
+        finalLat = null;
+        finalLng = null;
+      }
+      area.latitude = finalLat;
+      area.longitude = finalLng;
+      area.coordinates = finalCoords;
+    }
 
     const oldImage = area.image;
 

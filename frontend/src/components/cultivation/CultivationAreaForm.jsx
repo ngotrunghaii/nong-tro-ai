@@ -1,5 +1,16 @@
-import React from 'react';
-import { MapPin, Navigation } from 'lucide-react';
+import React, { useState } from 'react';
+import {
+  MapPin,
+  LocateFixed,
+  Loader2,
+  CheckCircle2,
+  AlertCircle,
+  ChevronDown,
+  ChevronUp,
+  Sliders,
+  X,
+  RefreshCw,
+} from 'lucide-react';
 
 /* ── Reusable form primitives ────────────────────────────────────────── */
 
@@ -54,7 +65,66 @@ function FormSelect({ id, value, onChange, children }) {
  *   errors     – { field: errorString }
  */
 export default function CultivationAreaForm({ formData, onChange, errors }) {
+  const [isLocating, setIsLocating] = useState(false);
+  const [geoError, setGeoError] = useState(null);
+  const [showAdvancedCoords, setShowAdvancedCoords] = useState(false);
+
   const handle = (field) => (e) => onChange(field, e.target.value);
+
+  // Xử lý lấy vị trí GPS tự động từ trình duyệt
+  const handleGetCurrentLocation = () => {
+    setGeoError(null);
+
+    if (!navigator.geolocation) {
+      setGeoError('Trình duyệt của bạn không hỗ trợ định vị GPS.');
+      return;
+    }
+
+    setIsLocating(true);
+
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        setIsLocating(false);
+        const lat = parseFloat(position.coords.latitude.toFixed(6));
+        const lng = parseFloat(position.coords.longitude.toFixed(6));
+        onChange('latitude', lat);
+        onChange('longitude', lng);
+      },
+      (error) => {
+        setIsLocating(false);
+        console.warn('Lỗi định vị Geolocation:', error);
+        if (error.code === 1) {
+          setGeoError('Bạn chưa cấp quyền vị trí trên trình duyệt. Vui lòng cho phép quyền vị trí hoặc tiếp tục lưu bằng địa chỉ văn bản.');
+        } else if (error.code === 2) {
+          setGeoError('Tín hiệu định vị không khả dụng. Bạn có thể lưu bằng địa chỉ văn bản.');
+        } else if (error.code === 3) {
+          setGeoError('Quá thời gian lấy vị trí. Vui lòng bấm thử lại.');
+        } else {
+          setGeoError('Không thể lấy vị trí hiện tại. Vui lòng nhập địa chỉ bên dưới.');
+        }
+      },
+      {
+        enableHighAccuracy: true,
+        timeout: 10000,
+        maximumAge: 60000,
+      }
+    );
+  };
+
+  // Xóa tọa độ GPS
+  const handleClearLocation = () => {
+    onChange('latitude', '');
+    onChange('longitude', '');
+    setGeoError(null);
+  };
+
+  const hasCoordinates =
+    formData.latitude !== '' &&
+    formData.latitude !== null &&
+    formData.latitude !== undefined &&
+    formData.longitude !== '' &&
+    formData.longitude !== null &&
+    formData.longitude !== undefined;
 
   return (
     <div className="space-y-6">
@@ -90,6 +160,11 @@ export default function CultivationAreaForm({ formData, onChange, errors }) {
               <option value="rice">Lúa</option>
               <option value="cassava">Mì / sắn</option>
               <option value="corn">Bắp</option>
+              <option value="coffee">Cà phê</option>
+              <option value="pepper">Hồ tiêu</option>
+              <option value="vegetable">Rau màu</option>
+              <option value="fruit">Cây ăn trái khác</option>
+              <option value="other">Cây trồng khác</option>
             </FormSelect>
             <ErrorMsg msg={errors.cropType} />
           </div>
@@ -118,8 +193,8 @@ export default function CultivationAreaForm({ formData, onChange, errors }) {
               value={formData.areaUnit}
               onChange={handle('areaUnit')}
             >
-              <option value="ha">ha</option>
-              <option value="m2">m²</option>
+              <option value="ha">ha (Hécta)</option>
+              <option value="m2">m² (Mét vuông)</option>
             </FormSelect>
           </div>
 
@@ -131,68 +206,152 @@ export default function CultivationAreaForm({ formData, onChange, errors }) {
               min="0"
               value={formData.plantCount}
               onChange={handle('plantCount')}
-              placeholder="Nhập số lượng cây nếu có"
+              placeholder="Ví dụ: 120"
             />
             <p className="mt-1 text-[11px] text-slate-400">
-              Dùng cho cây lâu năm như sầu riêng
+              Dùng cho cây lâu năm (sầu riêng, mít...)
             </p>
           </div>
         </div>
 
-        {/* Row: Địa điểm + Tọa độ */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 mb-5">
+        {/* Row: Địa điểm & Tích hợp GPS thông minh */}
+        <div className="mb-5 space-y-3">
           <div>
-            <Label required>Địa điểm</Label>
+            <div className="flex items-center justify-between mb-1.5">
+              <Label required>Địa điểm khu canh tác</Label>
+              {/* Nút bấm dùng vị trí hiện tại */}
+              <button
+                type="button"
+                onClick={handleGetCurrentLocation}
+                disabled={isLocating}
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 hover:text-emerald-800 bg-emerald-50 hover:bg-emerald-100/80 px-2.5 py-1 rounded-lg border border-emerald-200/80 transition disabled:opacity-60 disabled:cursor-not-allowed"
+              >
+                {isLocating ? (
+                  <>
+                    <Loader2 size={13} className="animate-spin text-emerald-600" />
+                    <span>Đang dò GPS...</span>
+                  </>
+                ) : (
+                  <>
+                    <LocateFixed size={13} className="text-emerald-600" />
+                    <span>Dùng vị trí hiện tại</span>
+                  </>
+                )}
+              </button>
+            </div>
+
             <div className="relative">
-              <MapPin size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+              <MapPin size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
               <input
                 id="field-location"
                 type="text"
                 value={formData.location}
                 onChange={handle('location')}
-                placeholder="Ví dụ: Ấp Tân Lợi, xã Tân Bình, huyện..."
-                className="w-full border border-slate-200 rounded-lg pl-9 pr-3 py-2.5 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-400 focus:border-transparent transition"
+                placeholder="Ví dụ: Ấp Tân Lợi, xã Tân Bình, huyện Tân Châu, tỉnh Tây Ninh"
+                className="w-full border border-slate-200 rounded-xl pl-9 pr-3 py-2.5 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-400 focus:border-transparent transition"
               />
             </div>
             <ErrorMsg msg={errors.location} />
           </div>
 
-          <div>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <Label>Vĩ độ</Label>
-                <FormInput
-                  id="field-latitude"
-                  type="number"
-                  step="any"
-                  value={formData.latitude !== undefined && formData.latitude !== null ? formData.latitude : ''}
-                  onChange={handle('latitude')}
-                  placeholder="Ví dụ: 11.31"
-                />
-                <ErrorMsg msg={errors.latitude} />
+          {/* Trạng thái đã lấy GPS thành công */}
+          {hasCoordinates && (
+            <div className="flex items-center justify-between p-3 rounded-xl bg-emerald-50/80 border border-emerald-200/80 text-emerald-900 text-xs">
+              <div className="flex items-center gap-2">
+                <CheckCircle2 size={15} className="text-emerald-600 shrink-0" />
+                <span>
+                  Đã tự động định vị tọa độ GPS: <strong className="font-mono font-semibold">{formData.latitude}, {formData.longitude}</strong>
+                </span>
               </div>
-              <div>
-                <Label>Kinh độ</Label>
-                <div className="flex gap-2">
-                  <FormInput
-                    id="field-longitude"
-                    type="number"
-                    step="any"
-                    value={formData.longitude !== undefined && formData.longitude !== null ? formData.longitude : ''}
-                    onChange={handle('longitude')}
-                    placeholder="Ví dụ: 106.08"
-                  />
-                  <button
-                    type="button"
-                    title="Lấy vị trí hiện tại (chỉ UI)"
-                    className="shrink-0 w-10 h-10 flex items-center justify-center border border-slate-200 rounded-lg text-slate-500 hover:bg-slate-50 hover:text-emerald-600 transition"
-                  >
-                    <Navigation size={16} />
-                  </button>
-                </div>
-                <ErrorMsg msg={errors.longitude} />
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={handleGetCurrentLocation}
+                  disabled={isLocating}
+                  title="Định vị lại"
+                  className="p-1 hover:bg-emerald-200/60 rounded text-emerald-700 transition"
+                >
+                  <RefreshCw size={13} />
+                </button>
+                <button
+                  type="button"
+                  onClick={handleClearLocation}
+                  title="Xóa tọa độ"
+                  className="p-1 hover:bg-rose-100 rounded text-rose-600 transition"
+                >
+                  <X size={14} />
+                </button>
               </div>
             </div>
+          )}
+
+          {/* Thông báo lỗi GPS thân thiện */}
+          {geoError && (
+            <div className="flex items-start gap-2 p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs">
+              <AlertCircle size={15} className="text-amber-600 shrink-0 mt-0.5" />
+              <div className="flex-1">
+                <span>{geoError}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setGeoError(null)}
+                className="text-amber-600 hover:text-amber-800 font-bold ml-1"
+              >
+                ✕
+              </button>
+            </div>
+          )}
+
+          {/* Tùy chọn nâng cao: Tọa độ GPS (Collapsible) */}
+          <div className="pt-1">
+            <button
+              type="button"
+              onClick={() => setShowAdvancedCoords(!showAdvancedCoords)}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-800 transition py-1"
+            >
+              <Sliders size={13} className="text-slate-400" />
+              <span>Tùy chọn nâng cao (Tọa độ tự động)</span>
+              {showAdvancedCoords ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+            </button>
+
+            {showAdvancedCoords && (
+              <div className="mt-2.5 p-4 bg-slate-50 border border-slate-200/80 rounded-2xl space-y-3">
+                <p className="text-xs text-slate-500 leading-relaxed">
+                  Tọa độ địa lý giúp hệ thống cung cấp dữ liệu thời tiết và khuyến cáo canh tác chính xác hơn. Bạn không cần phải nhập thủ công nếu đã bấm nút <em>"Dùng vị trí hiện tại"</em>.
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-600 mb-1">
+                      Vĩ độ (Latitude) - Tự động
+                    </label>
+                    <FormInput
+                      id="field-latitude"
+                      type="number"
+                      step="any"
+                      value={formData.latitude !== undefined && formData.latitude !== null ? formData.latitude : ''}
+                      onChange={handle('latitude')}
+                      placeholder="Tự động cập nhật qua GPS (VD: 11.31)"
+                    />
+                    <ErrorMsg msg={errors.latitude} />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-600 mb-1">
+                      Kinh độ (Longitude) - Tự động
+                    </label>
+                    <FormInput
+                      id="field-longitude"
+                      type="number"
+                      step="any"
+                      value={formData.longitude !== undefined && formData.longitude !== null ? formData.longitude : ''}
+                      onChange={handle('longitude')}
+                      placeholder="Tự động cập nhật qua GPS (VD: 106.08)"
+                    />
+                    <ErrorMsg msg={errors.longitude} />
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         </div>
 
@@ -206,18 +365,18 @@ export default function CultivationAreaForm({ formData, onChange, errors }) {
               onChange={handle('currentStage')}
             >
               <option value="">Chọn giai đoạn</option>
-              <option value="planning">Chuẩn bị</option>
-              <option value="seedling">Ươm giống</option>
-              <option value="growing">Sinh trưởng</option>
-              <option value="flowering">Ra hoa</option>
+              <option value="planning">Chuẩn bị đất / giống</option>
+              <option value="seedling">Ươm cây con</option>
+              <option value="growing">Sinh trưởng mạnh</option>
+              <option value="flowering">Ra hoa / Đậu trái</option>
               <option value="harvesting">Thu hoạch</option>
-              <option value="completed">Kết thúc vụ</option>
+              <option value="completed">Kết thúc vụ mùa</option>
             </FormSelect>
             <ErrorMsg msg={errors.currentStage} />
           </div>
 
           <div>
-            <Label>Ngày bắt đầu</Label>
+            <Label>Ngày bắt đầu vụ</Label>
             <FormInput
               id="field-startDate"
               type="date"
@@ -247,7 +406,7 @@ export default function CultivationAreaForm({ formData, onChange, errors }) {
         {/* Row: Nguồn nước + Phương pháp */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 mb-5">
           <div>
-            <Label>Nguồn nước</Label>
+            <Label>Nguồn nước tưới</Label>
             <FormSelect
               id="field-waterSource"
               value={formData.waterSource}
@@ -257,7 +416,7 @@ export default function CultivationAreaForm({ formData, onChange, errors }) {
               <option value="rain">Nước mưa</option>
               <option value="well">Giếng khoan</option>
               <option value="canal">Kênh / mương</option>
-              <option value="river">Sông</option>
+              <option value="river">Sông / suối</option>
               <option value="tap">Nước máy</option>
               <option value="other">Khác</option>
             </FormSelect>
@@ -273,9 +432,9 @@ export default function CultivationAreaForm({ formData, onChange, errors }) {
               <option value="">Chọn phương pháp</option>
               <option value="traditional">Truyền thống</option>
               <option value="organic">Hữu cơ</option>
-              <option value="vietgap">VietGAP</option>
+              <option value="vietgap">VietGAP / GlobalGAP</option>
               <option value="hydroponic">Thủy canh</option>
-              <option value="greenhouse">Nhà kính</option>
+              <option value="greenhouse">Nhà màng / Nhà kính</option>
               <option value="other">Khác</option>
             </FormSelect>
           </div>
@@ -283,7 +442,7 @@ export default function CultivationAreaForm({ formData, onChange, errors }) {
 
         {/* Ghi chú */}
         <div>
-          <Label>Ghi chú</Label>
+          <Label>Ghi chú thêm</Label>
           <div className="relative">
             <textarea
               id="field-note"
@@ -291,7 +450,7 @@ export default function CultivationAreaForm({ formData, onChange, errors }) {
               onChange={handle('note')}
               rows={4}
               maxLength={500}
-              placeholder="Ghi chú thêm về khu canh tác, đặc điểm đất, lưu ý..."
+              placeholder="Ghi chú thêm về đặc điểm đất đai, giống cây, hệ thống tưới..."
               className="w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-400 focus:border-transparent transition resize-none"
             />
             <span className="absolute bottom-2 right-3 text-[11px] text-slate-400 select-none">

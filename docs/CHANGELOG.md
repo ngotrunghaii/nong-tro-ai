@@ -59,16 +59,77 @@ DÃ¹ng khi thÃªm má»›i:
 * Component má»›i.
 * TÃ­nh nÄƒng má»›i.
 
+# CHANGELOG - NÃ´ng Trá»£ AI
+
+## 1. ThÃ´ng tin tÃ i liá»‡u
+
+### TÃªn há»‡ thá»‘ng
+
+**NÃ´ng Trá»£ AI**
+
+### TÃªn Ä‘á»  tÃ i
+
+**Thiáº¿t káº¿ vÃ  xÃ¢y dá»±ng há»‡ thá»‘ng web há»— trá»£ quáº£n lÃ½ canh tÃ¡c cho há»™ nÃ´ng dÃ¢n Ä‘a cÃ¢y trá»“ng**
+
+### Má»¥c Ä‘Ã­ch
+
+TÃ i liá»‡u nÃ y dÃ¹ng Ä‘á»ƒ ghi láº¡i lá»‹ch sá»­ thay Ä‘á»•i cá»§a dá»± Ã¡n trong quÃ¡ trÃ¬nh phÃ¡t triá»ƒn.
+
+Má»—i thay Ä‘á»•i quan trá» ng vá»  tÃ i liá»‡u, kiáº¿n trÃºc, database, API, giao diá»‡n, backend, frontend, kiáº¿m thá»­ hoáº·c triá»ƒn khai Ä‘á» u cáº§n Ä‘Æ°á»£c ghi nháº­n táº¡i Ä‘Ã¢y.
+
+---
+
+## 2. Quy Æ°á»›c ghi changelog
+
+Má»—i láº§n cáº­p nháº­t nÃªn ghi theo máº«u:
+
+```md
+## [NgÃ y] - TÃªn thay Ä‘á»•i
+
+### Added
+- Ná»™i dung má»›i Ä‘Æ°á»£c thÃªm.
+
+### Changed
+- Ná»™i dung Ä‘Ã£ Ä‘Æ°á»£c thay Ä‘á»•i.
+
+### Fixed
+- Lá»—i Ä‘Ã£ Ä‘Æ°á»£c sá»­a.
+
+### Removed
+- Ná»™i dung Ä‘Ã£ bá»‹ loáº¡i bá» .
+
+### Notes
+- Ghi chÃº thÃªm náº¿u cÃ³.
+```
+
+KhÃ´ng báº¯t buá»™c má»¥c nÃ o cÅ©ng pháº£i cÃ³. Chá»‰ ghi má»¥c phÃ¹ há»£p vá»›i thay Ä‘á»•i thá»±c táº¿.
+
+---
+
+## 3. Ã  nghÄ©a cÃ¡c nhÃ³m thay Ä‘á»•i
+
+### Added
+
+DÃ¹ng khi thÃªm má»›i:
+
+* TÃ i liá»‡u má»›i.
+* Module má»›i.
+* API má»›i.
+* Database model má»›i.
+* Trang giao diá»‡n má»›i.
+* Component má»›i.
+* TÃ­nh nÄƒng má»›i.
+
 ### Changed
 
 DÃ¹ng khi chá»‰nh sá»­a:
 
 * Cáº­p nháº­t yÃªu cáº§u.
-* Äá»•i cáº¥u trÃºc API.
-* Äá»•i field database.
-* Äá»•i layout UI.
+* Ä á»•i cáº¥u trÃºc API.
+* Ä á»•i field database.
+* Ä á»•i layout UI.
 * Cáº£i tiáº¿n logic.
-* Äiá»u chá»‰nh ná»™i dung tÃ i liá»‡u.
+* Ä iá» u chá»‰nh ná»™i dung tÃ i liá»‡u.
 
 ### Fixed
 
@@ -78,13 +139,13 @@ DÃ¹ng khi sá»­a lá»—i:
 * Lá»—i backend.
 * Lá»—i validate.
 * Lá»—i tÃ­nh toÃ¡n.
-* Lá»—i phÃ¢n quyá»n.
+* Lá»—i phÃ¢n quyá» n.
 * Lá»—i giao diá»‡n.
 * Lá»—i tÃ i liá»‡u sai thÃ´ng tin.
 
 ### Removed
 
-DÃ¹ng khi loáº¡i bá»:
+DÃ¹ng khi loáº¡i bá» :
 
 * Chá»©c nÄƒng khÃ´ng cÃ²n dÃ¹ng.
 * Field khÃ´ng cáº§n thiáº¿t.
@@ -96,12 +157,45 @@ DÃ¹ng khi loáº¡i bá»:
 
 DÃ¹ng khi liÃªn quan Ä‘áº¿n báº£o máº­t:
 
-* Sá»­a lá»—i phÃ¢n quyá»n.
+* Sá»­a lá»—i phÃ¢n quyá» n.
 * áº¨n dá»¯ liá»‡u nháº¡y cáº£m.
 
 * KhÃ´ng commit file `.env`.
 * ThÃªm middleware xÃ¡c thá»±c.
-* ThÃªm kiá»ƒm tra quyá»n sá»Ÿ há»¯u dá»¯ liá»‡u.
+* ThÃªm kiá»ƒm tra quyá» n sá»Ÿ há»¯u dá»¯ liá»‡u.
+
+---
+
+## [2026-08-04] - Hoàn thiện P2: Dự báo thời tiết, Khuyến cáo canh tác & Tối ưu trải nghiệm chọn vị trí (UX)
+
+### Added
+- Backend: Tạo module phân tích khí tượng & khuyến cáo canh tác nông nghiệp `backend/src/services/weatherAdvisoryService.js` với 5 quy tắc thực tế (mưa to, nắng gắt, ẩm độ cao, gió mạnh, thuận lợi canh tác) và tự động tính `riskLevel`.
+- Backend: Mở rộng từ điển tọa độ `VIETNAM_PROVINCE_COORDINATES` bao phủ 63 tỉnh thành và các huyện thị nông nghiệp trọng điểm (Tân Châu, Cai Lậy, Buôn Ma Thuột, Bảo Lộc, Cẩm Mỹ, Chư Sê, Bù Đăng, Chợ Mới...).
+- Backend: Cải tiến thuật toán Geocoding không dấu và xử lý thông điệp 404 thân thiện: *"Không tìm thấy thời tiết cho khu vực này, vui lòng chọn địa điểm khác."*
+- Backend: Cung cấp endpoint mới `GET /api/weather/forecast` và `GET /api/weather/popular-locations`.
+- Frontend: Nâng cấp trải nghiệm chọn vị trí thời tiết thân thiện tuyệt đối với bà con nông dân (Loại bỏ hoàn toàn việc nhập tọa độ lat/lng):
+  - **Chế độ 1: 🌾 Khu canh tác của tôi**: Chọn nhanh từ danh sách khu vườn đã lưu, tự động lấy địa chỉ vườn.
+  - **Chế độ 2: 📍 Vị trí hiện tại (GPS)**: 1-click lấy tọa độ GPS từ trình duyệt, có thông báo hướng dẫn dễ hiểu khi bị từ chối quyền vị trí.
+  - **Chế độ 3: 🔍 Chọn / Tìm địa phương**: Dropdown 63 Tỉnh/Thành + Ô tìm kiếm địa danh bất kỳ (Huyện/Xã/Tỉnh) + Các nhãn bấm nhanh vùng trọng điểm.
+  - **Tự động lưu & khôi phục**: Ghi nhớ lựa chọn gần nhất vào `localStorage` để tự động tải khi mở lại trang.
+- Frontend: Cung cấp thẻ thời tiết hôm nay chi tiết, lưới dự báo 5–7 ngày kèm gợi ý ngắn gọn, biểu đồ Recharts xu hướng nhiệt độ/mưa, và danh sách khuyến cáo canh tác kèm checklist hành động.
+
+### Changed
+- Docs: Cập nhật `docs/API_SPEC.md` bổ sung endpoint `/api/weather/forecast` và `/api/weather/popular-locations`.
+
+---
+
+## [2026-08-02] - Sửa lỗi lọc khu canh tác khi xuất PDF/Excel và tối ưu phân trang PDF
+
+### Fixed
+- Frontend: Sửa lỗi khi lọc một khu canh tác cụ thể trên giao diện `/reports` nhưng file PDF/Excel vẫn xuất ra toàn bộ dữ liệu. `prepareExportData` và `reportNormalizer.js` hiện lọc chặt chẽ theo `cultivationAreaId` cho cả danh sách khu canh tác, khoản chi phí và đợt thu hoạch.
+- Frontend: Khắc phục triệt để lỗi ngắt trang PDF bị cắt bảng ở trang 2 hoặc đẩy chữ ký sang trang trống:
+  - Tối ưu kích thước dòng và khoảng cách trong `ReportPrintTemplate.jsx`.
+  - Thiết kế thuật toán phân trang động: nếu dữ liệu ngắn (<= 10 dòng) sẽ gom vừa vặn trong 2 trang A4 chuẩn; nếu dữ liệu dài sẽ tách sang 3 trang có lặp lại đầy đủ Header bảng `<thead>` cho Bảng Chi phí và Bảng Thu hoạch.
+  - Khối lưu ý và chữ ký 2 bên luôn được bố trí gắn liền với phần kết luận, loại bỏ hoàn toàn tình trạng trang trắng thừa.
+
+### Changed
+- Frontend: Cải thiện `reportNormalizer.js` để tự động tính toán lại tổng thu, tổng chi, lợi nhuận ròng, tỷ trọng chi phí và sản lượng riêng cho khu canh tác được chọn.
 
 ---
 
@@ -681,27 +775,49 @@ DÃ¹ng khi liÃªn quan Ä‘áº¿n báº£o máº­t:
 - Bá»™ lá»c 4 Ä‘iá»u kiá»‡n: Khu canh tÃ¡c, Loáº¡i hoáº¡t Ä‘á»™ng, Tá»« ngÃ y, Äáº¿n ngÃ y.
 - Sidebar: Äá»•i "Nháº­t kÃ½" thÃ nh "Nháº­t kÃ½ canh tÃ¡c", path `#` â†’ `/farming-logs`.
 - Badge mÃ u theo loáº¡i hoáº¡t Ä‘á»™ng: BÃ³n phÃ¢n (xanh lÃ¡), TÆ°á»›i nÆ°á»›c (xanh dÆ°Æ¡ng), Phun thuá»‘c (cam), Kiá»ƒm tra sÃ¢u bá»‡nh (Ä‘á»), LÃ m cá» (tÃ­m), Thu hoáº¡ch (emerald), Ghi chÃº/KhÃ¡c (xÃ¡m).
-- Responsive: Desktop â€” báº£ng trÃ¡i, form bÃªn pháº£i khi má»Ÿ; mÃ n hÃ¬nh nhá» â€” form xuá»‘ng dÆ°á»›i.
+- Component `FarmingLogForm.jsx` táº¡i `frontend/src/components/farming-logs/`: panel form bÃªn pháº£i gá»“m chá» n khu canh tÃ¡c, grid loáº¡i hoáº¡t Ä‘á»™ng dáº¡ng button mÃ u, ngÃ y thá»±c hiá»‡n, ná»™i dung, ngÆ°á» i thá»±c hiá»‡n, khu upload áº£nh placeholder, ghi chÃº.
+- Bá»™ lá» c 4 Ä‘iá» u kiá»‡n: Khu canh tÃ¡c, Loáº¡i hoáº¡t Ä‘á»™ng, Tá»« ngÃ y, Ä áº¿n ngÃ y.
+- Sidebar: Ä á»•i "Nháº­t kÃ½" thÃ nh "Nháº­t kÃ½ canh tÃ¡c", path `#` â†’ `/farming-logs`.
+- Badge mÃ u theo loáº¡i hoáº¡t Ä‘á»™ng: BÃ³n phÃ¢n (xanh lÃ¡), TÆ°á»›i nÆ°á»›c (xanh dÆ°Æ¡ng), Phun thuá»‘c (cam), Kiá»ƒm tra sÃ¢u bá»‡nh (Ä‘á» ), LÃ m cá»  (tÃ­m), Thu hoáº¡ch (emerald), Ghi chÃº/KhÃ¡c (xÃ¡m).
+- Responsive: Desktop â€” báº£ng trÃ¡i, form bÃªn pháº£i khi má»Ÿ; mÃ n hÃ¬nh nhá»  â€” form xuá»‘ng dÆ°á»›i.
 
 ### Notes
-- ChÆ°a gá»i API backend. Táº¥t cáº£ dá»¯ liá»‡u lÃ  mock/local.
+- ChÆ°a gá» i API backend. Táº¥t cáº£ dá»¯ liá»‡u lÃ  mock/local.
 - Upload áº£nh chá»‰ lÃ  placeholder, chÆ°a káº¿t ná»‘i Cloudinary.
-- NÃºt Sá»­a hiá»‡n táº¡i chá»‰ log console, chá» ná»‘i API tháº­t.
+- NÃºt Sá»­a hiá»‡n táº¡i chá»‰ log console, chá»  ná»‘i API tháº­t.
+- Form ghi nháº­t kÃ½ bÃªn pháº£i chÆ°a submit tháº­t â€” sáº½ ná»‘i API á»Ÿ bÆ°á»›c tiáº¿p theo.
 
 ---
 
-## [2026-06-22] - ThÃªm sá»­a vÃ  xÃ³a má»m thu hoáº¡ch trÃªn trang Chi phÃ­ & Thu hoáº¡ch.
+## [2026-07-06] - Gia cố ổn định module Chẩn đoán AI
+
+### Fixed
+- Bổ sung validation khu canh tác, xử lý lỗi Gemini/Cloudinary và fallback thân thiện khi dịch vụ AI không khả dụng, tránh hiển thị raw error ra giao diện.
+
+## [2026-08-02] - Nâng cấp toàn diện xuất Báo cáo PDF & Excel chuẩn Doanh nghiệp
+
+### Added
+- Thêm `reportNormalizer.js` đồng bộ và chuẩn hóa dữ liệu báo cáo giữa UI, PDF và Excel.
+- Phân trang độc lập theo chuẩn khổ in A4 (Multi-page container 794x1123px) cho template in PDF `ReportPrintTemplate.jsx`.
+
+### Changed
+- Nâng cấp `exportReportPdf.js`: Chụp canvas theo từng trang A4 riêng biệt, lặp lại header bảng ở mỗi trang, cố định footer số trang (Trang X/N) và khối chữ ký xác nhận ngay ngắn ở trang kết luận, loại bỏ triệt để hiện tượng ngắt đôi bảng hoặc trang 3 bị trống.
+- Nâng cấp `exportReportExcel.js`:
+  - Sheet `01_Tong_quan`: Thiết kế dạng Executive Dashboard với các Block/Card KPI nổi bật (Doanh thu, Chi phí, Lợi nhuận ròng tự đổi màu theo trạng thái lãi/lỗ), Hộp nhận xét điều hành (Executive Briefing), Bảng tóm tắt chỉ tiêu kinh tế và Bảng cơ cấu chi phí.
+  - Các Sheet chi tiết (`02_Khu_canh_tac`, `03_Chi_phi`, `04_Thu_hoach`): Bổ sung dòng Total Row chắc chắn với cả công thức `=SUM(...)` và giá trị tính sẵn (pre-calculated result), hiển thị số liệu tức thì trên mọi phần mềm đọc Excel/Google Sheets.
+
+### Fixed
+- Sửa triệt để lỗi Hook violation (White screen) trên trang Reports và khắc phục vấn đề màu CSS không tương thích trong html2canvas.
+
+---
+
+## [2026-06-22] - ThÃªm sá»­a vÃ  xÃ³a má» m thu hoáº¡ch trÃªn trang Chi phÃ­ & Thu hoáº¡ch.
 
 
 ### Added
 - Backend: `PUT /api/cultivation-areas/:cultivationAreaId/harvests/:harvestId` â€” cáº­p nháº­t thu hoáº¡ch.
-- Backend: `PATCH /api/cultivation-areas/:cultivationAreaId/harvests/:harvestId/archive` â€” xÃ³a má»m thu hoáº¡ch.
+- Backend: `PATCH /api/cultivation-areas/:cultivationAreaId/harvests/:harvestId/archive` â€” xÃ³a má» m thu hoáº¡ch.
 - Frontend: Báº£ng Thu hoáº¡ch cÃ³ nÃºt Sá»­a (bÃºt chÃ¬) vÃ  XÃ³a (thÃ¹ng rÃ¡c) xuáº¥t hiá»‡n khi hover tá»«ng dÃ²ng.
-- NÃºt Sá»­a má»Ÿ láº¡i `HarvestFormModal` vá»›i tiÃªu Ä‘á» "Sá»­a thu hoáº¡ch", form Ä‘iá»n sáºµn dá»¯ liá»‡u cÅ©, nÃºt Submit Ä‘á»•i thÃ nh "Cáº­p nháº­t thu hoáº¡ch".
-- NÃºt XÃ³a hiá»‡n há»™p confirm thÃ¢n thiá»‡n, gá»i PATCH archive rá»“i reload báº£ng vÃ  stats.
-
----
-
 ## [2026-06-21] - ThÃªm sá»­a vÃ  xÃ³a má»m chi phÃ­ trÃªn trang Chi phÃ­ & Thu hoáº¡ch.
 
 ### Added
@@ -949,17 +1065,39 @@ DÃ¹ng khi liÃªn quan Ä‘áº¿n báº£o máº­t:
 - Cáº­p nháº­t `frontend/src/pages/CultivationAreaListPage.jsx` sá»­ dá»¥ng hook `useEffect` vÃ  `apiClient` Ä‘á»ƒ fetch dá»¯ liá»‡u thay vÃ¬ dÃ¹ng `MOCK_AREAS`.
 - Hiá»ƒn thá»‹ Ä‘Ãºng cÃ¡c tráº¡ng thÃ¡i "Loading", bÃ¡o lá»—i (bao gá»“m lá»—i 401 Session vÃ  lá»—i Network), vÃ  mÃ n hÃ¬nh Empty State thÃ¢n thiá»‡n náº¿u chÆ°a cÃ³ khu canh tÃ¡c.
 - Tá»± Ä‘á»™ng fallback áº£nh náº¿u khÃ´ng cÃ³ áº£nh táº£i lÃªn qua Cloudinary.
-- Cáº­p nháº­t `CultivationAreaCard.jsx` hiá»ƒn thá»‹ Ä‘Ãºng tiáº¿ng Viá»‡t cho CÃ¢y trá»“ng, Giai Ä‘oáº¡n hiá»‡n táº¡i, vÃ  bá»• sung dÃ²ng hiá»ƒn thá»‹ thÃ´ng tin nÃ¢ng cao (NgÃ y báº¯t Ä‘áº§u, Thu hoáº¡ch dá»± kiáº¿n, Sá»‘ lÆ°á»£ng cÃ¢y).
+- Cáº­p nháº­t `CultivationAreaCard.jsx` hiá»ƒn thá»‹ Ä‘Ãºng tiáº¿ng Viá»‡t cho CÃ¢y trá»“ng, Giai Ä‘oáº¡n hiá»‡n táº¡i, Tài liệu này giúp dự án dễ theo dõi, dễ review và dễ trình bày trong quá trình bảo vệ đồ án tốt nghiệp.
 
----
+## [2026-07-06] - Sửa lỗi Cast to ObjectId trong Chẩn đoán AI
 
-## [2026-06-14] - ThÃªm API láº¥y danh sÃ¡ch khu canh tÃ¡c theo user Ä‘Äƒng nháº­p.
+### Fixed
+- Chỉnh sửa dropdown chọn khu canh tác trong trang Chẩn đoán AI gửi ObjectId hợp lệ thay vì tên khu.
+- Thêm validation ObjectId trong `aiDiagnosisController` để tránh lỗi CastError khi lưu database.
+
+## [2026-07-06] - Gia cố ổn định module Chẩn đoán AI
+
+### Fixed
+- Bổ sung validation khu canh tác, xử lý lỗi Gemini/Cloudinary và fallback thân thiện khi dịch vụ AI không khả dụng, tránh hiển thị raw error ra giao diện.
+
+## [2026-07-07] - Thiết kế lại toàn diện Báo cáo Xuất bản PDF và Excel theo chuẩn Doanh nghiệp
 
 ### Added
-- ThÃªm logic `getCultivationAreas` xá»­ lÃ½ API `GET /api/cultivation-areas`.
-- Há»— trá»£ phÃ¢n trang (`page`, `limit`), sáº¯p xáº¿p (`sort`), tÃ¬m kiáº¿m theo tÃªn hoáº·c Ä‘á»‹a Ä‘iá»ƒm (`search`), lá»c theo tráº¡ng thÃ¡i (`status`, `cropType`, `currentStage`).
-- Tráº£ vá» format chuáº©n bao gá»“m data `items` vÃ  `pagination`.
-- Báº£o máº­t tráº£ vá» Ä‘Ãºng data cá»§a ngÆ°á»i dÃ¹ng thÃ´ng qua Token (áº©n Ä‘i cÃ¡c báº£n ghi Ä‘Ã£ archived máº·c Ä‘á»‹nh).
+- Thêm module `reportNormalizer.js` để đồng bộ và chuẩn hóa dữ liệu báo cáo (chỉ số tài chính, ROI, Margin, đánh giá/khuyến nghị tự động, phân loại cây trồng, giai đoạn mùa vụ).
+- Xuất Excel đa sheet chuyên nghiệp với `exceljs`:
+  - `01_Tong_quan`: Dashboard chỉ số tài chính, KPI sản xuất, nhận xét điều hành tự động, bảng cơ cấu chi phí.
+  - `02_Khu_canh_tac`: Bảng danh sách các khu canh tác, quy đổi diện tích m², giai đoạn mùa vụ và trạng thái.
+  - `03_Chi_phi`: Danh sách chi tiết các khoản chi, định dạng tiền tệ VNĐ, công thức tính tổng `=SUM(...)`.
+  - `04_Thu_hoach`: Chi tiết các đợt thu hoạch, sản lượng, đơn giá, doanh thu, công thức tính tổng doanh thu `=SUM(...)`.
+  - Hỗ trợ freeze header row, auto-filter, auto-fit độ rộng cột, zebra-striping và màu sắc nhận diện thương hiệu Nông Trợ AI.
+
+### Changed
+- Thiết kế lại toàn bộ template PDF `ReportPrintTemplate.jsx`:
+  - Header thương hiệu Nông Trợ AI, mã báo cáo, thông tin người xuất và kỳ báo cáo.
+  - Khối KPI tổng quan điều hành (Doanh thu, Chi phí, Lợi nhuận ròng, Tỷ suất lợi nhuận, ROI, Sản lượng).
+  - Khối nhận xét tự động & khuyến nghị vận hành dựa trên kết quả mùa vụ.
+  - Bảng danh mục khu canh tác, bảng cơ cấu chi phí & chi tiết khoản chi, bảng chi tiết các đợt thu hoạch.
+  - Khối chữ ký xác nhận của Người lập và Người kiểm tra / Quản lý HTX.
+  - Áp dụng 100% inline CSS tương thích hoàn hảo với `html2canvas`, giải quyết triệt để lỗi màu `oklch` và lỗi trắng trang.
+- Nâng cấp `ReportsPage.jsx` tự động truy vấn danh sách giao dịch chi tiết đầy đủ khi xuất báo cáo kèm trạng thái loading spinner.
 
 ---
 
@@ -1302,3 +1440,23 @@ TÃ i liá»‡u nÃ y giÃºp dá»± Ã¡n dá»… theo dÃµi, dá»… re
 ### Fixed
 - Bổ sung validation khu canh tác, xử lý lỗi Gemini/Cloudinary và fallback thân thiện khi dịch vụ AI không khả dụng, tránh hiển thị raw error ra giao diện.
 
+
+## [2026-08-04] - Cải thiện UX form Thêm/Chỉnh sửa khu canh tác
+
+### Changed
+- Ẩn ô nhập Vĩ độ / Kinh độ thủ công khỏi giao diện chính của form tạo/sửa khu canh tác.
+- Tích hợp nút bấm "Dùng vị trí hiện tại" sử dụng Browser Geolocation API để tự động lấy tọa độ GPS cho khu vườn.
+- Thêm mục Accordion/Collapsible "Tùy chọn nâng cao (Tọa độ tự động)" chỉ phục vụ xem/tinh chỉnh, hoàn toàn không bắt buộc.
+- Cập nhật tóm tắt thông tin CultivationFormSummary hiển thị trực quan trạng thái định vị.
+- Đảm bảo backend xử lý tọa độ linh hoạt, đồng bộ trường latitude/longitude và coordinates, cho phép tạo/sửa khu canh tác chỉ với địa chỉ văn bản thân thiện.
+
+## [2026-08-04] - Tích hợp vị trí Khu Canh Tác vào Module Thời Tiết
+
+### Added
+- Thêm thanh trạng thái trực quan trên trang Thời tiết: hiển thị rõ ràng khu canh tác đang xem, loại cây trồng và tình trạng định vị (Đã có vị trí chính xác / Chưa có vị trí chính xác).
+- Thêm cảnh báo thân thiện và nút chuyển hướng trực tiếp đến trang chỉnh sửa khu canh tác để cập nhật GPS nếu khu đó chưa có tọa độ.
+
+### Changed
+- Nâng cấp bộ chọn khu canh tác trên trang Thời tiết: hiển thị nhãn nhận diện `[Đã có GPS]`, tự động truyền `cultivationAreaId` về backend.
+- Backend `weatherController.js` tự động ưu tiên lấy tọa độ chính xác của khu canh tác (`latitude`/`longitude` hoặc `coordinates`), đồng thời trả về cờ `hasPreciseCoordinates` và thông điệp cảnh báo dễ hiểu khi khu chỉ có địa chỉ văn bản.
+- Loại bỏ hoàn toàn việc bắt buộc nông dân nhập thông số kỹ thuật vĩ độ / kinh độ trên toàn bộ trang Thời tiết.

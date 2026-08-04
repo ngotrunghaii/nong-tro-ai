@@ -41,10 +41,10 @@ function validate(data) {
 
 /* ── Tips panel ── */
 const TIPS = [
-  'Cập nhật thông tin khi khu canh tác thay đổi',
-  'Tọa độ giúp bạn xem vị trí trên bản đồ',
-  'Giai đoạn cây trồng cần được cập nhật theo thực tế',
-  'Lưu ý: Không thể hoàn tác sau khi cập nhật',
+  'Cập nhật thông tin khi khu canh tác thay đổi vụ mùa',
+  'Bấm "Dùng vị trí hiện tại" để tự động lấy lại tọa độ chuẩn cho khu vườn',
+  'Giai đoạn cây trồng cần được cập nhật theo thực tế sinh trưởng',
+  'Lưu ý: Bạn có thể cập nhật lại thông tin bất cứ lúc nào',
 ];
 
 export default function CultivationAreaEditPage() {
