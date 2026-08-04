@@ -44,7 +44,7 @@ import {
   Tooltip,
   Legend
 } from 'recharts';
-import { getWeatherForecast, getPopularLocations } from '../services/weatherService';
+import { getWeatherForecast, getPopularLocations, searchLocationSuggestions } from '../services/weatherService';
 import apiClient from '../services/apiClient';
 import { useNetworkStatus } from '../hooks/useNetworkStatus';
 
@@ -80,6 +80,11 @@ export default function WeatherPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isUpdating, setIsUpdating] = useState(false);
   const [error, setError] = useState(null);
+  
+  const [locationSuggestions, setLocationSuggestions] = useState([]);
+  const [isSearchingLocation, setIsSearchingLocation] = useState(false);
+  const [showSuggestions, setShowSuggestions] = useState(false);
+  
   const isOnline = useNetworkStatus();
 
   // 1. Tải danh sách khu canh tác & địa phương phổ biến khi khởi tạo
@@ -206,6 +211,7 @@ export default function WeatherPage() {
       console.error('Lỗi khi lấy dữ liệu thời tiết:', err);
       const msg = err.response?.data?.message || err.message || 'Không tìm thấy thời tiết cho khu vực này, vui lòng chọn địa điểm khác.';
       setError(msg);
+      setWeatherData(null); // Đảm bảo clear dữ liệu cũ nếu lỗi
     } finally {
       setIsLoading(false);
       setIsUpdating(false);
@@ -241,6 +247,7 @@ export default function WeatherPage() {
     setActiveTab('current_geo');
     setLocationError(null);
     setError(null);
+    setWeatherData(null); // Xóa dữ liệu cũ khi bắt đầu định vị
 
     if (!navigator.geolocation) {
       setLocationError('Trình duyệt của bạn không hỗ trợ định vị vị trí. Vui lòng chọn khu canh tác hoặc địa phương bên dưới.');
@@ -256,12 +263,13 @@ export default function WeatherPage() {
           lng: position.coords.longitude
         };
         setCurrentCoords(coords);
-        // Tự động kích hoạt fetchWeather với tọa độ vừa nhận
-        fetchWeather(false, { lat: coords.lat, lng: coords.lng });
+        // Tự động kích hoạt fetchWeather với tọa độ vừa nhận, truyền lên locationName rõ ràng
+        fetchWeather(false, { lat: coords.lat, lng: coords.lng, location: 'Vị trí hiện tại của thiết bị (GPS)' });
         localStorage.setItem(STORAGE_KEY, JSON.stringify({ tab: 'current_geo', coords }));
       },
       (geoError) => {
         setIsLocating(false);
+        setWeatherData(null); // Nếu lỗi thì không load Tây Ninh
         console.warn('Lỗi Geolocation:', geoError);
         let errorMsg = 'Không thể lấy vị trí hiện tại. Vui lòng chọn khu canh tác hoặc nhập địa phương thủ công.';
         if (geoError.code === 1) {
@@ -275,18 +283,44 @@ export default function WeatherPage() {
       },
       {
         enableHighAccuracy: true,
-        timeout: 10000,
-        maximumAge: 60000
+        timeout: 15000,
+        maximumAge: 0
       }
     );
   };
 
-  // 4. Xử lý tìm kiếm địa phương
-  const handleSearchSubmit = (e) => {
+  // 4. Xử lý tìm kiếm địa phương 2 bước
+  const handleSearchSubmit = async (e) => {
     e?.preventDefault();
     if (!searchQuery.trim()) return;
+    
+    setIsSearchingLocation(true);
+    setShowSuggestions(true);
+    setError(null);
+    
+    try {
+      const res = await searchLocationSuggestions(searchQuery.trim());
+      if (res.success && res.data) {
+        setLocationSuggestions(res.data);
+        if (res.data.length === 0) {
+           setError('Không tìm thấy địa điểm này. Vui lòng thử từ khóa khác.');
+           setWeatherData(null);
+        }
+      }
+    } catch (err) {
+      setError('Lỗi khi tìm kiếm địa điểm, vui lòng thử lại.');
+      setWeatherData(null);
+    } finally {
+      setIsSearchingLocation(false);
+    }
+  };
+
+  const handleSelectSuggestion = (suggestion) => {
+    setShowSuggestions(false);
+    setSearchQuery(suggestion.displayName);
     setActiveTab('location');
-    fetchWeather(false, { q: searchQuery.trim() });
+    // Fetch thời tiết trực tiếp bằng tọa độ để đảm bảo chính xác nhất
+    fetchWeather(false, { lat: suggestion.lat, lng: suggestion.lon, location: suggestion.displayName });
   };
 
   // 5. Xử lý bấm nhanh nhãn tỉnh thành
@@ -661,24 +695,60 @@ export default function WeatherPage() {
                 </div>
 
                 {/* Form tìm kiếm địa danh */}
-                <form onSubmit={handleSearchSubmit} className="sm:col-span-7 flex flex-row items-center gap-2.5">
-                  <div className="relative flex-1">
-                    <input
-                      type="text"
-                      placeholder="Hoặc gõ Huyện / Xã / Tỉnh (VD: Tân Châu...)"
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      className="w-full h-[42px] bg-white border border-slate-200 text-xs text-slate-800 rounded-xl pl-9 pr-3 focus:ring-emerald-500 focus:border-emerald-500 shadow-2xs placeholder:text-slate-400 outline-none transition-all"
-                    />
-                    <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  </div>
-                  <button
-                    type="submit"
-                    className="h-[42px] px-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition shadow-2xs shrink-0 flex items-center justify-center whitespace-nowrap"
-                  >
-                    Tìm kiếm
-                  </button>
-                </form>
+                <div className="sm:col-span-7 relative">
+                  <form onSubmit={handleSearchSubmit} className="flex flex-row items-center gap-2.5">
+                    <div className="relative flex-1">
+                      <input
+                        type="text"
+                        placeholder="Hoặc gõ Huyện / Xã / Tỉnh (VD: Tân Châu...)"
+                        value={searchQuery}
+                        onChange={(e) => {
+                          setSearchQuery(e.target.value);
+                          if (e.target.value === '') setShowSuggestions(false);
+                        }}
+                        className="w-full h-[42px] bg-white border border-slate-200 text-xs text-slate-800 rounded-xl pl-9 pr-3 focus:ring-emerald-500 focus:border-emerald-500 shadow-2xs placeholder:text-slate-400 outline-none transition-all"
+                      />
+                      <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={isSearchingLocation}
+                      className="h-[42px] px-4 bg-emerald-600 hover:bg-emerald-700 disabled:bg-emerald-400 text-white rounded-xl text-xs font-bold transition shadow-2xs shrink-0 flex items-center justify-center whitespace-nowrap"
+                    >
+                      {isSearchingLocation ? <Loader2 size={16} className="animate-spin" /> : 'Tìm kiếm'}
+                    </button>
+                  </form>
+
+                  {/* Dropdown gợi ý */}
+                  {showSuggestions && locationSuggestions.length > 0 && (
+                    <div className="absolute z-10 w-full mt-1 bg-white border border-slate-200 rounded-xl shadow-lg max-h-64 overflow-y-auto">
+                      <div className="text-[10px] font-bold text-slate-400 px-3 py-2 bg-slate-50 border-b border-slate-100 uppercase">
+                        Kết quả tìm kiếm
+                      </div>
+                      <ul className="divide-y divide-slate-100">
+                        {locationSuggestions.map((loc, idx) => (
+                          <li key={idx}>
+                            <button
+                              type="button"
+                              onClick={() => handleSelectSuggestion(loc)}
+                              className="w-full text-left px-3 py-2.5 hover:bg-emerald-50 transition-colors flex items-start gap-2"
+                            >
+                              <MapPin size={14} className="text-emerald-500 mt-0.5 shrink-0" />
+                              <div className="flex-1 min-w-0">
+                                <div className="text-xs font-bold text-slate-800 truncate">{loc.displayName}</div>
+                                {loc.district || loc.province ? (
+                                  <div className="text-[10px] text-slate-500 truncate">
+                                    {[loc.district, loc.province].filter(Boolean).join(', ')}
+                                  </div>
+                                ) : null}
+                              </div>
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
               </div>
 
               {/* Chips chọn nhanh */}

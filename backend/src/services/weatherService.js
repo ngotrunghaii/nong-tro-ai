@@ -437,3 +437,108 @@ export const geocodeLocation = async (locationString) => {
   // Không tìm thấy địa danh
   return null;
 };
+
+/**
+ * Tìm kiếm danh sách địa danh gợi ý thông qua OpenStreetMap Nominatim API
+ * @param {string} query - Tên địa điểm người dùng tìm kiếm
+ * @returns {Promise<Array>} Danh sách kết quả gợi ý
+ */
+export const searchLocations = async (query) => {
+  if (!query || typeof query !== 'string' || query.trim() === '') {
+    return [];
+  }
+  
+  // Chuẩn hóa input: xóa khoảng trắng thừa
+  const cleanQuery = query.trim().replace(/\s+/g, ' ');
+
+  try {
+    // 1. Thử gọi API Nominatim với từ khóa chính xác trước
+    let results = await fetchNominatim(cleanQuery);
+    
+    // 2. Nếu không có kết quả, thử nối thêm ", Việt Nam" để tăng khả năng tìm thấy
+    if (results.length === 0 && !cleanQuery.toLowerCase().includes('việt nam') && !cleanQuery.toLowerCase().includes('viet nam')) {
+       results = await fetchNominatim(`${cleanQuery}, Việt Nam`);
+    }
+
+    // 3. Nếu vẫn không có, thử tìm không dấu
+    if (results.length === 0) {
+       const unaccented = removeVietnameseTones(cleanQuery);
+       if (unaccented !== cleanQuery) {
+         results = await fetchNominatim(`${unaccented}, Việt Nam`);
+       }
+    }
+
+    return results;
+  } catch (error) {
+    console.error('[WeatherService] Lỗi khi gọi Nominatim:', error.message);
+    return [];
+  }
+};
+
+const fetchNominatim = async (searchQuery) => {
+  try {
+    const res = await axios.get('https://nominatim.openstreetmap.org/search', {
+      params: {
+        q: searchQuery,
+        countrycodes: 'vn', // Chỉ giới hạn ở Việt Nam
+        format: 'json',
+        addressdetails: 1,
+        limit: 8
+      },
+      headers: {
+        'User-Agent': 'NongTroAI/1.0 (GraduationThesis)' // Yêu cầu bắt buộc của Nominatim
+      },
+      timeout: 8000
+    });
+
+    if (!res.data || !Array.isArray(res.data)) return [];
+
+    // Map kết quả và lọc các kết quả trùng tọa độ
+    const uniqueMap = new Map();
+    
+    res.data.forEach(item => {
+      // Phân tích addressdetails để trả về displayName đẹp
+      const address = item.address || {};
+      const components = [];
+      
+      const district = address.county || address.district || address.town || address.city_district || '';
+      const province = address.state || address.province || address.city || '';
+      
+      // Nếu địa danh trùng với quận huyện hoặc tỉnh thì không thêm item.name vào nữa để tránh lặp
+      if (item.name && item.name !== district && item.name !== province) {
+        components.push(item.name);
+      }
+      
+      if (district) components.push(district);
+      if (province) components.push(province);
+      
+      let displayName = components.join(', ');
+      
+      // Nếu rỗng hoặc quá ngắn, fallback về display_name
+      if (!displayName || components.length === 0) {
+         displayName = item.display_name.replace(', Việt Nam', '').replace(', Vietnam', '');
+      }
+
+      const lat = parseFloat(item.lat);
+      const lon = parseFloat(item.lon);
+      
+      // Key để chống trùng kết quả lặp
+      const key = `${lat.toFixed(3)},${lon.toFixed(3)}`;
+      
+      if (!uniqueMap.has(key)) {
+        uniqueMap.set(key, {
+          displayName: displayName,
+          province: province,
+          district: district,
+          lat: lat,
+          lon: lon,
+          countryCode: address.country_code || 'vn'
+        });
+      }
+    });
+    
+    return Array.from(uniqueMap.values());
+  } catch (error) {
+    throw error;
+  }
+};

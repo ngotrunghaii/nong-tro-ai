@@ -1,6 +1,6 @@
 import mongoose from 'mongoose';
 import CultivationArea from '../models/CultivationArea.js';
-import { getWeatherData, geocodeLocation, POPULAR_LOCATIONS_LIST } from '../services/weatherService.js';
+import { getWeatherData, geocodeLocation, searchLocations, POPULAR_LOCATIONS_LIST } from '../services/weatherService.js';
 import { generateAdvisories, getDailyFarmingSuggestion } from '../services/weatherAdvisoryService.js';
 
 /**
@@ -65,12 +65,12 @@ export const getWeatherForecast = async (req, res) => {
         warning = 'Khu canh tác này chưa có vị trí chính xác. Vui lòng cập nhật vị trí để dự báo thời tiết chính xác hơn.';
       }
     }
-    // 2. Trường hợp người dùng dùng VỊ TRÍ HIỆN TẠI (GPS từ trình duyệt)
+    // 2. Trường hợp người dùng dùng VỊ TRÍ HIỆN TẠI (GPS từ trình duyệt) hoặc ĐÃ CHỌN TỌA ĐỘ
     else if (lat !== undefined && lon !== undefined) {
       if (isNaN(lat) || isNaN(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
         return res.status(400).json({ success: false, message: 'Không xác định được vị trí GPS hợp lệ.' });
       }
-      locationName = 'Vị trí hiện tại của bạn';
+      locationName = queryLocation || 'Vị trí hiện tại của thiết bị (GPS)';
       hasPreciseCoordinates = true;
     }
     // 3. Trường hợp người dùng TÌM KIẾM hoặc CHỌN ĐỊA PHƯƠNG
@@ -255,10 +255,38 @@ export const getWeatherForecast = async (req, res) => {
       }
     });
   } catch (error) {
-    console.error('[WeatherController] getWeatherForecast Error:', error.message);
-    return res.status(500).json({
+    console.error('[WeatherController] Error getting weather by area:', error);
+    res.status(500).json({
       success: false,
-      message: 'Không thể lấy dữ liệu thời tiết, vui lòng thử lại sau.'
+      message: 'Lỗi server khi tải dữ liệu thời tiết',
+      error: error.message
+    });
+  }
+};
+
+/**
+ * Tìm kiếm danh sách địa danh gợi ý
+ * GET /api/weather/geocode?q=...
+ */
+export const searchGeocodeLocations = async (req, res) => {
+  try {
+    const { q } = req.query;
+    if (!q || q.trim() === '') {
+      return res.status(400).json({ success: false, message: 'Vui lòng cung cấp từ khóa tìm kiếm.' });
+    }
+
+    const results = await searchLocations(q);
+    
+    res.json({
+      success: true,
+      data: results
+    });
+  } catch (error) {
+    console.error('[WeatherController] Error searching locations:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Lỗi khi tìm kiếm địa điểm',
+      error: error.message
     });
   }
 };

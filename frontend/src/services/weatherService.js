@@ -30,6 +30,21 @@ export const getPopularLocations = async () => {
 };
 
 /**
+ * Tìm kiếm danh sách địa danh gợi ý
+ * @param {string} query 
+ * @returns {Promise<Object>} Response data
+ */
+export const searchLocationSuggestions = async (query) => {
+  try {
+    const response = await apiClient.get('/weather/geocode', { params: { q: query } });
+    return response.data;
+  } catch (error) {
+    console.error('Error fetching location suggestions:', error);
+    throw error;
+  }
+};
+
+/**
  * Lấy tổng quan thời tiết (Tương thích ngược)
  * @param {Object} params 
  * @returns {Promise<Object>} Response data
