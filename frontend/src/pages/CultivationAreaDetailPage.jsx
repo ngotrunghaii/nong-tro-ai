@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { 
   ArrowLeft, MapPin, AlertCircle, Edit, Trash2, 
-  Sprout, Ruler, Droplets, Leaf, Calendar, Info
+  Sprout, Ruler, Droplets, Leaf, Calendar, Info, X
 } from 'lucide-react';
 import apiClient from '../services/apiClient';
 import SeasonListSection from '../components/seasons/SeasonListSection';
@@ -76,6 +76,35 @@ export default function CultivationAreaDetailPage() {
   const [area, setArea] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [apiError, setApiError] = useState(null);
+  
+  const [showStageModal, setShowStageModal] = useState(false);
+  const [selectedStage, setSelectedStage] = useState('');
+  const [isUpdatingStage, setIsUpdatingStage] = useState(false);
+
+  const handleOpenStageModal = () => {
+    setSelectedStage(area.currentStage);
+    setShowStageModal(true);
+  };
+
+  const handleUpdateStage = async () => {
+    if (selectedStage === area.currentStage) {
+      setShowStageModal(false);
+      return;
+    }
+    setIsUpdatingStage(true);
+    try {
+      const formData = new FormData();
+      formData.append('currentStage', selectedStage);
+      await apiClient.put(`/cultivation-areas/${id}`, formData);
+      setArea({ ...area, currentStage: selectedStage });
+      setShowStageModal(false);
+    } catch (error) {
+      console.error(error);
+      alert('Không thể cập nhật giai đoạn. Vui lòng thử lại.');
+    } finally {
+      setIsUpdatingStage(false);
+    }
+  };
 
   useEffect(() => {
     if (!id) return;
@@ -152,6 +181,12 @@ export default function CultivationAreaDetailPage() {
         </div>
         
         <div className="flex items-center gap-3">
+          <button 
+            onClick={handleOpenStageModal}
+            className="flex items-center gap-2 px-4 py-2 bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 rounded-xl text-sm font-bold transition-colors"
+          >
+            <Leaf size={16} /> Cập nhật giai đoạn
+          </button>
           <button 
             onClick={() => navigate(`/cultivation-areas/${area._id || area.id}/edit`)}
             className="flex items-center gap-2 px-4 py-2 bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 rounded-xl text-sm font-bold transition-colors"
@@ -300,6 +335,68 @@ export default function CultivationAreaDetailPage() {
       {/* ── Seasons Section ───────────────────────────────────────── */}
       <SeasonListSection cultivationAreaId={area.id || area._id} />
 
+      {/* ── Stage Update Modal ────────────────────────────────────── */}
+      {showStageModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+          <div className="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden flex flex-col max-h-[90vh]">
+            <div className="p-5 border-b border-slate-100 flex items-center justify-between">
+              <h3 className="text-lg font-bold text-slate-900">Cập nhật giai đoạn canh tác</h3>
+              <button 
+                onClick={() => setShowStageModal(false)}
+                className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-lg transition-colors"
+              >
+                <X size={20} />
+              </button>
+            </div>
+            
+            <div className="p-6 overflow-y-auto">
+              <p className="text-sm text-slate-600 mb-4">
+                Chọn giai đoạn phát triển hiện tại của khu canh tác:
+              </p>
+              <div className="space-y-2">
+                {Object.entries(STAGE_LABELS).map(([key, label]) => (
+                  <label 
+                    key={key}
+                    className={`flex items-center gap-3 p-4 rounded-xl border cursor-pointer transition-all ${
+                      selectedStage === key 
+                        ? 'border-emerald-500 bg-emerald-50 text-emerald-900' 
+                        : 'border-slate-200 hover:border-emerald-200 hover:bg-slate-50 text-slate-700'
+                    }`}
+                  >
+                    <input 
+                      type="radio" 
+                      name="stage"
+                      value={key}
+                      checked={selectedStage === key}
+                      onChange={(e) => setSelectedStage(e.target.value)}
+                      className="w-4 h-4 text-emerald-600 border-slate-300 focus:ring-emerald-500"
+                    />
+                    <span className="font-semibold">{label}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+            
+            <div className="p-5 border-t border-slate-100 flex justify-end gap-3 bg-slate-50">
+              <button 
+                onClick={() => setShowStageModal(false)}
+                className="px-5 py-2 text-sm font-semibold text-slate-600 bg-white border border-slate-200 rounded-xl hover:bg-slate-100 transition-colors"
+              >
+                Hủy
+              </button>
+              <button 
+                onClick={handleUpdateStage}
+                disabled={isUpdatingStage}
+                className="px-5 py-2 text-sm font-bold text-white bg-emerald-600 rounded-xl hover:bg-emerald-700 disabled:opacity-50 transition-colors flex items-center gap-2"
+              >
+                {isUpdatingStage ? 'Đang lưu...' : 'Lưu thay đổi'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
     </div>
   );
 }
+
