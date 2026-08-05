@@ -43,7 +43,13 @@ function validate(data) {
     errs.areaSize = 'Diện tích phải lớn hơn 0';
   }
 
-  if (!data.location.trim())     errs.location      = 'Địa điểm là bắt buộc';
+  const hasGPS = data.latitude !== '' && data.latitude !== null && data.latitude !== undefined && 
+                 data.longitude !== '' && data.longitude !== null && data.longitude !== undefined;
+
+  if (!data.location.trim() && !hasGPS) {
+    errs.location = 'Địa điểm là bắt buộc';
+  }
+  
   if (!data.currentStage)        errs.currentStage  = 'Giai đoạn hiện tại là bắt buộc';
   
   if (data.startDate && data.expectedHarvestDate) {
@@ -110,7 +116,15 @@ export default function CultivationAreaCreatePage() {
       formPayload.append('areaSize', formData.areaSize);
       if (formData.areaUnit) formPayload.append('areaUnit', formData.areaUnit);
       if (formData.plantCount) formPayload.append('plantCount', formData.plantCount);
-      formPayload.append('location', formData.location);
+
+      const hasGPS = formData.latitude !== '' && formData.latitude !== null && formData.latitude !== undefined && 
+                     formData.longitude !== '' && formData.longitude !== null && formData.longitude !== undefined;
+
+      let finalLocation = formData.location.trim();
+      if (!finalLocation && hasGPS) {
+        finalLocation = `Vị trí GPS: ${formData.latitude}, ${formData.longitude}`;
+      }
+      formPayload.append('location', finalLocation);
       
       if (formData.latitude !== '' && formData.latitude !== null && formData.latitude !== undefined) {
         formPayload.append('latitude', Number(formData.latitude));

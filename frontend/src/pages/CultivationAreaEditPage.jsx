@@ -19,7 +19,14 @@ function validate(data) {
   if (!data.name || !String(data.name).trim()) errs.name = 'Tên khu canh tác là bắt buộc';
   if (!data.cropType) errs.cropType = 'Loại cây trồng là bắt buộc';
   if (!data.areaSize || Number(data.areaSize) <= 0) errs.areaSize = 'Diện tích phải lớn hơn 0';
-  if (!data.location || !String(data.location).trim()) errs.location = 'Địa điểm là bắt buộc';
+  const hasGPS = data.latitude !== '' && data.latitude !== null && data.latitude !== undefined && 
+                 data.longitude !== '' && data.longitude !== null && data.longitude !== undefined;
+
+  if (!data.location || !String(data.location).trim()) {
+    if (!hasGPS) {
+      errs.location = 'Địa điểm là bắt buộc';
+    }
+  }
   if (!data.currentStage) errs.currentStage = 'Giai đoạn hiện tại là bắt buộc';
 
   if (data.startDate && data.expectedHarvestDate) {
@@ -154,8 +161,15 @@ export default function CultivationAreaEditPage() {
       } else {
         formPayload.append('plantCount', '');
       }
-      
-      formPayload.append('location', formData.location);
+
+      const hasGPS = formData.latitude !== '' && formData.latitude !== null && formData.latitude !== undefined && 
+                     formData.longitude !== '' && formData.longitude !== null && formData.longitude !== undefined;
+
+      let finalLocation = formData.location ? String(formData.location).trim() : '';
+      if (!finalLocation && hasGPS) {
+        finalLocation = `Vị trí GPS: ${formData.latitude}, ${formData.longitude}`;
+      }
+      formPayload.append('location', finalLocation);
 
       if (formData.latitude !== '' && formData.latitude !== null && formData.latitude !== undefined) {
         formPayload.append('latitude', Number(formData.latitude));
