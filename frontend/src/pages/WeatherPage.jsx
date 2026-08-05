@@ -192,6 +192,8 @@ export default function WeatherPage() {
         }
         params.lat = currentCoords.lat;
         params.lng = currentCoords.lng;
+        params.location = 'Vị trí hiện tại của thiết bị (GPS)';
+        delete params.cultivationAreaId;
         // Lưu vào localStorage
         localStorage.setItem(STORAGE_KEY, JSON.stringify({ tab: 'current_geo', coords: currentCoords }));
       } else if (activeTab === 'location') {
@@ -242,9 +244,9 @@ export default function WeatherPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab, selectedLocation]);
 
-  // 3. Xử lý nút "Dùng vị trí hiện tại"
   const handleUseCurrentLocation = () => {
     setActiveTab('current_geo');
+    setSelectedAreaId('');
     setLocationError(null);
     setError(null);
     setWeatherData(null); // Xóa dữ liệu cũ khi bắt đầu định vị
@@ -262,9 +264,8 @@ export default function WeatherPage() {
           lat: position.coords.latitude,
           lng: position.coords.longitude
         };
+        // Cập nhật state sẽ trigger useEffect để gọi fetchWeather một lần duy nhất
         setCurrentCoords(coords);
-        // Tự động kích hoạt fetchWeather với tọa độ vừa nhận, truyền lên locationName rõ ràng
-        fetchWeather(false, { lat: coords.lat, lng: coords.lng, location: 'Vị trí hiện tại của thiết bị (GPS)' });
         localStorage.setItem(STORAGE_KEY, JSON.stringify({ tab: 'current_geo', coords }));
       },
       (geoError) => {
@@ -814,6 +815,16 @@ export default function WeatherPage() {
         <div className="flex flex-col items-center justify-center min-h-[40vh] space-y-4 bg-white rounded-3xl border border-slate-200/80 p-8 shadow-sm">
           <Loader2 className="w-10 h-10 text-emerald-600 animate-spin" />
           <p className="text-sm font-semibold text-slate-600">Đang cập nhật thời tiết & khuyến cáo canh tác...</p>
+        </div>
+      ) : !weatherData ? (
+        <div className="flex flex-col items-center justify-center min-h-[40vh] bg-white rounded-3xl border border-slate-200/80 p-8 shadow-sm text-center">
+          <div className="w-16 h-16 bg-slate-100 rounded-full flex items-center justify-center mb-4">
+            <MapPin className="w-8 h-8 text-slate-400" />
+          </div>
+          <h3 className="text-base font-bold text-slate-800 mb-2">Chưa có dữ liệu thời tiết</h3>
+          <p className="text-sm text-slate-500 max-w-md leading-relaxed">
+            {locationError || error || 'Vui lòng chọn khu canh tác, cấp quyền vị trí hoặc tìm kiếm địa phương để xem dự báo thời tiết và khuyến cáo.'}
+          </p>
         </div>
       ) : (
         <>
