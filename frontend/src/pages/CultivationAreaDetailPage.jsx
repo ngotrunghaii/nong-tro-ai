@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import apiClient from '../services/apiClient';
 import SeasonListSection from '../components/seasons/SeasonListSection';
+import FarmingLogListSection from '../components/farming-logs/FarmingLogListSection';
 
 // Local fallback images
 import durianImg   from '../assets/images/cultivation/durian-field.png';
@@ -371,6 +372,9 @@ export default function CultivationAreaDetailPage() {
         </div>
         
       </div>
+
+      {/* ── Farming Logs Section ──────────────────────────────────── */}
+      <FarmingLogListSection area={area} />
 
       {/* ── Seasons Section ───────────────────────────────────────── */}
       <SeasonListSection cultivationAreaId={area.id || area._id} />
