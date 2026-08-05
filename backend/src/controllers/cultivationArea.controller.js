@@ -339,7 +339,15 @@ export const updateCultivationArea = async (req, res) => {
     if (areaUnit !== undefined) area.areaUnit = areaUnit;
     if (plantCount !== undefined) area.plantCount = plantCount === '' || plantCount === null ? null : Number(plantCount);
     if (location !== undefined) area.location = location;
-    if (currentStage !== undefined) area.currentStage = currentStage;
+    if (currentStage !== undefined && currentStage !== area.currentStage) {
+      area.stageHistory.push({
+        stage: currentStage,
+        note: req.body.stageNote || '',
+        updatedAt: new Date(),
+        updatedBy: req.user._id,
+      });
+      area.currentStage = currentStage;
+    }
     if (startDate !== undefined) area.startDate = startDate || null;
     if (expectedHarvestDate !== undefined) area.expectedHarvestDate = expectedHarvestDate || null;
     if (waterSource !== undefined) area.waterSource = waterSource || null;

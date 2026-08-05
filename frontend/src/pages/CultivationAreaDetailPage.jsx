@@ -79,10 +79,12 @@ export default function CultivationAreaDetailPage() {
   
   const [showStageModal, setShowStageModal] = useState(false);
   const [selectedStage, setSelectedStage] = useState('');
+  const [stageNote, setStageNote] = useState('');
   const [isUpdatingStage, setIsUpdatingStage] = useState(false);
 
   const handleOpenStageModal = () => {
     setSelectedStage(area.currentStage);
+    setStageNote('');
     setShowStageModal(true);
   };
 
@@ -95,8 +97,21 @@ export default function CultivationAreaDetailPage() {
     try {
       const formData = new FormData();
       formData.append('currentStage', selectedStage);
+      formData.append('stageNote', stageNote);
       await apiClient.put(`/cultivation-areas/${id}`, formData);
-      setArea({ ...area, currentStage: selectedStage });
+      
+      // Update local state by appending to stageHistory
+      const newHistoryRecord = {
+        stage: selectedStage,
+        note: stageNote,
+        updatedAt: new Date().toISOString(),
+      };
+      
+      setArea({ 
+        ...area, 
+        currentStage: selectedStage,
+        stageHistory: [...(area.stageHistory || []), newHistoryRecord]
+      });
       setShowStageModal(false);
     } catch (error) {
       console.error(error);
@@ -328,6 +343,31 @@ export default function CultivationAreaDetailPage() {
               <p className="text-amber-900 text-sm leading-relaxed whitespace-pre-wrap">{area.note}</p>
             </div>
           )}
+          
+          {/* Stage History */}
+          {area.stageHistory && area.stageHistory.length > 0 && (
+            <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+              <h2 className="text-sm font-bold text-slate-900 mb-4 flex items-center gap-2">
+                <Calendar size={16} className="text-emerald-500" /> Lịch sử cập nhật giai đoạn
+              </h2>
+              <div className="relative border-l-2 border-emerald-100 ml-2 space-y-4">
+                {area.stageHistory.slice().reverse().map((history, idx) => (
+                  <div key={idx} className="relative pl-4">
+                    <div className="absolute -left-[9px] top-1 w-4 h-4 rounded-full bg-emerald-50 border-2 border-emerald-400"></div>
+                    <p className="text-sm font-bold text-slate-800">
+                      {STAGE_LABELS[history.stage] || history.stage}
+                    </p>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      {new Date(history.updatedAt).toLocaleDateString('vi-VN')} {new Date(history.updatedAt).toLocaleTimeString('vi-VN', {hour: '2-digit', minute:'2-digit'})}
+                    </p>
+                    {history.note && (
+                      <p className="text-sm text-slate-600 mt-1 italic">{history.note}</p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
         
       </div>
@@ -353,11 +393,11 @@ export default function CultivationAreaDetailPage() {
               <p className="text-sm text-slate-600 mb-4">
                 Chọn giai đoạn phát triển hiện tại của khu canh tác:
               </p>
-              <div className="space-y-2">
+              <div className="space-y-2 mt-2 max-h-48 overflow-y-auto pr-1">
                 {Object.entries(STAGE_LABELS).map(([key, label]) => (
                   <label 
                     key={key}
-                    className={`flex items-center gap-3 p-4 rounded-xl border cursor-pointer transition-all ${
+                    className={`flex items-center gap-3 p-3 rounded-xl border cursor-pointer transition-all ${
                       selectedStage === key 
                         ? 'border-emerald-500 bg-emerald-50 text-emerald-900' 
                         : 'border-slate-200 hover:border-emerald-200 hover:bg-slate-50 text-slate-700'
@@ -374,6 +414,19 @@ export default function CultivationAreaDetailPage() {
                     <span className="font-semibold">{label}</span>
                   </label>
                 ))}
+              </div>
+              <div className="mt-4">
+                <label className="block text-sm font-semibold text-slate-600 mb-1.5">
+                  Ghi chú (tùy chọn)
+                </label>
+                <textarea
+                  value={stageNote}
+                  onChange={(e) => setStageNote(e.target.value)}
+                  placeholder="Ghi chú về sự phát triển của cây..."
+                  className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-400 resize-none"
+                  rows={2}
+                  maxLength={255}
+                />
               </div>
             </div>
             

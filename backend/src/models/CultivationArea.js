@@ -110,6 +110,28 @@ const cultivationAreaSchema = new mongoose.Schema(
       required: true,
       enum: STAGES,
     },
+    stageHistory: [
+      {
+        stage: {
+          type: String,
+          required: true,
+          enum: STAGES,
+        },
+        note: {
+          type: String,
+          maxlength: 255,
+          default: '',
+        },
+        updatedAt: {
+          type: Date,
+          default: Date.now,
+        },
+        updatedBy: {
+          type: mongoose.Schema.Types.ObjectId,
+          ref: 'User',
+        },
+      }
+    ],
     startDate: {
       type: Date,
       default: null,
