@@ -23,31 +23,38 @@ const app = express();
 
 // Security Config
 app.disable('x-powered-by');
-app.set('trust proxy', 1); // For rate limit behind proxies like Render/Railway
+app.set('trust proxy', 1);
 app.use(helmet());
 
-// Middleware
-const allowedOrigins = process.env.NODE_ENV === 'production' 
-  ? [process.env.FRONTEND_URL] 
-  : ['http://localhost:5173', 'http://127.0.0.1:5173'];
+// CORS Config
+const normalizeOrigin = (origin = '') => origin.trim().replace(/\/$/, '');
+
+const allowedOrigins = [
+  process.env.FRONTEND_URL,
+  process.env.CLIENT_URL,
+  'https://nong-tro-ai.vercel.app',
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+]
+  .filter(Boolean)
+  .map(normalizeOrigin);
 
 app.use(cors({
-  origin: function (origin, callback) {
-    if (!origin) return callback(null, true); // Allow server-to-server or tools like Postman
-    
-    if (process.env.NODE_ENV === 'production' && !process.env.FRONTEND_URL) {
-      console.error('LỖI CẤU HÌNH: Thiếu biến FRONTEND_URL trong môi trường production');
-      return callback(new Error('Lỗi cấu hình máy chủ CORS.'));
-    }
+  origin(origin, callback) {
+    if (!origin) return callback(null, true);
 
-    if (allowedOrigins.includes(origin)) {
+    const normalizedOrigin = normalizeOrigin(origin);
+
+    if (allowedOrigins.includes(normalizedOrigin)) {
       return callback(null, true);
     }
-    
-    callback(new Error('CORS Policy: Domain này không được phép truy cập.'));
+
+    return callback(new Error(`CORS Policy: Domain này không được phép truy cập: ${origin}`));
   },
-  credentials: true
+  credentials: true,
 }));
+
+// Middleware
 app.use(express.json({ limit: '100kb' }));
 app.use(express.urlencoded({ extended: true, limit: '100kb' }));
 app.use(morgan('dev'));
