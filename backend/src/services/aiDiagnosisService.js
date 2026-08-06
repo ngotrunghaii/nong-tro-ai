@@ -1,4 +1,5 @@
 import { GoogleGenAI } from '@google/genai';
+import { aiModelManager } from './aiModelManager.js';
 
 const DISCLAIMER =
   'Kết quả chỉ mang tính tham khảo, không thay thế tư vấn chuyên gia nông nghiệp.';
@@ -131,7 +132,7 @@ const callGeminiOnce = async (ai, modelName, prompt, images) => {
 const tryModelsWithTimeout = (ai, models, prompt, images) => {
   return new Promise((resolve, reject) => {
     let timeoutHandle;
-    const errObj = new Error('Dịch vụ AI đang phản hồi chậm. Vui lòng thử lại sau.');
+    const errObj = new Error('Hệ thống AI hiện đang quá tải hoặc không có model khả dụng.');
     errObj.status = 503;
 
     timeoutHandle = setTimeout(() => {
@@ -141,7 +142,7 @@ const tryModelsWithTimeout = (ai, models, prompt, images) => {
     const tryNext = async (index, lastErr = null) => {
       if (index >= models.length) {
         clearTimeout(timeoutHandle);
-        reject(lastErr || new Error('ALL_MODELS_FAILED'));
+        reject(lastErr || new Error('Hệ thống AI hiện đang quá tải hoặc không có model khả dụng.'));
         return;
       }
 
@@ -149,6 +150,7 @@ const tryModelsWithTimeout = (ai, models, prompt, images) => {
       try {
         const result = await callGeminiOnce(ai, modelName, prompt, images);
         clearTimeout(timeoutHandle);
+        console.log(`[ModelManager] Selected: ${modelName}`);
         resolve({ ...result, modelName });
       } catch (err) {
         const overloaded = isOverloadError(err);
@@ -157,6 +159,7 @@ const tryModelsWithTimeout = (ai, models, prompt, images) => {
         console.warn(
           `[aiDiagnosis] ${modelName} failed [${errCode}]${overloaded ? ' (overloaded)' : ''}.${index + 1 < models.length ? ' Switching to next model...' : ' No more models.'}`
         );
+        aiModelManager.markModelFailed(modelName, errCode);
         await tryNext(index + 1, err);
       }
     };
@@ -188,9 +191,12 @@ export const analyzePlantDiseaseWithGemini = async ({
     throw err;
   }
 
-  const primaryModel = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
-  const fallbackModel = process.env.GEMINI_FALLBACK_MODEL || 'gemini-1.5-flash';
-  const modelsToTry = [...new Set([primaryModel, fallbackModel])];
+  const modelsToTry = await aiModelManager.getModels(apiKey);
+  if (!modelsToTry || modelsToTry.length === 0) {
+    const err = new Error('Hệ thống AI hiện đang quá tải hoặc không có model khả dụng.');
+    err.status = 503;
+    throw err;
+  }
 
   let imagesData = [];
   let totalContentLength = 0;
@@ -268,8 +274,9 @@ export const checkAiHealth = async () => {
     return { available: false, model: null, reason: 'GEMINI_API_KEY is missing' };
   }
 
-  const primaryModel = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
   const ai = new GoogleGenAI({ apiKey });
+  const models = await aiModelManager.getModels(apiKey);
+  const primaryModel = models.length > 0 ? models[0] : 'gemini-2.5-flash';
 
   try {
     const responsePromise = ai.models.generateContent({

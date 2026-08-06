@@ -1,4 +1,5 @@
 import { GoogleGenAI } from '@google/genai';
+import { aiModelManager } from './aiModelManager.js';
 
 const SYSTEM_PROMPT = `Bạn là trợ lý Nông Trợ AI - một trợ lý ảo chuyên hỗ trợ nông dân quản lý canh tác trên hệ thống Nông Trợ AI.
 Nhiệm vụ của bạn là:
@@ -53,24 +54,28 @@ export const askChatbot = async (message, history = []) => {
   });
 
   const ai = new GoogleGenAI({ apiKey });
-  const primaryModel = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
-  const fallbackModel = process.env.GEMINI_FALLBACK_MODEL || 'gemini-1.5-flash';
   
-  try {
-    const reply = await callGeminiChatOnce(ai, primaryModel, contents);
-    return reply;
-  } catch (error) {
-    console.warn(`[ChatbotService] Primary model (${primaryModel}) failed:`, error.message);
-    if (primaryModel !== fallbackModel) {
-      try {
-        console.log(`[ChatbotService] Trying fallback model (${fallbackModel})...`);
-        const fallbackReply = await callGeminiChatOnce(ai, fallbackModel, contents);
-        return fallbackReply;
-      } catch (fallbackError) {
-        console.error(`[ChatbotService] Fallback model also failed:`, fallbackError.message);
-        throw new Error('Trợ lý AI hiện đang quá tải. Vui lòng thử lại sau.');
-      }
-    }
-    throw new Error('Trợ lý AI hiện đang quá tải. Vui lòng thử lại sau.');
+  const models = await aiModelManager.getModels(apiKey);
+  if (models.length === 0) {
+    throw new Error('Trợ lý AI hiện đang quá tải hoặc tạm thời không khả dụng. Vui lòng thử lại sau.');
   }
+
+  let lastError = null;
+
+  for (const modelName of models) {
+    try {
+      console.log(`[ChatbotService] Trying model: ${modelName}...`);
+      const reply = await callGeminiChatOnce(ai, modelName, contents);
+      console.log(`[ModelManager] Selected: ${modelName}`);
+      return reply;
+    } catch (error) {
+      const errCode = error.status ?? error.statusCode ?? 500;
+      console.warn(`[ChatbotService] Model (${modelName}) failed [${errCode}]:`, error.message);
+      
+      aiModelManager.markModelFailed(modelName, errCode);
+      lastError = error;
+    }
+  }
+
+  throw new Error('Trợ lý AI hiện đang quá tải hoặc tạm thời không khả dụng. Vui lòng thử lại sau.');
 };
