@@ -269,35 +269,37 @@ export const analyzePlantDiseaseWithGemini = async ({
 // ─── Health Check Function ───────────────────────────────────────────────────
 
 export const checkAiHealth = async () => {
+  // Kiểm tra API Key tồn tại
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     return { available: false, model: null, reason: 'GEMINI_API_KEY is missing' };
   }
 
-  const ai = new GoogleGenAI({ apiKey });
-  const models = await aiModelManager.getModels(apiKey);
-  const primaryModel = models.length > 0 ? models[0] : 'gemini-2.5-flash';
-
   try {
-    const responsePromise = ai.models.generateContent({
-      model: primaryModel,
-      contents: "Chỉ trả về JSON thuần như sau: {\"ok\": true}",
-      config: { maxOutputTokens: 50 }
-    });
+    // Chỉ kiểm tra model cache — KHÔNG gọi generateContent()
+    // getModels() trả về cache nếu còn TTL, hoặc gọi models.list() một lần nếu cache rỗng.
+    // Không bao giờ gọi generateContent().
+    const models = await aiModelManager.getModels(apiKey);
 
-    // 5s timeout
-    const timeoutPromise = new Promise((_, reject) =>
-      setTimeout(() => reject(new Error('TIMEOUT')), 5000)
-    );
+    if (!models || models.length === 0) {
+      return {
+        available: false,
+        model: null,
+        reason: 'Không có model AI khả dụng. Vui lòng thử lại sau.',
+      };
+    }
 
-    await Promise.race([responsePromise, timeoutPromise]);
-    
-    return { available: true, model: primaryModel, message: 'AI Vision đang khả dụng.' };
+    return {
+      available: true,
+      model: models[0],
+      message: 'AI Vision đang khả dụng.',
+    };
   } catch (err) {
-    return { 
-      available: false, 
-      model: primaryModel, 
-      reason: 'AI Vision đang quá tải hoặc tạm thời không khả dụng.' 
+    console.error('[checkAiHealth] Lỗi khi kiểm tra model:', err.message);
+    return {
+      available: false,
+      model: null,
+      reason: 'Không thể kết nối đến dịch vụ AI. Vui lòng thử lại sau.',
     };
   }
 };
