@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {
   Camera,
   Upload,
@@ -293,6 +293,7 @@ export default function AIDiagnosisPage() {
 
     try {
       const res = await createAiDiagnosis(formData);
+      // createAiDiagnosis giờ trả axios response trực tiếp
       // Backend dùng successResponse({ data: diagnosis }) nên
       // axios trả res.data = { success, message, data: diagnosis }
       const diagnosis = res?.data?.data ?? res?.data ?? res;
@@ -307,14 +308,36 @@ export default function AIDiagnosisPage() {
         setAnalyzeError('Kết quả trả về không hợp lệ. Vui lòng thử lại.');
       }
     } catch (err) {
-      let msg = 'Lỗi hệ thống. Vui lòng thử lại sau.';
-      const status = err.response?.status;
-      if (status === 400) msg = 'Ảnh hoặc dữ liệu gửi lên không hợp lệ.';
-      else if (status === 401 || status === 403) msg = 'Cấu hình dịch vụ chưa hợp lệ. Vui lòng liên hệ quản trị viên.';
-      else if (status === 429) msg = 'Dịch vụ AI đang quá tải hoặc đạt giới hạn sử dụng. Vui lòng thử lại sau vài phút.';
-      else if (status === 503 || status === 504) msg = 'Dịch vụ AI tạm thời không phản hồi. Vui lòng thử lại sau.';
-      else if (err.response?.data?.message) msg = err.response.data.message;
-      
+      // Ưu tiên đọc code chuẩn hóa từ backend
+      const code = err?.response?.data?.code || '';
+      const backendMessage = err?.response?.data?.message || '';
+      const status = err?.response?.status;
+
+      console.error('[Diagnosis] Analyze error code:', code, 'status:', status);
+
+      // Bảng message thân thiện theo code
+      const codeMessages = {
+        INVALID_IMAGE: 'Ảnh không hợp lệ hoặc không đọc được. Vui lòng kiểm tra ảnh và thử lại.',
+        NO_API_KEY: 'Dịch vụ AI chưa được cấu hình. Vui lòng liên hệ quản trị viên.',
+        AI_RATE_LIMIT: '⏳ Dịch vụ AI đang đạt giới hạn sử dụng. Vui lòng thử lại sau vài phút.',
+        AI_UNAVAILABLE: '🔄 Dịch vụ AI hiện đang quá tải, vui lòng thử lại sau.',
+        AI_TIMEOUT: '⏰ Dịch vụ AI phản hồi quá lâu. Vui lòng thử lại sau.',
+        INVALID_INPUT: 'Dữ liệu gửi lên không hợp lệ. Vui lòng kiểm tra lại.',
+        FORBIDDEN: backendMessage || 'Bạn không có quyền thực hiện hành động này.',
+      };
+
+      let msg = codeMessages[code] || '';
+
+      if (!msg) {
+        // Fallback theo HTTP status nếu không có code
+        if (status === 400) msg = 'Ảnh hoặc dữ liệu gửi lên không hợp lệ.';
+        else if (status === 403) msg = 'Bạn không có quyền thực hiện hành động này.';
+        else if (status === 429) msg = '⏳ Dịch vụ AI đang đạt giới hạn sử dụng. Vui lòng thử lại sau vài phút.';
+        else if (status === 503) msg = '🔄 Dịch vụ AI hiện đang quá tải, vui lòng thử lại sau.';
+        else if (backendMessage) msg = backendMessage;
+        else msg = 'Lỗi hệ thống. Vui lòng thử lại sau.';
+      }
+
       setAnalyzeError(msg);
     } finally {
       // Luôn tắt loading dù thành công hay lỗi
@@ -323,6 +346,7 @@ export default function AIDiagnosisPage() {
       setAnalyzingTooLong(false);
     }
   };
+
 
 
   // ─── Render ───────────────────────────────────────────────────────────────

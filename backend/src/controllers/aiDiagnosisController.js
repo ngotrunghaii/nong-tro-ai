@@ -120,16 +120,49 @@ export const createDiagnosis = async (req, res) => {
     );
   } catch (err) {
     const status = err.status || err.statusCode || 500;
-    const safeMsg = err.message ? err.message.replace(/AIza[a-zA-Z0-9-_]+/g, '[REDACTED]') : 'Lỗi server.';
-    console.error(`[aiDiagnosis] Controller Error [${status}]:`, safeMsg);
-    
-    let userMessage = 'Chẩn đoán thất bại. Vui lòng thử lại sau.';
-    if (status === 400) userMessage = 'Ảnh hoặc dữ liệu gửi lên không hợp lệ.';
-    else if (status === 401 || status === 403) userMessage = 'Cấu hình dịch vụ chưa hợp lệ. Vui lòng liên hệ quản trị viên.';
-    else if (status === 429) userMessage = 'Dịch vụ AI đang quá tải hoặc đạt giới hạn sử dụng. Vui lòng thử lại sau vài phút.';
-    else if (status === 503 || status === 504 || safeMsg.includes('timeout') || safeMsg.includes('TIMEOUT')) userMessage = 'Dịch vụ AI tạm thời không phản hồi. Vui lòng thử lại sau.';
+    const code = err.code || '';
 
-    return errorResponse(res, userMessage, [], status);
+    // Log code thay vì message — tránh lộ thông tin kỹ thuật
+    console.error(`[aiDiagnosis] Controller Error [${status}] code=${code || 'unknown'}`);
+
+    // Bảng phân loại lỗi theo code chuẩn hóa
+    const errorMap = {
+      INVALID_IMAGE: {
+        status: 400,
+        message: 'Ảnh không hợp lệ hoặc không đọc được. Vui lòng đảm bảo ảnh rõ nét và đúng định dạng (JPG, PNG, WEBP).',
+      },
+      NO_API_KEY: {
+        status: 503,
+        message: 'Dịch vụ AI chưa được cấu hình. Vui lòng liên hệ quản trị viên.',
+      },
+      AI_RATE_LIMIT: {
+        status: 429,
+        message: 'Dịch vụ AI đang đạt giới hạn sử dụng. Vui lòng thử lại sau vài phút.',
+      },
+      AI_UNAVAILABLE: {
+        status: 503,
+        message: 'Dịch vụ AI hiện đang quá tải, vui lòng thử lại sau.',
+      },
+      AI_TIMEOUT: {
+        status: 503,
+        message: 'Dịch vụ AI phản hồi quá lâu. Vui lòng thử lại sau.',
+      },
+    };
+
+    const mapped = errorMap[code];
+    if (mapped) {
+      return errorResponse(res, mapped.message, [], mapped.status, code);
+    }
+
+    // Fallback cho lỗi 400 validation (từ verifyCultivationArea, v.v.)
+    if (status === 400) {
+      return errorResponse(res, err.message || 'Ảnh hoặc dữ liệu gửi lên không hợp lệ.', [], 400, 'INVALID_INPUT');
+    }
+    if (status === 403 || status === 404) {
+      return errorResponse(res, err.message || 'Không có quyền thực hiện hành động này.', [], status, 'FORBIDDEN');
+    }
+
+    return errorResponse(res, 'Chẩn đoán thất bại. Vui lòng thử lại sau.', [], 500, 'INTERNAL_ERROR');
   }
 };
 

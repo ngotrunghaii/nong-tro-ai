@@ -185,6 +185,24 @@ DÃ¹ng khi liÃªn quan Ä‘áº¿n báº£o máº­t:
 
 ---
 
+## [2026-08-08] - Cải thiện xử lý lỗi AI production (Chatbot & AI Diagnosis)
+
+### Changed
+- Backend: Thêm `code` field chuẩn hóa vào `errorResponse()` trong `apiResponse.js` để trả mã lỗi rõ ràng (`NO_API_KEY`, `AI_RATE_LIMIT`, `AI_UNAVAILABLE`, `AI_TIMEOUT`, `INVALID_IMAGE`...) cho frontend.
+- Backend: Cải thiện `chatbotController.js` — phân loại lỗi theo `error.code` qua bảng map, không expose `error.message` kỹ thuật hay API key ra client.
+- Backend: Cải thiện `chatbotService.js` — ném lỗi có `.code` và `.status` chuẩn hóa, thêm retry tối đa 2 lần cho lỗi timeout/503 trước khi chuyển sang model khác.
+- Backend: Cải thiện `aiDiagnosisController.js` — phân biệt rõ từng loại lỗi AI theo `error.code`, trả `code` field trong mọi error response, không log thông tin kỹ thuật ra client.
+- Backend: Cải thiện `aiDiagnosisService.js` — gán `.code` cho tất cả lỗi ném ra (`NO_API_KEY`, `AI_UNAVAILABLE`, `AI_TIMEOUT`, `AI_RATE_LIMIT`, `INVALID_IMAGE`), thêm retry 2 lần (delay 2s, 4s) cho lỗi 503 trong `tryModelsWithTimeout`.
+- Frontend: Cải thiện `FloatingChatbot.jsx` — thêm `resolveErrorInfo()` đọc `error.response.data.code`, hiển thị message thân thiện theo loại lỗi, thêm nút "Thử lại" cho `AI_UNAVAILABLE`/`AI_TIMEOUT`/`AI_RATE_LIMIT`, lỗi hiển thị bong bóng màu amber không crash UI.
+- Frontend: Cải thiện `Diagnosis.jsx` — đọc `code` field từ backend để phân biệt lỗi ảnh (`INVALID_IMAGE`) vs lỗi AI (`AI_UNAVAILABLE`, `AI_RATE_LIMIT`...) với message khác nhau.
+- Frontend: Cải thiện `aiDiagnosisService.js` — thêm `withRetry()` helper tự động retry 2 lần cho `createAiDiagnosis` khi gặp 503/timeout, tăng timeout lên 45s.
+
+### Fixed
+- Backend: Chatbot không còn expose `error.message` kỹ thuật (có thể chứa stack trace hoặc API URL) ra response.
+- Frontend: UI Chatbot và Diagnosis không còn crash hay hiển thị thông báo chung chung khi AI gặp lỗi — mỗi loại lỗi có thông báo riêng bằng tiếng Việt thân thiện.
+
+---
+
 ## [2026-08-02] - Sửa lỗi lọc khu canh tác khi xuất PDF/Excel và tối ưu phân trang PDF
 
 ### Fixed

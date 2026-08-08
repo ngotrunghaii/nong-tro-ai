@@ -10,7 +10,18 @@ const OVERLOAD_CODES = [429, 500, 503, 504];
 // Timeout tổng cho toàn bộ AI Vision (ms)
 const AI_TOTAL_TIMEOUT_MS = 30000;
 
-// Removed aiUnavailableFallback
+// Số lần retry tối đa cho lỗi timeout / 503
+const MAX_RETRY_COUNT = 2;
+
+/**
+ * Tạo lỗi chuẩn hóa với code và status.
+ */
+const createAiError = (code, message, status = 503) => {
+  const err = new Error(message);
+  err.code = code;
+  err.status = status;
+  return err;
+};
 
 // ─── Extract JSON from Gemini Response ────────────────────────────────────────
 
@@ -127,40 +138,77 @@ const callGeminiOnce = async (ai, modelName, prompt, images) => {
   return { parsed, rawText };
 };
 
-// ─── Try models with total timeout ────────────────────────────────────────────
+// ─── Try models with total timeout and per-model retry ────────────────────────
 
 const tryModelsWithTimeout = (ai, models, prompt, images) => {
   return new Promise((resolve, reject) => {
     let timeoutHandle;
-    const errObj = new Error('Hệ thống AI hiện đang quá tải hoặc không có model khả dụng.');
-    errObj.status = 503;
+    const timeoutErr = createAiError(
+      'AI_TIMEOUT',
+      'Hệ thống AI phản hồi quá lâu. Vui lòng thử lại sau.',
+      503
+    );
 
     timeoutHandle = setTimeout(() => {
-      reject(errObj);
+      reject(timeoutErr);
     }, AI_TOTAL_TIMEOUT_MS);
 
+    /**
+     * Thử model tại index, với retry tối đa MAX_RETRY_COUNT lần cho lỗi timeout/503.
+     */
     const tryNext = async (index, lastErr = null) => {
       if (index >= models.length) {
         clearTimeout(timeoutHandle);
-        reject(lastErr || new Error('Hệ thống AI hiện đang quá tải hoặc không có model khả dụng.'));
+        reject(
+          lastErr ||
+            createAiError(
+              'AI_UNAVAILABLE',
+              'Hệ thống AI hiện đang quá tải hoặc không có model khả dụng.',
+              503
+            )
+        );
         return;
       }
 
       const modelName = models[index];
-      try {
-        const result = await callGeminiOnce(ai, modelName, prompt, images);
-        clearTimeout(timeoutHandle);
-        console.log(`[ModelManager] Selected: ${modelName}`);
-        resolve({ ...result, modelName });
-      } catch (err) {
-        const overloaded = isOverloadError(err);
-        const errCode = err.status ?? err.statusCode ?? 500;
-        err.status = errCode; // ensure status is set
-        console.warn(
-          `[aiDiagnosis] ${modelName} failed [${errCode}]${overloaded ? ' (overloaded)' : ''}.${index + 1 < models.length ? ' Switching to next model...' : ' No more models.'}`
-        );
-        aiModelManager.markModelFailed(modelName, errCode);
-        await tryNext(index + 1, err);
+      let attempt = 0;
+
+      while (attempt <= MAX_RETRY_COUNT) {
+        try {
+          const result = await callGeminiOnce(ai, modelName, prompt, images);
+          clearTimeout(timeoutHandle);
+          console.log(`[ModelManager] Selected: ${modelName}`);
+          resolve({ ...result, modelName });
+          return;
+        } catch (err) {
+          const overloaded = isOverloadError(err);
+          const errCode = err.status ?? err.statusCode ?? 500;
+          err.status = errCode;
+
+          // Lỗi 429 (rate limit) — không retry, chuyển model ngay
+          if (errCode === 429) {
+            console.warn(`[aiDiagnosis] ${modelName} rate limited [429]. Switching to next model.`);
+            aiModelManager.markModelFailed(modelName, 429);
+            await tryNext(index + 1, createAiError('AI_RATE_LIMIT', 'AI_RATE_LIMIT', 429));
+            return;
+          }
+
+          console.warn(
+            `[aiDiagnosis] ${modelName} failed [${errCode}]${overloaded ? ' (overloaded)' : ''} attempt=${attempt + 1}.`
+          );
+
+          // Retry cho lỗi 503 / timeout
+          if (overloaded && attempt < MAX_RETRY_COUNT) {
+            const delay = (attempt + 1) * 2000; // 2s, 4s
+            console.log(`[aiDiagnosis] Retrying ${modelName} in ${delay}ms...`);
+            await new Promise((r) => setTimeout(r, delay));
+            attempt++;
+          } else {
+            aiModelManager.markModelFailed(modelName, errCode);
+            await tryNext(index + 1, err);
+            return;
+          }
+        }
       }
     };
 
@@ -179,23 +227,22 @@ export const analyzePlantDiseaseWithGemini = async ({
   cultivationAreaName, // Thêm area context
 }) => {
   const apiKey = process.env.GEMINI_API_KEY;
-  
+
   const urlsToProcess = imageUrls.length > 0 ? imageUrls : (imageUrl ? [imageUrl] : []);
 
-  if (!apiKey || urlsToProcess.length === 0) {
-    const reason = !apiKey ? 'GEMINI_API_KEY không được cấu hình.' : 'Không có ảnh nào được cung cấp.';
-    console.warn(`[aiDiagnosis] Skipping Gemini: ${reason}`);
-    const err = new Error(reason);
-    err.status = 400;
-    if (!apiKey) err.status = 401;
-    throw err;
+  if (!apiKey) {
+    console.warn('[aiDiagnosis] GEMINI_API_KEY chưa được cấu hình.');
+    throw createAiError('NO_API_KEY', 'NO_API_KEY', 503);
+  }
+
+  if (urlsToProcess.length === 0) {
+    console.warn('[aiDiagnosis] Không có ảnh nào được cung cấp.');
+    throw createAiError('INVALID_IMAGE', 'Không có ảnh nào được cung cấp.', 400);
   }
 
   const modelsToTry = await aiModelManager.getModels(apiKey);
   if (!modelsToTry || modelsToTry.length === 0) {
-    const err = new Error('Hệ thống AI hiện đang quá tải hoặc không có model khả dụng.');
-    err.status = 503;
-    throw err;
+    throw createAiError('AI_UNAVAILABLE', 'Hệ thống AI hiện đang quá tải hoặc không có model khả dụng.', 503);
   }
 
   let imagesData = [];
@@ -221,9 +268,7 @@ export const analyzePlantDiseaseWithGemini = async ({
     }));
   } catch (fetchErr) {
     console.error(`[aiDiagnosis] Image fetch failed: ${fetchErr.message}`);
-    const err = new Error('Không thể tải ảnh từ URL lưu trữ để phân tích.');
-    err.status = 400;
-    throw err;
+    throw createAiError('INVALID_IMAGE', 'Không thể tải ảnh từ URL lưu trữ để phân tích.', 400);
   }
 
   const ai = new GoogleGenAI({ apiKey });
@@ -254,14 +299,12 @@ export const analyzePlantDiseaseWithGemini = async ({
       };
     } else {
       console.warn(`[aiDiagnosis] Model returned vague data.`);
-      const err = new Error('Không đủ dữ liệu nhận diện từ AI.');
-      err.status = 400;
-      throw err;
+      throw createAiError('AI_UNAVAILABLE', 'Không đủ dữ liệu nhận diện từ AI.', 400);
     }
   } catch (err) {
-    const reason = err.message || 'Lỗi không xác định từ AI';
     const status = err.status || 500;
-    console.error(`[aiDiagnosis] AI Vision failed [${status}]: ${reason}`);
+    // Không log message kỹ thuật — log code thay thế
+    console.error(`[aiDiagnosis] AI Vision failed [${status}] code=${err.code || 'unknown'}`);
     throw err;
   }
 };
