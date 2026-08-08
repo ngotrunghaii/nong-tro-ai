@@ -1,4 +1,4 @@
-import { Routes, Route } from 'react-router-dom'
+import { Routes, Route, Navigate } from 'react-router-dom'
 import { Toaster } from 'react-hot-toast'
 import HealthCheckPage from './pages/HealthCheckPage'
 import RegisterPage from './pages/RegisterPage'
@@ -29,18 +29,24 @@ import AdminLayout from './layouts/AdminLayout'
 import { AuthProvider } from './contexts/AuthContext'
 import ProtectedRoute from './routes/ProtectedRoute'
 import AdminRoute from './routes/AdminRoute'
+import RootRedirect from './routes/RootRedirect'
 
 function App() {
   return (
     <AuthProvider>
       <Toaster position="top-right" />
       <Routes>
-        <Route path="/" element={<HealthCheckPage />} />
+        {/* Route gốc: chuyển hướng theo trạng thái đăng nhập */}
+        <Route path="/" element={<RootRedirect />} />
+
+        {/* Trang kiểm tra kết nối — chuyển sang /status */}
+        <Route path="/status" element={<HealthCheckPage />} />
+
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password/:token" element={<ResetPasswordPage />} />
-        
+
         {/* Admin Routes */}
         <Route path="/admin" element={
           <AdminRoute>
@@ -53,9 +59,11 @@ function App() {
           <Route path="activities" element={<AdminActivities />} />
           <Route path="feedback" element={<AdminFeedback />} />
         </Route>
-        
+
         {/* App Routes with Layout */}
         <Route element={<ProtectedRoute><MainLayout /></ProtectedRoute>}>
+          {/* /dashboard là alias của /overview */}
+          <Route path="/dashboard" element={<Navigate to="/overview" replace />} />
           <Route path="/overview" element={<OverviewPage />} />
           <Route path="/cultivation-areas" element={<CultivationAreaListPage />} />
           <Route path="/cultivation-areas/create" element={<CultivationAreaCreatePage />} />
