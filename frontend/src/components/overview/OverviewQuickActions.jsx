@@ -52,15 +52,15 @@ export default function OverviewQuickActions() {
         {ACTIONS.map((action) => (
           <button
             key={action.label}
-            className={`group w-full text-left rounded-2xl border p-5 transition-all shadow-sm hover:shadow-md cursor-pointer ${action.accent}`}
+            className={`group w-full text-left rounded-2xl border p-4 sm:p-5 transition-all shadow-sm hover:shadow-md cursor-pointer ${action.accent}`}
           >
-            <div className={`w-11 h-11 rounded-xl flex items-center justify-center mb-4 ${action.iconBg} transition-transform group-hover:scale-110`}>
+            <div className={`w-10 h-10 sm:w-11 sm:h-11 rounded-xl flex items-center justify-center mb-3 sm:mb-4 ${action.iconBg} transition-transform group-hover:scale-110`}>
               {action.icon}
             </div>
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <p className="text-sm font-extrabold text-slate-800 mb-0.5">{action.label}</p>
-                <p className="text-[11px] text-slate-500 leading-snug">{action.description}</p>
+                <p className="text-[11px] text-slate-500 leading-snug hidden sm:block">{action.description}</p>
               </div>
               <ArrowRight size={16} className={`shrink-0 mt-0.5 ${action.arrowColor} opacity-60 group-hover:translate-x-0.5 transition-transform`} />
             </div>

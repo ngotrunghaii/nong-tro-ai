@@ -144,12 +144,13 @@ export default function FloatingChatbot() {
     return (
       <button
         onClick={() => setIsOpen(true)}
-        className="fixed bottom-6 right-4 md:right-6 z-50 flex items-center justify-center gap-2.5 bg-emerald-600/95 backdrop-blur-sm text-white rounded-full shadow-lg hover:shadow-xl hover:bg-emerald-600 transition-all duration-300 transform hover:-translate-y-1 p-1.5 md:py-1.5 md:pl-1.5 md:pr-5 group"
+        className="fixed bottom-4 right-4 md:bottom-6 md:right-6 z-50 flex items-center justify-center w-[52px] h-[52px] md:w-auto md:h-auto bg-emerald-600/95 backdrop-blur-sm text-white rounded-full shadow-lg hover:shadow-xl hover:bg-emerald-600 transition-all duration-300 hover:-translate-y-0.5 md:gap-2.5 md:py-1.5 md:pl-1.5 md:pr-5 group"
+        aria-label="Mở trợ lý AI"
       >
         <img
           src={botAvatar}
           alt="Trợ lý AI"
-          className="w-[38px] h-[38px] md:w-[42px] md:h-[42px] rounded-full object-cover border-2 border-white bg-white shadow-sm flex-shrink-0 group-hover:scale-105 transition-transform"
+          className="w-[40px] h-[40px] md:w-[42px] md:h-[42px] rounded-full object-cover border-2 border-white bg-white shadow-sm flex-shrink-0 group-hover:scale-105 transition-transform"
         />
         <span className="font-semibold text-sm hidden md:block tracking-wide">Trợ lý AI</span>
       </button>
@@ -165,7 +166,7 @@ export default function FloatingChatbot() {
         .hide-scrollbar::-webkit-scrollbar { display: none; }
         .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
       `}</style>
-      <div className="fixed bottom-4 right-4 md:bottom-8 md:right-8 z-50 flex flex-col bg-white shadow-[0_12px_40px_rgba(0,0,0,0.18)] border border-emerald-100 rounded-[20px] overflow-hidden w-[calc(100vw-32px)] md:w-[400px] h-[75vh] max-h-[75vh]">
+      <div className="fixed bottom-4 right-3 md:bottom-8 md:right-8 z-50 flex flex-col bg-white shadow-[0_12px_40px_rgba(0,0,0,0.18)] border border-emerald-100 rounded-[20px] overflow-hidden w-[calc(100vw-24px)] sm:w-[calc(100vw-32px)] md:w-[400px] h-[70vh] max-h-[520px] md:max-h-[75vh]">
         {/* Header */}
         <div className="bg-emerald-600 px-5 py-4 flex items-center justify-between text-white shadow-sm">
           <div className="flex items-center gap-3">

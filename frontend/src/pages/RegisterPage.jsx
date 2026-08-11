@@ -83,13 +83,13 @@ export default function RegisterPage() {
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-4 text-slate-800">
-      <div className="max-w-md w-full bg-white rounded-xl shadow-sm border border-slate-100 p-8">
+      <div className="max-w-md w-full bg-white rounded-xl shadow-sm border border-slate-100 p-5 sm:p-8">
         {/* Header */}
-        <div className="flex flex-col items-center mb-8 text-center">
-          <div style={{ width: 90, height: 90, borderRadius: 22, background: '#ecfdf5', border: '1px solid #d1fae5', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 16 }}>
+        <div className="flex flex-col items-center mb-6 sm:mb-8 text-center">
+          <div style={{ width: 70, height: 70, borderRadius: 18, background: '#ecfdf5', border: '1px solid #d1fae5', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 14 }}>
             <img src="/logo-nth-icon.png" alt="Nông Trợ AI" style={{ width: '80%', height: '80%', objectFit: 'contain' }} />
           </div>
-          <h1 className="text-2xl font-bold text-slate-900 mb-2">Đăng ký tài khoản</h1>
+          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 mb-2">Đăng ký tài khoản</h1>
           <p className="text-slate-500 text-sm">
             Quản lý canh tác, chi phí và mùa vụ dễ dàng hơn cùng Nông Trợ AI.
           </p>
@@ -125,7 +125,7 @@ export default function RegisterPage() {
               value={formData.fullName}
               onChange={handleChange}
               placeholder="Nhập họ và tên"
-              className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-colors"
+              className="w-full px-4 py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-colors text-base"
               disabled={status === 'loading'}
             />
           </div>
@@ -140,7 +140,7 @@ export default function RegisterPage() {
               value={formData.email}
               onChange={handleChange}
               placeholder="Nông Trợ AI"
-              className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-colors"
+              className="w-full px-4 py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-colors text-base"
               disabled={status === 'loading'}
             />
           </div>
@@ -155,7 +155,7 @@ export default function RegisterPage() {
               value={formData.phone}
               onChange={handleChange}
               placeholder="09xx xxx xxx"
-              className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-colors"
+              className="w-full px-4 py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-colors text-base"
               disabled={status === 'loading'}
             />
           </div>
@@ -170,7 +170,7 @@ export default function RegisterPage() {
               value={formData.password}
               onChange={handleChange}
               placeholder="Tối thiểu 6 ký tự"
-              className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-colors"
+              className="w-full px-4 py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-colors text-base"
               disabled={status === 'loading'}
             />
           </div>
@@ -178,7 +178,7 @@ export default function RegisterPage() {
           <button
             type="submit"
             disabled={status === 'loading'}
-            className="w-full mt-2 bg-emerald-600 hover:bg-emerald-700 text-white font-medium py-2.5 px-4 rounded-lg transition-colors flex items-center justify-center disabled:opacity-70 disabled:cursor-not-allowed"
+            className="w-full mt-2 bg-emerald-600 hover:bg-emerald-700 text-white font-medium py-3 px-4 rounded-lg transition-colors flex items-center justify-center disabled:opacity-70 disabled:cursor-not-allowed min-h-[48px]"
           >
             {status === 'loading' ? (
               <Loader2 size={18} className="animate-spin mr-2" />

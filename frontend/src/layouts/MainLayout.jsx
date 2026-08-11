@@ -32,7 +32,7 @@ export default function MainLayout() {
         <Topbar onToggleSidebar={toggleSidebar} />
         
         {/* Scrollable Content */}
-        <main className="flex-1 overflow-y-auto p-5 md:p-6 lg:p-8 relative">
+        <main className="flex-1 overflow-y-auto p-3 sm:p-4 md:p-5 lg:p-6 xl:p-8 pb-24 md:pb-6 relative">
           <Outlet />
         </main>
       </div>

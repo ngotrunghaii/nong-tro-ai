@@ -458,14 +458,15 @@ export default function AIDiagnosisPage() {
                     isOnline 
                       ? 'bg-emerald-50/30 hover:bg-emerald-50/60 cursor-pointer' 
                       : 'bg-slate-50 cursor-not-allowed opacity-60'
-                  } p-8 text-center group
+                  } p-5 sm:p-8 text-center group
                     ${formErrors.image ? 'border-rose-300' : (isOnline ? 'border-emerald-300' : 'border-slate-300')}`}
                 >
-                  <div className="w-12 h-12 mx-auto mb-3 bg-emerald-100 rounded-full flex items-center justify-center group-hover:scale-110 transition-transform">
-                    <Upload size={22} className="text-emerald-600" />
+                  <div className="w-10 h-10 sm:w-12 sm:h-12 mx-auto mb-3 bg-emerald-100 rounded-full flex items-center justify-center group-hover:scale-110 transition-transform">
+                    <Upload size={20} className="text-emerald-600" />
                   </div>
                   <p className="text-sm font-semibold text-slate-700 mb-1">
-                    Kéo thả ảnh cây trồng vào đây
+                    <span className="hidden sm:inline">Kéo thả ảnh cây trồng vào đây</span>
+                    <span className="sm:hidden">Chọn ảnh cây trồng</span>
                   </p>
                   <p className="text-xs text-slate-500">
                     Hỗ trợ JPG, PNG, WEBP — tối đa 5MB
@@ -482,7 +483,7 @@ export default function AIDiagnosisPage() {
                       e.stopPropagation();
                       if (isOnline) fileInputRef.current?.click();
                     }}
-                    className="mt-4 px-5 py-2 bg-emerald-600 text-white rounded-lg text-sm font-medium hover:bg-emerald-700 transition-colors shadow-sm disabled:opacity-50 disabled:bg-slate-400"
+                    className="mt-4 px-6 py-2.5 bg-emerald-600 text-white rounded-lg text-sm font-medium hover:bg-emerald-700 transition-colors shadow-sm disabled:opacity-50 disabled:bg-slate-400 min-h-[44px]"
                   >
                     Chọn ảnh
                   </button>

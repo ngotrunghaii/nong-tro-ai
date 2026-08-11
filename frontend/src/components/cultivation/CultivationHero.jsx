@@ -60,7 +60,7 @@ export default function CultivationHero({ onAddNew }) {
       {/* Lớp tối nhẹ phía dưới để ảnh có chiều sâu */}
       <div className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-emerald-950/40 to-transparent" />
 
-      <div className="relative z-10 grid min-h-[330px] grid-cols-1 gap-8 p-8 lg:grid-cols-[1.1fr_0.9fr] lg:p-10">
+      <div className="relative z-10 grid min-h-[260px] sm:min-h-[330px] grid-cols-1 gap-6 p-5 sm:p-8 lg:grid-cols-[1.1fr_0.9fr] lg:p-10">
         {/* Left content */}
         <div className="flex max-w-2xl flex-col justify-center">
           <div className="mb-4 flex items-center gap-2">
@@ -70,7 +70,7 @@ export default function CultivationHero({ onAddNew }) {
             </span>
           </div>
 
-          <h1 className="max-w-xl text-4xl font-black leading-tight tracking-tight text-white drop-shadow-sm lg:text-5xl">
+          <h1 className="max-w-xl text-2xl sm:text-3xl lg:text-4xl xl:text-5xl font-black leading-tight tracking-tight text-white drop-shadow-sm">
             Quản lý khu canh tác
             <span className="block text-emerald-300">
               tất cả trong tầm tay
@@ -82,11 +82,11 @@ export default function CultivationHero({ onAddNew }) {
             hộ nông dân một cách dễ dàng và hiệu quả.
           </p>
 
-          <div className="mt-7 flex flex-wrap gap-3">
+          <div className="mt-5 sm:mt-7 flex flex-col sm:flex-row flex-wrap gap-3">
             <button
               type="button"
               onClick={handleAddNew}
-              className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-5 py-3 text-sm font-extrabold text-white shadow-lg shadow-emerald-950/20 transition hover:bg-emerald-400"
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-500 px-5 py-3 text-sm font-extrabold text-white shadow-lg shadow-emerald-950/20 transition hover:bg-emerald-400 min-h-[48px]"
             >
               <Plus size={18} />
               Thêm khu canh tác mới
@@ -94,7 +94,7 @@ export default function CultivationHero({ onAddNew }) {
 
             <button
               type="button"
-              className="inline-flex items-center gap-2 rounded-xl border border-white/30 bg-white/10 px-5 py-3 text-sm font-extrabold text-white backdrop-blur transition hover:bg-white/15"
+              className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/30 bg-white/10 px-5 py-3 text-sm font-extrabold text-white backdrop-blur transition hover:bg-white/15 min-h-[48px]"
             >
               <Map size={18} />
               Xem bản đồ

@@ -529,7 +529,7 @@ export default function WeatherPage() {
           </div>
 
           {/* 3 Chế độ chọn (Tabs) */}
-          <div className="flex flex-col sm:flex-row w-full gap-1.5 p-1.5 bg-slate-100/80 rounded-2xl border border-slate-200/60 mb-4 overflow-hidden">
+          <div className="flex flex-col xs:flex-row w-full gap-1.5 p-1.5 bg-slate-100/80 rounded-2xl border border-slate-200/60 mb-4 overflow-hidden">
             {/* Tab 1: Khu canh tác của tôi */}
             <button
               onClick={() => {
@@ -538,45 +538,48 @@ export default function WeatherPage() {
                   setSelectedAreaId(areas[0].id);
                 }
               }}
-              className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
+              className={`flex-1 flex items-center justify-center gap-1.5 sm:gap-2 py-2.5 px-2 sm:px-3 rounded-xl text-xs font-bold transition-all ${
                 activeTab === 'area'
                   ? 'bg-white text-emerald-700 shadow-sm border border-slate-200/80 ring-1 ring-black/5'
                   : 'text-slate-500 hover:text-slate-700 hover:bg-slate-200/50 border border-transparent'
               }`}
             >
-              <TreePine size={16} className={activeTab === 'area' ? 'text-emerald-600' : 'text-slate-400'} />
-              <span>Khu canh tác ({areas.length})</span>
+              <TreePine size={15} className={activeTab === 'area' ? 'text-emerald-600' : 'text-slate-400'} />
+              <span className="hidden sm:inline">Khu canh tác ({areas.length})</span>
+              <span className="sm:hidden">Khu vườn ({areas.length})</span>
             </button>
 
             {/* Tab 2: Vị trí hiện tại (GPS) */}
             <button
               onClick={handleUseCurrentLocation}
               disabled={isLocating}
-              className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
+              className={`flex-1 flex items-center justify-center gap-1.5 sm:gap-2 py-2.5 px-2 sm:px-3 rounded-xl text-xs font-bold transition-all ${
                 activeTab === 'current_geo'
                   ? 'bg-white text-emerald-700 shadow-sm border border-slate-200/80 ring-1 ring-black/5'
                   : 'text-slate-500 hover:text-slate-700 hover:bg-slate-200/50 border border-transparent'
               }`}
             >
               {isLocating ? (
-                <Loader2 size={16} className="text-emerald-600 animate-spin" />
+                <Loader2 size={15} className="text-emerald-600 animate-spin" />
               ) : (
-                <LocateFixed size={16} className={activeTab === 'current_geo' ? 'text-emerald-600' : 'text-slate-400'} />
+                <LocateFixed size={15} className={activeTab === 'current_geo' ? 'text-emerald-600' : 'text-slate-400'} />
               )}
-              <span>{isLocating ? 'Đang dò GPS...' : 'Dùng vị trí hiện tại'}</span>
+              <span className="hidden sm:inline">{isLocating ? 'Đang dò GPS...' : 'Dùng vị trí hiện tại'}</span>
+              <span className="sm:hidden">{isLocating ? 'Dò GPS...' : 'GPS'}</span>
             </button>
 
             {/* Tab 3: Chọn / Tìm địa phương */}
             <button
               onClick={() => setActiveTab('location')}
-              className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
+              className={`flex-1 flex items-center justify-center gap-1.5 sm:gap-2 py-2.5 px-2 sm:px-3 rounded-xl text-xs font-bold transition-all ${
                 activeTab === 'location'
                   ? 'bg-white text-emerald-700 shadow-sm border border-slate-200/80 ring-1 ring-black/5'
                   : 'text-slate-500 hover:text-slate-700 hover:bg-slate-200/50 border border-transparent'
               }`}
             >
-              <Search size={16} className={activeTab === 'location' ? 'text-emerald-600' : 'text-slate-400'} />
-              <span>Tìm / Chọn địa phương</span>
+              <Search size={15} className={activeTab === 'location' ? 'text-emerald-600' : 'text-slate-400'} />
+              <span className="hidden sm:inline">Tìm / Chọn địa phương</span>
+              <span className="sm:hidden">Địa phương</span>
             </button>
           </div>
 
