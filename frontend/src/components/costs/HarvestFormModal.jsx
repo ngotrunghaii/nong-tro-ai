@@ -1,9 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { X, Wheat, AlertCircle, Loader2, WifiOff, Save, RefreshCw } from 'lucide-react';
 import apiClient from '../../services/apiClient';
 import { useNetworkStatus } from '../../hooks/useNetworkStatus';
 import { useDraft } from '../../hooks/useDraft';
-import { parseVNMoneyInput, numberToVietnameseWords } from '../../utils/formatUtils';
+import MoneyInput from '../ui/MoneyInput';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -76,45 +76,43 @@ export default function HarvestFormModal({ isOpen, onClose, areas, defaultAreaId
   const { draftStatus, hasUnsyncedDraft, draftData, saveDraftDebounced, deleteDraft } = useDraft('HARVEST', 'HARVEST_FORM');
   const [showDraftPrompt, setShowDraftPrompt] = useState(false);
   const isEditMode = Boolean(editingHarvest);
+  const hasUserEditedRef = useRef(false);
 
   // Sync draft check
   useEffect(() => {
-    if (isOpen && !isEditMode && hasUnsyncedDraft && draftData) {
-      setShowDraftPrompt(true);
-    } else {
-      setShowDraftPrompt(false);
-    }
+    // Draft disabled for debug
+    setShowDraftPrompt(false);
   }, [isOpen, isEditMode, hasUnsyncedDraft]);
 
   // Auto-save draft on form change
   useEffect(() => {
-    if (isOpen && !isEditMode && !showDraftPrompt && !isSaving && Object.keys(form).some(k => form[k] && form[k] !== INITIAL_FORM[k])) {
-      saveDraftDebounced(form, [], form.cultivationAreaId);
-    }
+    // Draft auto-save disabled for debug
   }, [form]);
 
   // Đồng bộ khu mặc định khi modal mở lại hoặc khi có editingHarvest
   useEffect(() => {
     if (isOpen && !showDraftPrompt) {
       if (editingHarvest) {
+        const price = editingHarvest.unitPrice !== undefined ? editingHarvest.unitPrice : '';
         setForm({
           cultivationAreaId: String(editingHarvest.cultivationArea || defaultAreaId || ''),
           title: editingHarvest.title || '',
           harvestDate: editingHarvest.harvestDate ? editingHarvest.harvestDate.substring(0, 10) : todayStr(),
           quantity: editingHarvest.quantity || '',
           unit: editingHarvest.unit || 'kg',
-          unitPrice: editingHarvest.unitPrice !== undefined ? editingHarvest.unitPrice : '',
+          unitPrice: price,
           buyer: editingHarvest.buyer || '',
           quality: editingHarvest.quality || 'good',
           paymentStatus: editingHarvest.paymentStatus || 'paid',
           note: editingHarvest.note || '',
         });
-      } else if (!hasUnsyncedDraft) {
+      } else if (!hasUnsyncedDraft && !hasUserEditedRef.current) {
         setForm({ ...INITIAL_FORM, cultivationAreaId: defaultAreaId || '' });
       }
       setErrors({});
       setSaveError(null);
       setSuccessMsg('');
+      hasUserEditedRef.current = false;
     }
   }, [isOpen, defaultAreaId, editingHarvest, showDraftPrompt, hasUnsyncedDraft]);
 
@@ -130,13 +128,15 @@ export default function HarvestFormModal({ isOpen, onClose, areas, defaultAreaId
 
   // ── Helpers ──────────────────────────────────────────────────────────────
 
-  const set = (field) => (e) =>
+  const set = (field) => (e) => {
+    hasUserEditedRef.current = true;
     setForm((prev) => ({ ...prev, [field]: e.target.value }));
+  };
 
   // Doanh thu tạm tính hiển thị cho người dùng xem (không gửi lên backend)
   const previewRevenue = (() => {
     const q = Number(form.quantity);
-    const p = Number(form.unitPrice);
+    const p = form.unitPrice !== '' ? Number(form.unitPrice) : 0;
     if (q > 0 && p >= 0) return q * p;
     return null;
   })();
@@ -144,7 +144,8 @@ export default function HarvestFormModal({ isOpen, onClose, areas, defaultAreaId
   // ── Draft Actions ──────────────────────────────────────────────────────────
   const handleRestoreDraft = () => {
     if (draftData && draftData.formData) {
-      setForm(draftData.formData);
+      const restored = draftData.formData;
+      setForm(restored);
     }
     setShowDraftPrompt(false);
   };
@@ -152,7 +153,9 @@ export default function HarvestFormModal({ isOpen, onClose, areas, defaultAreaId
   const handleDiscardDraft = async () => {
     await deleteDraft();
     setShowDraftPrompt(false);
-    setForm({ ...INITIAL_FORM, cultivationAreaId: defaultAreaId || '' });
+    if (!hasUserEditedRef.current) {
+      setForm({ ...INITIAL_FORM, cultivationAreaId: defaultAreaId || '' });
+    }
   };
 
   // ── Validate ─────────────────────────────────────────────────────────────
@@ -224,7 +227,7 @@ export default function HarvestFormModal({ isOpen, onClose, areas, defaultAreaId
           body
         );
         setSuccessMsg('Đã ghi thu hoạch mới.');
-        await deleteDraft(); // Xóa bản nháp sau khi gửi thành công
+        // await deleteDraft(); // Xóa bản nháp sau khi gửi thành công
       }
 
       setTimeout(() => {
@@ -242,7 +245,12 @@ export default function HarvestFormModal({ isOpen, onClose, areas, defaultAreaId
     }
   };
 
-  const handleClose = () => { if (isSaving) return; onClose(); };
+  const handleClose = () => {
+    if (isSaving) return;
+    if (!isEditMode) deleteDraft();
+    hasUserEditedRef.current = false;
+    onClose();
+  };
 
   // ── Render ────────────────────────────────────────────────────────────────
 
@@ -429,19 +437,16 @@ export default function HarvestFormModal({ isOpen, onClose, areas, defaultAreaId
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-bold text-slate-700 mb-1.5">Giá bán mỗi đơn vị</label>
-              <input
-                type="text"
-                placeholder="Ví dụ: 8000 hoặc 8k"
-                value={form.unitPrice ? Number(form.unitPrice).toLocaleString('vi-VN') : ''}
-                onChange={(e) => setForm(prev => ({...prev, unitPrice: parseVNMoneyInput(e.target.value)}))}
+              <MoneyInput
+                id="field-unitPrice"
+                value={form.unitPrice}
+                onValueChange={(val) => setForm(prev => ({ ...prev, unitPrice: val }))}
+                onUserType={() => { hasUserEditedRef.current = true; }}
+                placeholder="Ví dụ: 320000"
                 disabled={isSaving}
                 className={fieldCls(errors.unitPrice)}
+                error={errors.unitPrice}
               />
-              {form.unitPrice && !errors.unitPrice && (
-                <p className="text-xs text-emerald-700 mt-1.5 font-medium italic">
-                  {numberToVietnameseWords(form.unitPrice)}
-                </p>
-              )}
               {errors.unitPrice && <FieldError msg={errors.unitPrice} />}
             </div>
             <div>

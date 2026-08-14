@@ -82,7 +82,7 @@ export const createExpense = async (req, res, next) => {
       cultivationArea: cultivationAreaId,
       title,
       category,
-      amount,
+      amount: amountNum,
       currency: currency || 'VND',
       expenseDate,
       paymentStatus: paymentStatus || 'paid',

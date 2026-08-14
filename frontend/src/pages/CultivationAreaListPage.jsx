@@ -63,6 +63,9 @@ export default function CultivationAreaListPage() {
   const [totalPages, setTotalPages] = useState(1);
   const [debouncedSearch, setDebouncedSearch] = useState('');
 
+  // Hero stats – computed from ALL non-archived areas (independent of current filters/page)
+  const [heroStats, setHeroStats] = useState(null);
+
   useEffect(() => {
     const handler = setTimeout(() => {
       setDebouncedSearch(search);
@@ -130,6 +133,25 @@ export default function CultivationAreaListPage() {
     fetchAreas();
   }, [debouncedSearch, statusFilter, cropFilter, sortBy, page]);
 
+  // Fetch summary stats independently (all non-archived areas, no filter)
+  useEffect(() => {
+    async function fetchHeroStats() {
+      try {
+        const response = await apiClient.get('/cultivation-areas?limit=200');
+        const items = response.data.data.items || [];
+        const totalAreas = response.data.data.pagination?.totalItems ?? items.length;
+        const totalArea = parseFloat(
+          items.reduce((sum, item) => sum + (Number(item.areaSize) || 0), 0).toFixed(2)
+        );
+        const uniqueCropTypes = new Set(items.map((item) => item.cropType).filter(Boolean)).size;
+        setHeroStats({ totalAreas, totalArea, uniqueCropTypes, alerts: 0 });
+      } catch {
+        // Keep heroStats null – hero will show '–'
+      }
+    }
+    fetchHeroStats();
+  }, []);
+
   // ── Handlers (UI only, no API yet) ───────────────────────────────
   const handleAddNew  = () => navigate('/cultivation-areas/create');
   const handleView    = (area) => navigate(`/cultivation-areas/${area.id}`);
@@ -160,7 +182,7 @@ export default function CultivationAreaListPage() {
     <div className="space-y-6">
 
       {/* ── HERO ─────────────────────────────────────────────────── */}
-      <CultivationHero onAddNew={handleAddNew} />
+      <CultivationHero onAddNew={handleAddNew} stats={heroStats} />
 
       {/* ── FILTER TOOLBAR ──────────────────────────────────────── */}
       <CultivationFilterBar

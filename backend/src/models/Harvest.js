@@ -96,7 +96,6 @@ harvestSchema.set('toJSON', {
 
 harvestSchema.pre('validate', function () {
   if (
-    (this.totalRevenue === undefined || this.totalRevenue === null || this.totalRevenue === 0) &&
     this.quantity !== undefined &&
     this.quantity !== null &&
     this.unitPrice !== undefined &&

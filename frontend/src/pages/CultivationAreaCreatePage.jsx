@@ -33,10 +33,13 @@ const INITIAL_FORM = {
 };
 
 /* ── Validation ── */
+// Danh sách cropType có sẵn (preset)
+const PRESET_CROP_TYPES = ['durian', 'rice', 'cassava', 'corn', 'coffee', 'pepper', 'vegetable', 'fruit', 'other'];
+
 function validate(data) {
   const errs = {};
   if (!data.name.trim())         errs.name         = 'Tên khu canh tác là bắt buộc';
-  if (!data.cropType)            errs.cropType      = 'Loại cây trồng là bắt buộc';
+  if (!data.cropType.trim())     errs.cropType      = 'Loại cây trồng là bắt buộc';
   if (!data.areaSize) {
     errs.areaSize = 'Diện tích là bắt buộc';
   } else if (isNaN(Number(data.areaSize)) || Number(data.areaSize) <= 0) {
@@ -112,7 +115,7 @@ export default function CultivationAreaCreatePage() {
     try {
       const formPayload = new FormData();
       formPayload.append('name', formData.name);
-      formPayload.append('cropType', formData.cropType);
+      formPayload.append('cropType', formData.cropType.trim());
       formPayload.append('areaSize', formData.areaSize);
       if (formData.areaUnit) formPayload.append('areaUnit', formData.areaUnit);
       if (formData.plantCount) formPayload.append('plantCount', formData.plantCount);

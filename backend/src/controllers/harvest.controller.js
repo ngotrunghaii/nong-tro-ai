@@ -35,39 +35,32 @@ export const createHarvest = async (req, res, next) => {
       });
     }
 
-    // 2. Extract fields from body
     const {
       title,
       harvestDate,
       quantity,
       unit,
       unitPrice,
-      totalRevenue,
       buyer,
       quality,
       paymentStatus,
       note,
     } = req.body;
 
-    if (quantity === undefined || quantity === null || quantity <= 0) {
-      return res.status(400).json({
-        success: false,
-        message: 'Sản lượng phải lớn hơn 0',
-      });
+    if (quantity === undefined || quantity === null || quantity === '') {
+      return res.status(400).json({ success: false, message: 'Sản lượng phải lớn hơn 0' });
+    }
+    const quantityNum = Number(quantity);
+    if (isNaN(quantityNum) || quantityNum <= 0) {
+      return res.status(400).json({ success: false, message: 'Sản lượng phải lớn hơn 0' });
     }
 
-    if (unitPrice !== undefined && unitPrice <= 0) {
-      return res.status(400).json({
-        success: false,
-        message: 'Đơn giá phải lớn hơn 0',
-      });
-    }
-
-    if (totalRevenue !== undefined && totalRevenue < 0) {
-      return res.status(400).json({
-        success: false,
-        message: 'Dữ liệu không hợp lệ: totalRevenue không được âm.',
-      });
+    let unitPriceNum = 0;
+    if (unitPrice !== undefined && unitPrice !== null && unitPrice !== '') {
+      unitPriceNum = Number(unitPrice);
+      if (isNaN(unitPriceNum) || unitPriceNum < 0) {
+        return res.status(400).json({ success: false, message: 'Đơn giá không được âm' });
+      }
     }
 
     // 3. Create harvest
@@ -76,19 +69,16 @@ export const createHarvest = async (req, res, next) => {
       cultivationArea: cultivationAreaId,
       title,
       harvestDate,
-      quantity,
+      quantity: quantityNum,
       unit: unit || 'kg',
-      unitPrice: unitPrice || 0,
-      totalRevenue,
+      unitPrice: unitPriceNum,
       buyer: buyer || '',
       quality: quality || 'unknown',
       paymentStatus: paymentStatus || 'paid',
       note: note || '',
     });
 
-    if (harvest.totalRevenue === undefined || harvest.totalRevenue === null || harvest.totalRevenue === 0) {
-      harvest.totalRevenue = harvest.quantity * harvest.unitPrice;
-    }
+    harvest.totalRevenue = harvest.quantity * harvest.unitPrice;
 
     await harvest.save();
 
@@ -287,17 +277,19 @@ export const updateHarvest = async (req, res, next) => {
     }
 
     if (quantity !== undefined) {
-      if (quantity <= 0) {
+      const quantityNum = Number(quantity);
+      if (isNaN(quantityNum) || quantityNum <= 0) {
         return res.status(400).json({ success: false, message: 'Sản lượng phải lớn hơn 0' });
       }
-      harvest.quantity = quantity;
+      harvest.quantity = quantityNum;
     }
 
     if (unitPrice !== undefined) {
-      if (unitPrice <= 0) {
-        return res.status(400).json({ success: false, message: 'Đơn giá phải lớn hơn 0' });
+      const unitPriceNum = Number(unitPrice);
+      if (isNaN(unitPriceNum) || unitPriceNum < 0) {
+        return res.status(400).json({ success: false, message: 'Đơn giá không được âm' });
       }
-      harvest.unitPrice = unitPrice;
+      harvest.unitPrice = unitPriceNum;
     }
 
     if (unit !== undefined) harvest.unit = unit;

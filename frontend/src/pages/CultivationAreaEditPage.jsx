@@ -14,10 +14,13 @@ import CultivationFormSummary from '../components/cultivation/CultivationFormSum
 import apiClient from '../services/apiClient';
 
 /* ── Validation ── */
+// Danh sách cropType có sẵn (preset)
+const PRESET_CROP_TYPES = ['durian', 'rice', 'cassava', 'corn', 'coffee', 'pepper', 'vegetable', 'fruit', 'other'];
+
 function validate(data) {
   const errs = {};
   if (!data.name || !String(data.name).trim()) errs.name = 'Tên khu canh tác là bắt buộc';
-  if (!data.cropType) errs.cropType = 'Loại cây trồng là bắt buộc';
+  if (!data.cropType || !String(data.cropType).trim()) errs.cropType = 'Loại cây trồng là bắt buộc';
   if (!data.areaSize || Number(data.areaSize) <= 0) errs.areaSize = 'Diện tích phải lớn hơn 0';
   const hasGPS = data.latitude !== '' && data.latitude !== null && data.latitude !== undefined && 
                  data.longitude !== '' && data.longitude !== null && data.longitude !== undefined;
@@ -152,7 +155,7 @@ export default function CultivationAreaEditPage() {
     try {
       const formPayload = new FormData();
       formPayload.append('name', formData.name);
-      formPayload.append('cropType', formData.cropType);
+      formPayload.append('cropType', formData.cropType.trim());
       formPayload.append('areaSize', formData.areaSize);
       if (formData.areaUnit) formPayload.append('areaUnit', formData.areaUnit);
       

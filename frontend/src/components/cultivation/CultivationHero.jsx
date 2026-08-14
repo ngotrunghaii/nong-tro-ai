@@ -3,43 +3,46 @@ import { useNavigate } from "react-router-dom";
 import { Plus, Map, Leaf, AlertTriangle, LayoutGrid } from "lucide-react";
 import cultivationHeroBg from "../../assets/images/cultivation/cultivation-hero-bg.png";
 
-const STAT_CARDS = [
-  {
-    value: "3",
-    label: "Khu canh tác",
-    sub: "Đang theo dõi",
-    icon: LayoutGrid,
-    iconBg: "bg-emerald-100",
-    iconColor: "text-emerald-600",
-  },
-  {
-    value: "4.3 ha",
-    label: "Tổng diện tích",
-    sub: "Canh tác",
-    icon: Map,
-    iconBg: "bg-blue-100",
-    iconColor: "text-blue-600",
-  },
-  {
-    value: "3",
-    label: "Loại cây trồng",
-    sub: "Chính",
-    icon: Leaf,
-    iconBg: "bg-amber-100",
-    iconColor: "text-amber-600",
-  },
-  {
-    value: "1",
-    label: "Cảnh báo",
-    sub: "Hiện tại",
-    icon: AlertTriangle,
-    iconBg: "bg-red-100",
-    iconColor: "text-red-500",
-  },
-];
+function buildStatCards(stats) {
+  return [
+    {
+      value: stats ? String(stats.totalAreas) : "–",
+      label: "Khu canh tác",
+      sub: "Đang theo dõi",
+      icon: LayoutGrid,
+      iconBg: "bg-emerald-100",
+      iconColor: "text-emerald-600",
+    },
+    {
+      value: stats ? `${stats.totalArea} ha` : "–",
+      label: "Tổng diện tích",
+      sub: "Canh tác",
+      icon: Map,
+      iconBg: "bg-blue-100",
+      iconColor: "text-blue-600",
+    },
+    {
+      value: stats ? String(stats.uniqueCropTypes) : "–",
+      label: "Loại cây trồng",
+      sub: "Chính",
+      icon: Leaf,
+      iconBg: "bg-amber-100",
+      iconColor: "text-amber-600",
+    },
+    {
+      value: stats ? String(stats.alerts) : "0",
+      label: "Cảnh báo",
+      sub: "Hiện tại",
+      icon: AlertTriangle,
+      iconBg: "bg-red-100",
+      iconColor: "text-red-500",
+    },
+  ];
+}
 
-export default function CultivationHero({ onAddNew }) {
+export default function CultivationHero({ onAddNew, stats }) {
   const navigate = useNavigate();
+  const statCards = buildStatCards(stats);
 
   const handleAddNew = () => {
     navigate('/cultivation-areas/create');
@@ -105,7 +108,7 @@ export default function CultivationHero({ onAddNew }) {
         {/* Right stat cards */}
         <div className="hidden items-center justify-end lg:flex">
           <div className="grid w-full max-w-[360px] grid-cols-2 gap-4">
-            {STAT_CARDS.map((stat) => {
+            {statCards.map((stat) => {
               const Icon = stat.icon;
 
               return (

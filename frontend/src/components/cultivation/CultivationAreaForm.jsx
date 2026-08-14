@@ -55,6 +55,106 @@ function FormSelect({ id, value, onChange, children }) {
   );
 }
 
+/* ── Crop Type Combobox ──────────────────────────────────────────────── */
+
+const CROP_SUGGESTIONS = [
+  'Sầu riêng',
+  'Lúa',
+  'Mì / Sắn',
+  'Bắp',
+  'Cà phê',
+  'Hồ tiêu',
+  'Rau màu',
+  'Xoài',
+  'Thanh long',
+  'Dừa',
+  'Chanh dây',
+  'Bưởi',
+  'Mít',
+  'Chuối',
+  'Điều',
+  'Cao su',
+];
+
+function CropTypeCombobox({ id, value, onChange }) {
+  const [open, setOpen] = React.useState(false);
+  const [search, setSearch] = React.useState('');
+  const wrapperRef = React.useRef(null);
+
+  // Close dropdown on outside click
+  React.useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (wrapperRef.current && !wrapperRef.current.contains(e.target)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  const inputValue = open ? search : (value || '');
+
+  const filtered = CROP_SUGGESTIONS.filter((s) =>
+    s.toLowerCase().includes((open ? search : '').toLowerCase())
+  );
+
+  const handleInputChange = (e) => {
+    const val = e.target.value;
+    setSearch(val);
+    onChange(val);
+    if (!open) setOpen(true);
+  };
+
+  const handleFocus = () => {
+    setSearch(value || '');
+    setOpen(true);
+  };
+
+  const handleBlur = () => {
+    // Delay to allow click on suggestion to fire first
+    setTimeout(() => setOpen(false), 150);
+  };
+
+  const handleSelect = (suggestion) => {
+    onChange(suggestion);
+    setSearch(suggestion);
+    setOpen(false);
+  };
+
+  return (
+    <div ref={wrapperRef} className="relative">
+      <input
+        id={id}
+        type="text"
+        autoComplete="off"
+        value={inputValue}
+        onChange={handleInputChange}
+        onFocus={handleFocus}
+        onBlur={handleBlur}
+        placeholder="Gõ hoặc chọn loại cây trồng"
+        className="w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-400 focus:border-transparent transition"
+      />
+      {open && filtered.length > 0 && (
+        <ul className="absolute z-20 left-0 right-0 mt-1 max-h-52 overflow-y-auto bg-white border border-slate-200 rounded-lg shadow-lg py-1">
+          {filtered.map((s) => (
+            <li
+              key={s}
+              onMouseDown={() => handleSelect(s)}
+              className={`px-3 py-2 text-sm cursor-pointer transition-colors ${
+                value === s
+                  ? 'bg-emerald-50 text-emerald-700 font-semibold'
+                  : 'text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              {s}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 /* ── Main Form Component ─────────────────────────────────────────────── */
 
 /**
@@ -150,22 +250,11 @@ export default function CultivationAreaForm({ formData, onChange, errors }) {
 
           <div>
             <Label required>Loại cây trồng</Label>
-            <FormSelect
+            <CropTypeCombobox
               id="field-cropType"
               value={formData.cropType}
-              onChange={handle('cropType')}
-            >
-              <option value="">Chọn loại cây trồng</option>
-              <option value="durian">Sầu riêng</option>
-              <option value="rice">Lúa</option>
-              <option value="cassava">Mì / sắn</option>
-              <option value="corn">Bắp</option>
-              <option value="coffee">Cà phê</option>
-              <option value="pepper">Hồ tiêu</option>
-              <option value="vegetable">Rau màu</option>
-              <option value="fruit">Cây ăn trái khác</option>
-              <option value="other">Cây trồng khác</option>
-            </FormSelect>
+              onChange={(val) => onChange('cropType', val)}
+            />
             <ErrorMsg msg={errors.cropType} />
           </div>
         </div>

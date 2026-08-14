@@ -1,9 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { X, Wallet, AlertCircle, Loader2, Plus, ChevronUp, MapPin, WifiOff, Save, RefreshCw, Trash2 } from 'lucide-react';
 import apiClient from '../../services/apiClient';
 import { useNetworkStatus } from '../../hooks/useNetworkStatus';
 import { useDraft } from '../../hooks/useDraft';
-import { parseVNMoneyInput, numberToVietnameseWords } from '../../utils/formatUtils';
+import MoneyInput from '../ui/MoneyInput';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -100,7 +100,7 @@ export default function ExpenseFormModal({
 
   useEffect(() => { setAreas(propAreas || []); }, [propAreas]);
 
-  // ── Expense form state ──────────────────────────────────────────────────
+  // ── Expense form state ────────────────────────────────────────────────────────
   const [form, setForm] = useState({ ...INITIAL_EXPENSE_FORM });
   const [errors, setErrors] = useState({});
   const [isSaving, setIsSaving] = useState(false);
@@ -118,21 +118,17 @@ export default function ExpenseFormModal({
   // Draft integration
   const { draftStatus, hasUnsyncedDraft, draftData, saveDraftDebounced, deleteDraft } = useDraft('EXPENSE', 'EXPENSE_FORM');
   const [showDraftPrompt, setShowDraftPrompt] = useState(false);
+  const hasUserEditedRef = useRef(false);
 
   // Sync draft check
   useEffect(() => {
-    if (isOpen && !isEditMode && hasUnsyncedDraft && draftData) {
-      setShowDraftPrompt(true);
-    } else {
-      setShowDraftPrompt(false);
-    }
+    // Draft disabled for debug
+    setShowDraftPrompt(false);
   }, [isOpen, isEditMode, hasUnsyncedDraft]);
 
   // Auto-save draft on form change (only in create mode)
   useEffect(() => {
-    if (isOpen && !isEditMode && !showDraftPrompt && !isSaving && Object.keys(form).some(k => form[k] && form[k] !== INITIAL_EXPENSE_FORM[k])) {
-      saveDraftDebounced(form, [], form.cultivationAreaId);
-    }
+    // Draft auto-save disabled for debug
   }, [form]); // Only watch form changes
 
   // Đồng bộ khi modal mở — điền dữ liệu cũ nếu đang sửa
@@ -150,17 +146,18 @@ export default function ExpenseFormModal({
         supplier: editingExpense.supplier || '',
         note: editingExpense.note || '',
       });
-    } else {
-      setForm({ ...INITIAL_EXPENSE_FORM, cultivationAreaId: defaultAreaId || '' });
-    }
-    setErrors({});
-    setSaveError(null);
-    setSuccessMsg('');
-    setShowQuickCreate(false);
-    setAreaForm({ ...INITIAL_AREA_FORM });
-    setAreaErrors({});
-    setAreaCreateError(null);
-  }, [isOpen, isEditMode, editingExpense, defaultAreaId]);
+      } else if (!hasUnsyncedDraft && !hasUserEditedRef.current) {
+        setForm({ ...INITIAL_EXPENSE_FORM, cultivationAreaId: defaultAreaId || '' });
+      }
+      setErrors({});
+      setSaveError(null);
+      setSuccessMsg('');
+      setShowQuickCreate(false);
+      setAreaForm({ ...INITIAL_AREA_FORM });
+      setAreaErrors({});
+      setAreaCreateError(null);
+      hasUserEditedRef.current = false;
+  }, [isOpen, isEditMode, editingExpense, defaultAreaId, showDraftPrompt, hasUnsyncedDraft]);
 
   // Đóng bằng phím Escape
   useEffect(() => {
@@ -174,8 +171,10 @@ export default function ExpenseFormModal({
 
   // ── Helpers ──────────────────────────────────────────────────────────────
 
-  const setExpense = (field) => (e) =>
+  const setExpense = (field) => (e) => {
+    hasUserEditedRef.current = true;
     setForm((prev) => ({ ...prev, [field]: e.target.value }));
+  };
 
   const setArea = (field) => (e) =>
     setAreaForm((prev) => ({ ...prev, [field]: e.target.value }));
@@ -191,7 +190,9 @@ export default function ExpenseFormModal({
   const handleDiscardDraft = async () => {
     await deleteDraft();
     setShowDraftPrompt(false);
-    setForm({ ...INITIAL_EXPENSE_FORM, cultivationAreaId: defaultAreaId || '' });
+    if (!hasUserEditedRef.current) {
+      setForm({ ...INITIAL_EXPENSE_FORM, cultivationAreaId: defaultAreaId || '' });
+    }
   };
 
   // ── Expense validation & submit ──────────────────────────────────────────
@@ -202,7 +203,7 @@ export default function ExpenseFormModal({
     if (!form.title.trim() || form.title.trim().length < 2)
       errs.title = 'Tiêu đề phải có ít nhất 2 ký tự.';
     if (!form.category) errs.category = 'Vui lòng chọn hạng mục.';
-    if (!form.amount || Number(form.amount) <= 0)
+    if (form.amount === '' || Number(form.amount) <= 0)
       errs.amount = 'Số tiền phải lớn hơn 0.';
     if (!form.expenseDate) errs.expenseDate = 'Vui lòng chọn ngày chi.';
     return errs;
@@ -254,9 +255,13 @@ export default function ExpenseFormModal({
         );
         setSuccessMsg('Đã cập nhật chi phí.');
       } else {
-        await apiClient.post(`/cultivation-areas/${form.cultivationAreaId}/expenses`, body);
+        const payload = { ...body, cultivationAreaId: form.cultivationAreaId };
+        await apiClient.post(
+          `/cultivation-areas/${form.cultivationAreaId}/expenses`,
+          payload
+        );
         setSuccessMsg('Đã ghi chi phí mới.');
-        await deleteDraft(); // Xóa bản nháp sau khi gửi thành công
+        // await deleteDraft(); 
       }
 
       setTimeout(() => {
@@ -272,7 +277,11 @@ export default function ExpenseFormModal({
     }
   };
 
-  const handleClose = () => { if (isSaving) return; onClose(); };
+  const handleClose = () => { 
+    if (isSaving) return; 
+    hasUserEditedRef.current = false;
+    onClose(); 
+  };
 
   // ── Quick-create area ────────────────────────────────────────────────────
 
@@ -555,15 +564,16 @@ export default function ExpenseFormModal({
               <label className="block text-sm font-bold text-slate-700 mb-1.5">
                 Tổng số tiền đã chi <span className="text-red-500">*</span>
               </label>
-              <input type="text" placeholder="Ví dụ: 2,5tr hoặc 2.500.000"
-                value={form.amount ? Number(form.amount).toLocaleString('vi-VN') : ''} 
-                onChange={(e) => setForm(prev => ({...prev, amount: parseVNMoneyInput(e.target.value)}))} 
-                disabled={isSaving} className={fieldCls(errors.amount)} />
-              {form.amount && !errors.amount && (
-                <p className="text-xs text-emerald-700 mt-1.5 font-medium italic">
-                  {numberToVietnameseWords(form.amount)}
-                </p>
-              )}
+              <MoneyInput
+                id="field-amount"
+                value={form.amount}
+                onValueChange={(val) => setForm(prev => ({ ...prev, amount: val }))}
+                onUserType={() => { hasUserEditedRef.current = true; }}
+                placeholder="Ví dụ: 2500000"
+                disabled={isSaving}
+                className={fieldCls(errors.amount)}
+                error={errors.amount}
+              />
               {errors.amount && <FieldError msg={errors.amount} />}
             </div>
           </div>
