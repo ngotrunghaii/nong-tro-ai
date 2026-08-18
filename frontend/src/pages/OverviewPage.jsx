@@ -10,7 +10,6 @@ import OverviewActivityTimeline from '../components/overview/OverviewActivityTim
 import OverviewTaskPanel from '../components/overview/OverviewTaskPanel';
 import OverviewCropStatus from '../components/overview/OverviewCropStatus';
 import OverviewQuickActions from '../components/overview/OverviewQuickActions';
-
 import OverviewRecentDiagnosis from '../components/overview/OverviewRecentDiagnosis';
 import { formatMoney, formatQuantity } from '../utils/formatUtils';
 
@@ -30,7 +29,7 @@ export default function OverviewPage() {
       
       const [dashRes, weatherRes] = await Promise.allSettled([
         dashboardService.getOverview(),
-        getWeatherOverview().catch(e => null)
+        getWeatherOverview().catch(() => null)
       ]);
 
       if (dashRes.status === 'fulfilled' && dashRes.value?.success) {
@@ -58,10 +57,10 @@ export default function OverviewPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
+      <div className="min-h-[60vh] flex items-center justify-center">
         <div className="flex flex-col items-center text-slate-500">
-          <Loader2 className="animate-spin mb-4" size={32} />
-          <p>Đang tải dữ liệu tổng quan...</p>
+          <Loader2 className="animate-spin mb-3 text-emerald-600" size={32} />
+          <p className="text-sm font-medium">Đang tải dữ liệu tổng quan...</p>
         </div>
       </div>
     );
@@ -69,11 +68,16 @@ export default function OverviewPage() {
 
   if (error) {
     return (
-      <div className="min-h-screen bg-slate-50 p-6 flex flex-col items-center justify-center">
-        <AlertTriangle className="text-red-500 mb-4" size={48} />
-        <h2 className="text-lg font-bold text-slate-800 mb-2">Lỗi tải dữ liệu</h2>
-        <p className="text-slate-600 mb-6">{error}</p>
-        <button onClick={fetchData} className="px-4 py-2 bg-emerald-600 text-white rounded-lg">Thử lại</button>
+      <div className="p-6 flex flex-col items-center justify-center text-center">
+        <AlertTriangle className="text-rose-500 mb-3" size={40} />
+        <h2 className="text-base sm:text-lg font-bold text-slate-800 mb-1">Lỗi tải dữ liệu</h2>
+        <p className="text-slate-600 text-sm mb-4 max-w-md">{error}</p>
+        <button
+          onClick={fetchData}
+          className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-semibold transition-colors min-h-[44px]"
+        >
+          Thử lại
+        </button>
       </div>
     );
   }
@@ -85,14 +89,14 @@ export default function OverviewPage() {
   const recentDiagnoses = dashboardData?.recentDiagnoses || [];
 
   return (
-    <div className="space-y-5 bg-slate-50 min-h-screen pb-20 md:pb-0">
+    <div className="space-y-4 sm:space-y-6 w-full max-w-full">
       {/* ── HERO ─────────────────────────────────────────────────────── */}
       <OverviewHero userName={userName} weatherData={weatherData} stats={stats} attentionItems={attentionItems} />
 
-      {/* ── KPI CARDS ────────────────────────────────────────────────── */}
-      <div className="grid grid-cols-1 min-[480px]:grid-cols-2 xl:grid-cols-4 gap-4">
+      {/* ── KPI STAT CARDS (2-COL GRID ON MOBILE) ────────────────────── */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5 md:gap-4">
         <OverviewStatCard
-          title="Tổng khu canh tác"
+          title="Khu canh tác"
           value={`${stats.totalAreas} khu`}
           subtext="Đang theo dõi"
           icon={Map}
@@ -101,41 +105,44 @@ export default function OverviewPage() {
         <OverviewStatCard
           title="Tổng chi phí"
           value={formatMoney(stats.totalCost)}
-          subtext="Cho tất cả khu"
+          subtext="Tất cả mùa vụ"
           icon={Wallet}
           accent="amber"
         />
         <OverviewStatCard
           title="Tổng thu hoạch"
           value={stats.totalHarvestQuantity >= 1000 ? formatQuantity(stats.totalHarvestQuantity / 1000, 'tấn') : formatQuantity(stats.totalHarvestQuantity, 'kg')}
-          subtext={`Doanh thu: ${formatMoney(stats.totalHarvest)}`}
+          subtext={`Thu: ${formatMoney(stats.totalHarvest)}`}
           icon={Calendar}
           accent="blue"
         />
         <OverviewStatCard
           title="Lợi nhuận tạm tính"
           value={`${stats.estimatedProfit > 0 ? '+' : ''}${formatMoney(stats.estimatedProfit)}`}
-          subtext="Tính tới hiện tại"
+          subtext="Tạm tính đến nay"
           icon={AlertTriangle}
           accent={stats.estimatedProfit >= 0 ? "emerald" : "red"}
         />
       </div>
 
-      {/* ── CONTENT SECTION ──────────────────────────────────────────── */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Activity: col 5/12 */}
-        <div className="lg:col-span-5">
-          <OverviewActivityTimeline activities={recentActivities} />
-        </div>
+      {/* ── QUICK ACTIONS ────────────────────────────────────────────── */}
+      <OverviewQuickActions />
 
-        {/* Task panel: col 4/12 */}
-        <div className="lg:col-span-4">
+      {/* ── CONTENT SECTION ──────────────────────────────────────────── */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6">
+        {/* Task panel / Việc cần làm: col 4/12 */}
+        <div className="lg:col-span-4 order-1 lg:order-2">
           <OverviewTaskPanel tasks={attentionItems} />
         </div>
 
-        {/* Crop status: col 3/12 */}
-        <div className="lg:col-span-3">
+        {/* Crop status: col 4/12 on lg */}
+        <div className="lg:col-span-3 order-2 lg:order-3">
           <OverviewCropStatus areas={recentAreas} />
+        </div>
+
+        {/* Activity timeline: col 5/12 */}
+        <div className="lg:col-span-5 order-3 lg:order-1">
+          <OverviewActivityTimeline activities={recentActivities} />
         </div>
       </div>
 
@@ -143,10 +150,6 @@ export default function OverviewPage() {
       {recentDiagnoses && recentDiagnoses.length > 0 && (
         <OverviewRecentDiagnosis diagnoses={recentDiagnoses} />
       )}
-
-      {/* ── QUICK ACTIONS ────────────────────────────────────────────── */}
-      <OverviewQuickActions />
-
     </div>
   );
 }

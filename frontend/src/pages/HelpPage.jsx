@@ -216,45 +216,45 @@ export default function HelpPage() {
   };
 
   return (
-    <div className="max-w-6xl mx-auto px-4 py-6 sm:px-6 sm:py-8 lg:px-8 space-y-10 animate-in fade-in duration-500 pb-16">
+    <div className="max-w-6xl mx-auto space-y-6 sm:space-y-8 animate-in fade-in duration-300 pb-8">
       
       {/* Header */}
-      <div className="bg-gradient-to-br from-emerald-50 via-white to-sky-50 p-8 md:p-10 rounded-3xl shadow-sm border border-emerald-100 relative overflow-hidden mt-2">
+      <div className="bg-gradient-to-br from-emerald-50 via-white to-sky-50 p-5 sm:p-8 md:p-10 rounded-2xl sm:rounded-3xl shadow-xs border border-emerald-100 relative overflow-hidden">
         <div className="absolute -top-6 -right-6 p-8 opacity-10 pointer-events-none hidden md:block rotate-12">
           <BookOpen size={180} className="text-emerald-600" />
         </div>
         <div className="relative z-10">
-          <div className="flex items-center space-x-3 mb-5">
-            <span className="inline-flex items-center px-3 py-1.5 rounded-lg text-sm font-semibold bg-emerald-100 text-emerald-800 shadow-sm border border-emerald-200">
-              <HelpCircle size={16} className="mr-2" />
+          <div className="flex items-center space-x-2 mb-3">
+            <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-100 text-emerald-800 shadow-2xs border border-emerald-200">
+              <HelpCircle size={14} className="mr-1.5" />
               TRUNG TÂM HỖ TRỢ
             </span>
           </div>
-          <h1 className="text-3xl md:text-4xl lg:text-5xl font-extrabold text-slate-900 mb-4 tracking-tight">Hướng dẫn & Phản hồi</h1>
-          <p className="text-slate-600 text-lg md:text-xl max-w-2xl leading-relaxed font-medium">
+          <h1 className="text-2xl sm:text-3xl md:text-4xl font-extrabold text-slate-900 mb-2 tracking-tight">Hướng dẫn & Phản hồi</h1>
+          <p className="text-slate-600 text-sm sm:text-base max-w-2xl leading-relaxed">
             Tra cứu hướng dẫn sử dụng nhanh chóng hoặc gửi phản hồi trực tiếp để được Quản trị viên hỗ trợ.
           </p>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
         
         {/* Cột trái: Hướng dẫn */}
-        <div className="lg:col-span-2 space-y-8">
-          <div className="bg-white p-6 md:p-8 rounded-3xl shadow-sm border border-slate-200">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
-              <h2 className="text-2xl font-bold text-slate-900 flex items-center">
-                <BookOpen size={24} className="text-emerald-600 mr-2" />
+        <div className="lg:col-span-2 space-y-6">
+          <div className="bg-white p-4 sm:p-6 md:p-8 rounded-2xl sm:rounded-3xl shadow-xs border border-slate-200">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-5">
+              <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 flex items-center">
+                <BookOpen size={20} className="text-emerald-600 mr-2" />
                 Sổ tay hướng dẫn
               </h2>
               <div className="relative w-full md:w-64">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
+                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
                 <input 
                   type="text" 
                   placeholder="Tìm kiếm hướng dẫn..." 
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-colors"
+                  className="w-full pl-9 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400/20 focus:border-emerald-500 transition-colors min-h-[44px]"
                 />
               </div>
             </div>

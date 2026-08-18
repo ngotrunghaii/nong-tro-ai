@@ -6,6 +6,49 @@ import { useState, useEffect } from 'react';
 const VIETNAM_TIMEZONE = 'Asia/Ho_Chi_Minh';
 
 /**
+ * Singleton Date Broadcaster
+ * Quản lý thời gian dùng chung toàn ứng dụng:
+ * - Không tạo interval riêng cho từng card
+ * - Tự động hẹn giờ đúng mốc nửa đêm (00:00:01)
+ * - Tự động cập nhật khi mở lại tab/điện thoại (visibilitychange & focus)
+ */
+const dateListeners = new Set();
+let sharedCurrentDate = new Date();
+let midnightTimeoutId = null;
+
+function scheduleNextMidnightCheck() {
+  if (typeof window === 'undefined') return;
+  if (midnightTimeoutId) {
+    clearTimeout(midnightTimeoutId);
+  }
+
+  const now = new Date();
+  const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 1);
+  const msToMidnight = Math.max(tomorrow.getTime() - now.getTime(), 1000);
+
+  midnightTimeoutId = setTimeout(() => {
+    sharedCurrentDate = new Date();
+    dateListeners.forEach((listener) => listener(sharedCurrentDate));
+    scheduleNextMidnightCheck();
+  }, msToMidnight);
+}
+
+function handleDateRefreshOnFocus() {
+  const now = new Date();
+  if (now.getDate() !== sharedCurrentDate.getDate() || now.getMonth() !== sharedCurrentDate.getMonth() || now.getFullYear() !== sharedCurrentDate.getFullYear()) {
+    sharedCurrentDate = now;
+    dateListeners.forEach((listener) => listener(sharedCurrentDate));
+    scheduleNextMidnightCheck();
+  }
+}
+
+if (typeof window !== 'undefined') {
+  scheduleNextMidnightCheck();
+  window.addEventListener('visibilitychange', handleDateRefreshOnFocus);
+  window.addEventListener('focus', handleDateRefreshOnFocus);
+}
+
+/**
  * Trích xuất an toàn các phần { year, month, day } theo lịch Việt Nam (Asia/Ho_Chi_Minh).
  * @param {string|Date|null|undefined} dateInput 
  * @returns {{ year: number, month: number, day: number } | null}
@@ -76,7 +119,7 @@ export function parseToVNDateParts(dateInput) {
  *   error?: string
  * } | null}
  */
-export function calculatePlantedDays(startDateInput, referenceDateInput = new Date()) {
+export function calculatePlantedDays(startDateInput, referenceDateInput = sharedCurrentDate) {
   if (startDateInput === null || startDateInput === undefined || startDateInput === '') {
     return null;
   }
@@ -124,23 +167,21 @@ export function calculatePlantedDays(startDateInput, referenceDateInput = new Da
 }
 
 /**
- * Custom hook tính toán số ngày đã trồng và tự động cập nhật khi qua 0h00 (nửa đêm)
- * hoặc khi tab trình duyệt giữ mở lâu.
+ * Custom hook tính toán số ngày đã trồng sử dụng singleton date listener.
+ * Hiệu năng tối ưu, không tạo interval polling lặp lại trên từng card.
  * 
  * @param {string|Date|null|undefined} startDateInput
  * @returns {ReturnType<typeof calculatePlantedDays>}
  */
 export function usePlantedDays(startDateInput) {
-  const [now, setNow] = useState(() => new Date());
+  const [currentDate, setCurrentDate] = useState(() => sharedCurrentDate);
 
   useEffect(() => {
-    // Cập nhật mốc thời gian mỗi 60 giây để tự động phản ánh khi bước qua 0h00
-    const intervalId = setInterval(() => {
-      setNow(new Date());
-    }, 60000);
-
-    return () => clearInterval(intervalId);
+    dateListeners.add(setCurrentDate);
+    return () => {
+      dateListeners.delete(setCurrentDate);
+    };
   }, []);
 
-  return calculatePlantedDays(startDateInput, now);
+  return calculatePlantedDays(startDateInput, currentDate);
 }

@@ -36,7 +36,7 @@ function FormInput({ id, value, onChange, placeholder, type = 'text', ...rest })
       value={value}
       onChange={onChange}
       placeholder={placeholder}
-      className="w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-400 focus:border-transparent transition"
+      className="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 text-base md:text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-400/30 focus:border-emerald-500 transition min-h-[44px]"
       {...rest}
     />
   );
@@ -48,7 +48,7 @@ function FormSelect({ id, value, onChange, children }) {
       id={id}
       value={value}
       onChange={onChange}
-      className="w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-400 focus:border-transparent transition appearance-none cursor-pointer"
+      className="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 text-base md:text-sm text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-400/30 focus:border-emerald-500 transition appearance-none cursor-pointer min-h-[44px]"
     >
       {children}
     </select>

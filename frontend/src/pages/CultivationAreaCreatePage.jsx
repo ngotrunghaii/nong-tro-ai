@@ -278,18 +278,18 @@ export default function CultivationAreaCreatePage() {
         </div>
 
         {/* ── Action bar ───────────────────────────────────────── */}
-        <div className="mt-6 flex items-center justify-end gap-3 pt-4 border-t border-slate-200">
+        <div className="mt-6 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2.5 sm:gap-3 pt-4 border-t border-slate-200">
           <button
             type="button"
             onClick={handleCancel}
-            className="px-5 py-2.5 border border-slate-200 bg-white text-slate-700 text-sm font-semibold rounded-xl hover:bg-slate-50 transition"
+            className="w-full sm:w-auto px-5 py-3 border border-slate-200 bg-white text-slate-700 text-sm font-bold rounded-xl hover:bg-slate-50 transition min-h-[44px] flex items-center justify-center"
           >
             Hủy
           </button>
           <button
             type="submit"
             disabled={isSubmitting}
-            className="inline-flex items-center gap-2 px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-sm font-bold rounded-xl shadow-sm transition"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-sm font-bold rounded-xl shadow-xs transition min-h-[44px]"
           >
             <Map size={16} />
             {isSubmitting ? 'Đang tạo...' : 'Tạo khu canh tác'}

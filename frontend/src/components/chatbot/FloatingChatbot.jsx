@@ -120,7 +120,6 @@ export default function FloatingChatbot() {
     }
   }, [inputValue, isTyping, messages]);
 
-
   const handleSuggestionClick = (sug) => {
     if (sug.path) {
       navigate(sug.path);
@@ -144,15 +143,15 @@ export default function FloatingChatbot() {
     return (
       <button
         onClick={() => setIsOpen(true)}
-        className="fixed bottom-4 right-4 md:bottom-6 md:right-6 z-50 flex items-center justify-center w-[52px] h-[52px] md:w-auto md:h-auto bg-emerald-600/95 backdrop-blur-sm text-white rounded-full shadow-lg hover:shadow-xl hover:bg-emerald-600 transition-all duration-300 hover:-translate-y-0.5 md:gap-2.5 md:py-1.5 md:pl-1.5 md:pr-5 group"
+        className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] right-3.5 md:bottom-6 md:right-6 z-40 flex items-center justify-center w-12 h-12 md:w-auto md:h-auto bg-emerald-600/95 backdrop-blur-sm text-white rounded-full shadow-lg hover:shadow-xl hover:bg-emerald-600 transition-all duration-300 hover:-translate-y-0.5 md:gap-2.5 md:py-1.5 md:pl-1.5 md:pr-5 group min-w-[48px] min-h-[48px]"
         aria-label="Mở trợ lý AI"
       >
         <img
           src={botAvatar}
           alt="Trợ lý AI"
-          className="w-[40px] h-[40px] md:w-[42px] md:h-[42px] rounded-full object-cover border-2 border-white bg-white shadow-sm flex-shrink-0 group-hover:scale-105 transition-transform"
+          className="w-10 h-10 md:w-[42px] md:h-[42px] rounded-full object-cover border-2 border-white bg-white shadow-xs shrink-0 group-hover:scale-105 transition-transform"
         />
-        <span className="font-semibold text-sm hidden md:block tracking-wide">Trợ lý AI</span>
+        <span className="font-bold text-sm hidden md:block tracking-wide">Trợ lý AI</span>
       </button>
     );
   }
@@ -166,66 +165,66 @@ export default function FloatingChatbot() {
         .hide-scrollbar::-webkit-scrollbar { display: none; }
         .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
       `}</style>
-      <div className="fixed bottom-4 right-3 md:bottom-8 md:right-8 z-50 flex flex-col bg-white shadow-[0_12px_40px_rgba(0,0,0,0.18)] border border-emerald-100 rounded-[20px] overflow-hidden w-[calc(100vw-24px)] sm:w-[calc(100vw-32px)] md:w-[400px] h-[70vh] max-h-[520px] md:max-h-[75vh]">
+      <div className="fixed inset-x-2 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] top-14 sm:top-16 md:inset-auto md:bottom-8 md:right-8 z-50 flex flex-col bg-white shadow-[0_12px_40px_rgba(0,0,0,0.18)] border border-emerald-100 rounded-3xl md:rounded-[24px] overflow-hidden md:w-[400px] md:h-[75vh] md:max-h-[560px]">
         {/* Header */}
-        <div className="bg-emerald-600 px-5 py-4 flex items-center justify-between text-white shadow-sm">
+        <div className="bg-emerald-600 px-4 sm:px-5 py-3 sm:py-4 flex items-center justify-between text-white shadow-xs shrink-0">
           <div className="flex items-center gap-3">
-            <div className="bg-white rounded-full p-0.5 shadow-sm border border-emerald-500/30">
-              <img src={botAvatar} alt="Bot" className="w-10 h-10 rounded-full object-cover" />
+            <div className="bg-white rounded-full p-0.5 shadow-xs border border-emerald-500/30">
+              <img src={botAvatar} alt="Bot" className="w-9 h-9 sm:w-10 sm:h-10 rounded-full object-cover" />
             </div>
             <div>
               <div className="flex items-center gap-2 mb-0.5">
-                <h3 className="font-semibold text-base leading-none">Trợ lý Nông Trợ AI</h3>
+                <h3 className="font-bold text-sm sm:text-base leading-none">Trợ lý Nông Trợ AI</h3>
                 <span className="bg-emerald-500/50 text-[10px] px-2 py-0.5 rounded-full font-medium border border-emerald-400/50 leading-none flex items-center gap-1">
                   <span className="w-1.5 h-1.5 rounded-full bg-green-300"></span>
                   Sẵn sàng
                 </span>
               </div>
-              <p className="text-xs text-emerald-100/90 leading-none mt-1">Luôn trực tuyến hỗ trợ bạn</p>
+              <p className="text-[11px] text-emerald-100/90 leading-none mt-1">Luôn trực tuyến hỗ trợ bạn</p>
             </div>
           </div>
           <div className="flex items-center gap-1">
             <button
               onClick={handleReset}
               title="Làm mới trò chuyện"
-              className="text-emerald-100 hover:text-white hover:bg-emerald-500 p-2 rounded-full transition-colors flex items-center justify-center"
+              className="text-emerald-100 hover:text-white hover:bg-emerald-500 p-2 rounded-xl transition-colors flex items-center justify-center min-w-[40px] min-h-[40px]"
             >
-              <RotateCcw size={18} />
+              <RotateCcw size={17} />
             </button>
             <button
               onClick={() => setIsOpen(false)}
               title="Đóng"
-              className="text-emerald-100 hover:text-white hover:bg-emerald-500 p-2 rounded-full transition-colors flex items-center justify-center"
+              className="text-emerald-100 hover:text-white hover:bg-emerald-500 p-2 rounded-xl transition-colors flex items-center justify-center min-w-[40px] min-h-[40px]"
             >
-              <X size={20} />
+              <X size={19} />
             </button>
           </div>
         </div>
 
         {/* Chat Area */}
-        <div className="flex-1 overflow-y-auto p-5 bg-[#f9fafb] flex flex-col gap-5 chat-scroll">
+        <div className="flex-1 overflow-y-auto p-4 sm:p-5 bg-slate-50 flex flex-col gap-4 chat-scroll">
           {messages.map((msg) => (
             <div
               key={msg.id}
-              className={`flex gap-3 ${msg.isBot ? 'justify-start items-end' : 'justify-end items-end'}`}
+              className={`flex gap-2.5 sm:gap-3 ${msg.isBot ? 'justify-start items-end' : 'justify-end items-end'}`}
             >
               {msg.isBot && (
-                <div className="flex-shrink-0 bg-white rounded-full p-0.5 shadow-sm border border-emerald-100">
-                  <img src={botAvatar} alt="Bot" className="w-8 h-8 rounded-full object-cover" />
+                <div className="shrink-0 bg-white rounded-full p-0.5 shadow-xs border border-emerald-100 mb-0.5">
+                  <img src={botAvatar} alt="Bot" className="w-7 h-7 sm:w-8 sm:h-8 rounded-full object-cover" />
                 </div>
               )}
               <div
-                className={`max-w-[80%] px-4 py-3 text-[15px] leading-relaxed shadow-sm ${
+                className={`max-w-[85%] sm:max-w-[80%] px-3.5 sm:px-4 py-2.5 sm:py-3 text-sm leading-relaxed shadow-xs ${
                   msg.isBot
                     ? msg.isError
-                      ? 'bg-amber-50 border border-amber-200 rounded-[20px] rounded-bl-sm text-amber-800'
-                      : 'bg-white border border-emerald-50 rounded-[20px] rounded-bl-sm text-gray-800'
-                    : 'bg-emerald-600 text-white rounded-[20px] rounded-br-sm'
+                      ? 'bg-amber-50 border border-amber-200 rounded-2xl rounded-bl-xs text-amber-900'
+                      : 'bg-white border border-emerald-50 rounded-2xl rounded-bl-xs text-slate-800'
+                    : 'bg-emerald-600 text-white rounded-2xl rounded-br-xs font-medium'
                 }`}
               >
                 {msg.isBot ? (
                   <>
-                    <div className="prose prose-sm prose-emerald max-w-none break-words">
+                    <div className="prose prose-sm prose-emerald max-w-none break-words text-[13px] sm:text-sm">
                       <ReactMarkdown
                         remarkPlugins={[remarkGfm]}
                         components={{
@@ -239,10 +238,10 @@ export default function FloatingChatbot() {
                           ul: ({...props}) => <ul {...props} className="list-disc pl-4 mb-2 space-y-1" />,
                           ol: ({...props}) => <ol {...props} className="list-decimal pl-4 mb-2 space-y-1" />,
                           li: ({...props}) => <li {...props} className="leading-snug" />,
-                          strong: ({...props}) => <strong {...props} className="font-semibold text-gray-900" />,
-                          h1: ({...props}) => <h1 {...props} className="text-lg font-bold mb-2 text-emerald-800" />,
-                          h2: ({...props}) => <h2 {...props} className="text-md font-bold mb-2 text-emerald-700" />,
-                          h3: ({...props}) => <h3 {...props} className="text-base font-bold mb-2 text-emerald-700" />
+                          strong: ({...props}) => <strong {...props} className="font-bold text-slate-900" />,
+                          h1: ({...props}) => <h1 {...props} className="text-base font-bold mb-2 text-emerald-800" />,
+                          h2: ({...props}) => <h2 {...props} className="text-sm font-bold mb-2 text-emerald-700" />,
+                          h3: ({...props}) => <h3 {...props} className="text-xs font-bold mb-1 text-emerald-700" />
                         }}
                       >
                         {msg.text}
@@ -253,7 +252,7 @@ export default function FloatingChatbot() {
                       <button
                         onClick={() => handleSend(msg.retryText)}
                         disabled={isTyping}
-                        className="mt-2 flex items-center gap-1.5 text-xs font-medium text-amber-700 hover:text-amber-900 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                        className="mt-2 flex items-center gap-1.5 text-xs font-bold text-amber-700 hover:text-amber-900 disabled:opacity-50 disabled:cursor-not-allowed transition-colors min-h-[36px]"
                       >
                         <RefreshCw size={12} />
                         Thử lại
@@ -267,11 +266,11 @@ export default function FloatingChatbot() {
             </div>
           ))}
           {isTyping && (
-            <div className="flex justify-start items-end gap-3">
-              <div className="flex-shrink-0 bg-white rounded-full p-0.5 shadow-sm border border-emerald-100">
-                <img src={botAvatar} alt="Bot" className="w-8 h-8 rounded-full object-cover" />
+            <div className="flex justify-start items-end gap-2.5">
+              <div className="shrink-0 bg-white rounded-full p-0.5 shadow-xs border border-emerald-100">
+                <img src={botAvatar} alt="Bot" className="w-7 h-7 rounded-full object-cover" />
               </div>
-              <div className="bg-white border border-emerald-50 rounded-[20px] rounded-bl-sm px-5 py-3.5 text-sm text-gray-500 shadow-sm flex items-center gap-1.5">
+              <div className="bg-white border border-emerald-50 rounded-2xl rounded-bl-xs px-4 py-3 text-xs text-slate-500 shadow-xs flex items-center gap-1.5">
                 <span className="w-2 h-2 bg-emerald-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></span>
                 <span className="w-2 h-2 bg-emerald-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></span>
                 <span className="w-2 h-2 bg-emerald-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></span>
@@ -281,15 +280,15 @@ export default function FloatingChatbot() {
           <div ref={messagesEndRef} />
         </div>
 
-        {/* Quick Actions */}
-        <div className="bg-emerald-50/50 border-t border-emerald-100 px-3 py-2.5 max-h-[100px] overflow-y-auto chat-scroll">
-          <div className="flex flex-wrap gap-2">
+        {/* Quick Suggestions */}
+        <div className="bg-emerald-50/60 border-t border-emerald-100/80 px-3 py-2 max-h-[85px] overflow-y-auto chat-scroll shrink-0">
+          <div className="flex flex-wrap gap-1.5">
             {SUGGESTIONS.map((sug, idx) => (
               <button
                 key={idx}
                 onClick={() => handleSuggestionClick(sug)}
                 disabled={isTyping}
-                className="text-[13px] font-medium bg-white border border-emerald-200 text-emerald-700 px-3.5 py-1.5 rounded-full hover:bg-emerald-50 hover:border-emerald-300 transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5"
+                className="text-xs font-semibold bg-white border border-emerald-200 text-emerald-700 px-3 py-1.5 rounded-full hover:bg-emerald-50 hover:border-emerald-300 transition-all shadow-2xs disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1 min-h-[32px]"
               >
                 {sug.label}
               </button>
@@ -298,26 +297,27 @@ export default function FloatingChatbot() {
         </div>
 
         {/* Input Area */}
-        <div className="p-3.5 bg-white border-t border-gray-100 flex items-center gap-3">
+        <div className="p-2.5 sm:p-3.5 bg-white border-t border-slate-100 flex items-center gap-2 shrink-0">
           <input
             type="text"
             value={inputValue}
             onChange={(e) => setInputValue(e.target.value)}
             onKeyDown={handleKeyDown}
             disabled={isTyping}
-            placeholder="Nhập câu hỏi tại đây..."
-            className="flex-1 bg-gray-50 border border-gray-200 text-[15px] rounded-full px-4 py-3 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-colors disabled:bg-gray-100 disabled:cursor-not-allowed"
+            placeholder="Nhập câu hỏi..."
+            className="flex-1 bg-slate-50 border border-slate-200 text-base sm:text-sm rounded-full px-4 py-2.5 sm:py-3 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-colors disabled:bg-slate-100 disabled:cursor-not-allowed min-h-[44px]"
           />
           <button
             onClick={() => handleSend()}
             disabled={!inputValue.trim() || isTyping}
-            className={`w-[46px] h-[46px] rounded-full flex shrink-0 items-center justify-center transition-all ${
+            className={`w-11 h-11 sm:w-12 sm:h-12 rounded-full flex shrink-0 items-center justify-center transition-all min-w-[44px] min-h-[44px] ${
               inputValue.trim() && !isTyping
                 ? 'bg-emerald-600 text-white hover:bg-emerald-700 shadow-md hover:shadow-lg transform hover:-translate-y-0.5'
-                : 'bg-gray-100 text-gray-400 cursor-not-allowed'
+                : 'bg-slate-100 text-slate-400 cursor-not-allowed'
             }`}
+            aria-label="Gửi tin nhắn"
           >
-            <Send size={20} className={inputValue.trim() && !isTyping ? 'ml-1' : ''} />
+            <Send size={18} className={inputValue.trim() && !isTyping ? 'ml-0.5' : ''} />
           </button>
         </div>
       </div>

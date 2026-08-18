@@ -73,29 +73,29 @@ export default function DraftsPage() {
   };
 
   return (
-    <div className="w-full px-6 py-6 space-y-6">
-      <div className="rounded-3xl border border-slate-200 shadow-sm bg-gradient-to-r from-slate-50 via-white to-slate-50 p-6 sm:p-8">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div className="w-full space-y-4 sm:space-y-6 max-w-7xl mx-auto">
+      <div className="rounded-2xl sm:rounded-3xl border border-slate-200 shadow-xs bg-gradient-to-r from-slate-50 via-white to-slate-50 p-4 sm:p-6 md:p-8">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4">
           <div>
-            <div className="flex items-center gap-3 mb-2">
-              <div className="w-10 h-10 rounded-xl bg-slate-200 flex items-center justify-center">
-                <Save size={20} className="text-slate-700" />
+            <div className="flex items-center gap-2 mb-1.5">
+              <div className="w-8 h-8 rounded-lg bg-slate-200 flex items-center justify-center">
+                <Save size={16} className="text-slate-700" />
               </div>
-              <span className="text-xs font-semibold uppercase tracking-widest text-slate-600 bg-slate-200 px-2.5 py-1 rounded-full">
+              <span className="text-[10px] font-bold uppercase tracking-widest text-slate-600 bg-slate-200 px-2 py-0.5 rounded-full">
                 Quản lý
               </span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-bold text-slate-800 leading-tight mt-3">
+            <h1 className="text-xl sm:text-2xl md:text-3xl font-extrabold text-slate-800 leading-tight">
               Bản nháp ngoại tuyến
             </h1>
-            <p className="text-slate-500 mt-1.5 text-sm max-w-lg">
+            <p className="text-slate-500 mt-1 text-xs sm:text-sm max-w-lg">
               Các bản ghi đang nhập dở hoặc chưa thể gửi do mất mạng.
             </p>
           </div>
           {drafts.length > 0 && (
             <button
               onClick={handleClearAll}
-              className="flex items-center justify-center gap-2 px-5 py-2.5 bg-white border border-red-200 text-red-600 hover:bg-red-50 rounded-xl text-sm font-semibold transition-colors shadow-sm shrink-0 w-full sm:w-auto"
+              className="flex items-center justify-center gap-2 px-4 py-2.5 bg-white border border-red-200 text-red-600 hover:bg-red-50 rounded-xl text-xs sm:text-sm font-bold transition-colors shadow-xs shrink-0 w-full sm:w-auto min-h-[44px]"
             >
               <Trash2 size={16} />
               Xóa tất cả
@@ -105,7 +105,7 @@ export default function DraftsPage() {
       </div>
 
       {!isOnline && (
-        <div className="bg-amber-50 border border-amber-200 text-amber-700 text-sm font-semibold px-4 py-3 rounded-2xl flex items-center gap-2">
+        <div className="bg-amber-50 border border-amber-200 text-amber-800 text-xs sm:text-sm font-semibold px-4 py-3 rounded-2xl flex items-center gap-2">
           <WifiOff size={18} className="shrink-0" />
           Bạn đang ngoại tuyến. Hãy kết nối Internet để đồng bộ các bản nháp này.
         </div>

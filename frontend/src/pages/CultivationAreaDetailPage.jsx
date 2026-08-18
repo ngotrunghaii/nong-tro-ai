@@ -189,50 +189,54 @@ export default function CultivationAreaDetailPage() {
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto pb-12">
-      {/* ── Breadcrumb & Actions ───────────────────────────────────── */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-2 text-sm text-slate-500 font-medium">
-          <Link to="/cultivation-areas" className="hover:text-emerald-600 transition-colors flex items-center gap-1">
-            <ArrowLeft size={16} /> Khu canh tác
+      {/* ── Top Navigation & Actions ─────────────────────────────────── */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          <Link 
+            to="/cultivation-areas" 
+            className="flex items-center justify-center w-10 h-10 rounded-xl bg-white border border-slate-200 text-slate-600 hover:text-emerald-600 hover:bg-slate-50 transition-colors shrink-0 shadow-xs min-h-[44px] min-w-[44px]"
+            title="Quay lại danh sách"
+          >
+            <ArrowLeft size={18} />
           </Link>
-          <span>/</span>
-          <span className="text-slate-800">Chi tiết</span>
+          <div>
+            <div className="flex items-center gap-2 text-xs font-semibold text-slate-400">
+              <Link to="/cultivation-areas" className="hover:text-emerald-600">Khu canh tác</Link>
+              <span>/</span>
+              <span className="text-slate-600 truncate max-w-[140px] sm:max-w-[200px]">{area.name}</span>
+            </div>
+            <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 leading-tight">Chi tiết khu canh tác</h2>
+          </div>
         </div>
         
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2">
           <button 
             onClick={handleOpenStageModal}
-            className="flex items-center gap-2 px-4 py-2 bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 rounded-xl text-sm font-bold transition-colors"
+            className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3.5 py-2.5 bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 rounded-xl text-xs sm:text-sm font-bold transition-colors min-h-[44px]"
           >
-            <Leaf size={16} /> Cập nhật giai đoạn
+            <Leaf size={15} /> Cập nhật giai đoạn
           </button>
           <button 
             onClick={() => navigate(`/cultivation-areas/${area._id || area.id}/edit`)}
-            className="flex items-center gap-2 px-4 py-2 bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 rounded-xl text-sm font-bold transition-colors"
+            className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3.5 py-2.5 bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 rounded-xl text-xs sm:text-sm font-bold transition-colors min-h-[44px]"
           >
-            <Edit size={16} /> Chỉnh sửa
-          </button>
-          <button 
-            disabled
-            className="flex items-center gap-2 px-4 py-2 bg-white text-slate-400 border border-slate-200 rounded-xl text-sm font-bold cursor-not-allowed"
-            title="Tính năng đang được phát triển"
-          >
-            <Trash2 size={16} /> Xóa
+            <Edit size={15} /> Chỉnh sửa
           </button>
         </div>
       </div>
 
       {/* ── Header Card ────────────────────────────────────────────── */}
-      <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm flex flex-col md:flex-row">
+      <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 overflow-hidden shadow-xs flex flex-col md:flex-row">
         {/* Image */}
-        <div className="md:w-1/3 lg:w-2/5 h-64 md:h-auto shrink-0 relative">
+        <div className="md:w-1/3 lg:w-2/5 h-48 sm:h-56 md:h-auto shrink-0 relative bg-slate-100">
           <img 
             src={imageUrl} 
             alt={area.name} 
+            loading="lazy"
             className="w-full h-full object-cover"
           />
-          <div className="absolute top-4 left-4">
-            <span className={`inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-full shadow-sm ${statusColor}`}>
+          <div className="absolute top-3 left-3 sm:top-4 sm:left-4">
+            <span className={`inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded-full shadow-xs ${statusColor}`}>
               <span className="w-1.5 h-1.5 rounded-full bg-current inline-block"></span>
               {statusLabel}
             </span>
@@ -240,27 +244,27 @@ export default function CultivationAreaDetailPage() {
         </div>
         
         {/* Header Info */}
-        <div className="p-6 md:p-8 flex-1 flex flex-col justify-center">
-          <h1 className="text-3xl font-extrabold text-slate-900 mb-2">{area.name}</h1>
-          <div className="flex items-center gap-2 text-slate-500 mb-6">
-            <MapPin size={18} className="text-emerald-600" />
-            <span className="text-base">{area.location || 'Chưa cập nhật vị trí'}</span>
+        <div className="p-4 sm:p-6 md:p-8 flex-1 flex flex-col justify-center">
+          <h1 className="text-xl sm:text-2xl md:text-3xl font-extrabold text-slate-900 mb-1.5">{area.name}</h1>
+          <div className="flex items-center gap-1.5 text-slate-500 mb-4 sm:mb-6">
+            <MapPin size={16} className="text-emerald-600 shrink-0" />
+            <span className="text-xs sm:text-sm truncate">{area.location || 'Chưa cập nhật vị trí'}</span>
           </div>
           
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-6">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-6 pt-3 sm:pt-4 border-t border-slate-100">
             <div>
-              <p className="text-xs font-bold uppercase tracking-wide text-slate-400 mb-1 flex items-center gap-1.5"><Sprout size={14}/> Cây trồng</p>
-              <p className="text-lg font-extrabold text-slate-800">{CROP_LABELS[area.cropType] || area.cropType || '---'}</p>
+              <p className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-slate-400 mb-0.5 flex items-center gap-1"><Sprout size={13}/> Cây trồng</p>
+              <p className="text-sm sm:text-base font-extrabold text-slate-800">{CROP_LABELS[area.cropType] || area.cropType || '---'}</p>
             </div>
             <div>
-              <p className="text-xs font-bold uppercase tracking-wide text-slate-400 mb-1 flex items-center gap-1.5"><Ruler size={14}/> Diện tích</p>
-              <p className="text-lg font-extrabold text-slate-800">
+              <p className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-slate-400 mb-0.5 flex items-center gap-1"><Ruler size={13}/> Diện tích</p>
+              <p className="text-sm sm:text-base font-extrabold text-slate-800">
                 {area.areaSize ? `${Number(area.areaSize).toLocaleString('vi-VN')} ${area.areaUnit || 'ha'}` : '---'}
               </p>
             </div>
-            <div>
-              <p className="text-xs font-bold uppercase tracking-wide text-slate-400 mb-1 flex items-center gap-1.5"><Leaf size={14}/> Giai đoạn</p>
-              <p className="text-lg font-extrabold text-emerald-600">{STAGE_LABELS[area.currentStage] || area.currentStage || '---'}</p>
+            <div className="col-span-2 sm:col-span-1">
+              <p className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-slate-400 mb-0.5 flex items-center gap-1"><Leaf size={13}/> Giai đoạn</p>
+              <p className="text-sm sm:text-base font-extrabold text-emerald-600">{STAGE_LABELS[area.currentStage] || area.currentStage || '---'}</p>
             </div>
           </div>
         </div>

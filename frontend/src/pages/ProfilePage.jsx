@@ -137,28 +137,27 @@ export default function ProfilePage() {
   ];
 
   return (
-    <div className="space-y-5 bg-slate-50 min-h-screen p-4 md:p-6 lg:p-8">
-      
+    <div className="space-y-4 sm:space-y-6 max-w-7xl mx-auto">
       {/* 1. Header (Hero Card) */}
-      <div className="bg-emerald-50/50 border border-emerald-100 rounded-2xl p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="bg-emerald-50/70 border border-emerald-100 rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
         <div>
-          <div className="flex items-center gap-3 mb-1.5">
-            <h1 className="text-xl font-bold text-slate-800 tracking-tight">Hồ sơ cá nhân</h1>
-            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-700">
+          <div className="flex items-center gap-2 mb-1">
+            <h1 className="text-xl sm:text-2xl font-extrabold text-slate-800 tracking-tight">Hồ sơ cá nhân</h1>
+            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] sm:text-xs font-bold bg-emerald-100 text-emerald-800">
               {userRoleStr}
             </span>
           </div>
-          <p className="text-sm text-slate-500 font-medium max-w-xl">
+          <p className="text-xs sm:text-sm text-slate-500 font-medium max-w-xl">
             Theo dõi thông tin tài khoản và dữ liệu canh tác đang được quản lý trong hệ thống.
           </p>
         </div>
       </div>
 
       {/* 2. Main Layout (35% - 65%) */}
-      <div className="flex flex-col lg:flex-row gap-6">
+      <div className="flex flex-col lg:flex-row gap-4 sm:gap-6">
         
         {/* LEFT COLUMN: Account Details (35%) */}
-        <div className="w-full lg:w-[35%] space-y-6">
+        <div className="w-full lg:w-[35%] space-y-4 sm:space-y-6">
           <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden relative">
             <div className="h-24 bg-slate-100 w-full relative">
               <div className="absolute inset-0 opacity-10 pattern-dots"></div>

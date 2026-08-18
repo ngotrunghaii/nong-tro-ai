@@ -1,5 +1,5 @@
-import React from 'react';
-import { Search, ChevronDown, LayoutGrid, List, Map } from 'lucide-react';
+import React, { useState } from 'react';
+import { Search, ChevronDown, LayoutGrid, List, SlidersHorizontal, X } from 'lucide-react';
 
 export default function CultivationFilterBar({
   search, onSearchChange,
@@ -8,107 +8,176 @@ export default function CultivationFilterBar({
   sortBy, onSortChange,
   viewMode, onViewModeChange,
 }) {
-  return (
-    <div className="bg-white rounded-2xl border border-slate-200 shadow-sm px-4 sm:px-5 py-4">
-      <div className="flex flex-col lg:flex-row items-start lg:items-center gap-3">
+  const [showMobileFilters, setShowMobileFilters] = useState(false);
 
-        {/* Search */}
-        <div className="relative w-full lg:w-64 shrink-0">
-          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Tìm kiếm khu canh tác..."
-            className="w-full pl-9 pr-4 py-2.5 border border-slate-200 rounded-xl text-sm placeholder-slate-400 text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-400/30 focus:border-emerald-400 transition-all min-h-[44px]"
-          />
+  // Đếm số lượng bộ lọc đang kích hoạt (khác mặc định)
+  const activeFilterCount = (statusFilter !== 'all' ? 1 : 0) + (cropFilter !== 'all' ? 1 : 0) + (sortBy !== 'newest' ? 1 : 0);
+
+  const resetFilters = () => {
+    onStatusChange('all');
+    onCropChange('all');
+    onSortChange('newest');
+  };
+
+  return (
+    <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 shadow-xs p-3 sm:p-4">
+      <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-2.5 sm:gap-3">
+
+        {/* Search bar + Mobile filter toggle */}
+        <div className="flex items-center gap-2 w-full lg:w-72 shrink-0">
+          <div className="relative flex-1">
+            <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => onSearchChange(e.target.value)}
+              placeholder="Tìm khu canh tác..."
+              className="w-full pl-9 pr-8 py-2.5 bg-slate-50 focus:bg-white border border-slate-200 rounded-xl text-base sm:text-sm placeholder-slate-400 text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-400/20 focus:border-emerald-500 transition-all min-h-[44px]"
+            />
+            {search && (
+              <button
+                onClick={() => onSearchChange('')}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1"
+              >
+                <X size={14} />
+              </button>
+            )}
+          </div>
+
+          {/* Toggle filter button for mobile */}
+          <button
+            onClick={() => setShowMobileFilters(prev => !prev)}
+            className={`lg:hidden flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border font-bold text-xs transition-all min-h-[44px] shrink-0 ${
+              showMobileFilters || activeFilterCount > 0
+                ? 'bg-emerald-50 text-emerald-800 border-emerald-300 ring-2 ring-emerald-400/20'
+                : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+            }`}
+            aria-label="Mở bộ lọc"
+          >
+            <SlidersHorizontal size={15} />
+            <span>Lọc</span>
+            {activeFilterCount > 0 && (
+              <span className="w-5 h-5 rounded-full bg-emerald-600 text-white text-[10px] flex items-center justify-center ml-0.5">
+                {activeFilterCount}
+              </span>
+            )}
+          </button>
+
+          {/* View Mode Toggle for Mobile */}
+          <div className="flex lg:hidden items-center bg-slate-100 p-1 rounded-xl shrink-0">
+            <button
+              onClick={() => onViewModeChange('grid')}
+              className={`p-2 rounded-lg transition-all min-h-[36px] min-w-[36px] flex items-center justify-center ${
+                viewMode === 'grid' ? 'bg-white shadow-xs text-emerald-600' : 'text-slate-400'
+              }`}
+              title="Dạng lưới"
+            >
+              <LayoutGrid size={16} />
+            </button>
+            <button
+              onClick={() => onViewModeChange('list')}
+              className={`p-2 rounded-lg transition-all min-h-[36px] min-w-[36px] flex items-center justify-center ${
+                viewMode === 'list' ? 'bg-white shadow-xs text-emerald-600' : 'text-slate-400'
+              }`}
+              title="Dạng danh sách"
+            >
+              <List size={16} />
+            </button>
+          </div>
         </div>
 
-        {/* Divider */}
-        <div className="hidden lg:block h-6 w-px bg-slate-200" />
+        {/* Divider for Desktop */}
+        <div className="hidden lg:block h-7 w-px bg-slate-200 shrink-0" />
 
-        {/* Filters: 2-col grid ở mobile, flex-row ở lg */}
-        <div className="w-full flex-1">
-          <div className="grid grid-cols-2 lg:flex lg:flex-wrap items-center gap-2 lg:gap-3">
+        {/* Filters: Hidden on mobile unless expanded, always visible on lg */}
+        <div className={`${showMobileFilters ? 'block' : 'hidden'} lg:block w-full flex-1 pt-2 lg:pt-0 border-t lg:border-t-0 border-slate-100`}>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:flex lg:flex-wrap items-center gap-2 lg:gap-3">
 
-            {/* Status */}
-            <div className="flex flex-col gap-0.5">
-              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wide px-1">Trạng thái</span>
+            {/* Status Filter */}
+            <div className="flex flex-col gap-1 flex-1 min-w-[120px]">
+              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider px-1">Trạng thái</span>
               <div className="relative">
                 <select
                   value={statusFilter}
                   onChange={(e) => onStatusChange(e.target.value)}
-                  className="w-full appearance-none pl-3 pr-7 py-2 border border-slate-200 rounded-xl text-sm text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-400/30 cursor-pointer min-h-[44px]"
+                  className="w-full appearance-none pl-3 pr-7 py-2 bg-slate-50 border border-slate-200 rounded-xl text-base sm:text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-400/20 focus:border-emerald-500 cursor-pointer min-h-[44px]"
                 >
-                  <option value="all">Tất cả</option>
-                  <option value="active">Hoạt động</option>
+                  <option value="all">Tất cả trạng thái</option>
+                  <option value="active">Đang canh tác</option>
                   <option value="paused">Tạm dừng</option>
                 </select>
-                <ChevronDown size={13} className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                <ChevronDown size={14} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
               </div>
             </div>
 
-            {/* Crop type */}
-            <div className="flex flex-col gap-0.5">
-              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wide px-1">Loại cây</span>
+            {/* Crop Type Filter */}
+            <div className="flex flex-col gap-1 flex-1 min-w-[120px]">
+              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider px-1">Loại cây</span>
               <div className="relative">
                 <select
                   value={cropFilter}
                   onChange={(e) => onCropChange(e.target.value)}
-                  className="w-full appearance-none pl-3 pr-7 py-2 border border-slate-200 rounded-xl text-sm text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-400/30 cursor-pointer min-h-[44px]"
+                  className="w-full appearance-none pl-3 pr-7 py-2 bg-slate-50 border border-slate-200 rounded-xl text-base sm:text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-400/20 focus:border-emerald-500 cursor-pointer min-h-[44px]"
                 >
-                  <option value="all">Tất cả</option>
+                  <option value="all">Tất cả loại cây</option>
                   <option value="Sầu riêng">Sầu riêng</option>
                   <option value="Lúa">Lúa</option>
                   <option value="Mì / sắn">Mì / sắn</option>
                 </select>
-                <ChevronDown size={13} className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                <ChevronDown size={14} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
               </div>
             </div>
 
-            {/* Sort */}
-            <div className="flex flex-col gap-0.5">
-              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wide px-1">Sắp xếp</span>
+            {/* Sort Order */}
+            <div className="flex flex-col gap-1 flex-1 min-w-[120px] col-span-2 sm:col-span-1">
+              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider px-1">Sắp xếp</span>
               <div className="relative">
                 <select
                   value={sortBy}
                   onChange={(e) => onSortChange(e.target.value)}
-                  className="w-full appearance-none pl-3 pr-7 py-2 border border-slate-200 rounded-xl text-sm text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-400/30 cursor-pointer min-h-[44px]"
+                  className="w-full appearance-none pl-3 pr-7 py-2 bg-slate-50 border border-slate-200 rounded-xl text-base sm:text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-400/20 focus:border-emerald-500 cursor-pointer min-h-[44px]"
                 >
                   <option value="newest">Mới nhất</option>
                   <option value="area">Diện tích lớn nhất</option>
                   <option value="name">Tên A-Z</option>
                 </select>
-                <ChevronDown size={13} className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                <ChevronDown size={14} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
               </div>
             </div>
 
-            {/* View toggle + map — hàng riêng ở mobile, inline ở lg */}
-            <div className="flex items-end gap-2">
-              <div className="flex flex-col gap-0.5 flex-1 min-w-0">
-                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wide px-1 opacity-0 select-none">-</span>
-                <div className="flex items-center gap-1">
-                  <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
-                    <button
-                      onClick={() => onViewModeChange('grid')}
-                      className={`p-2 rounded-lg transition-all ${viewMode === 'grid' ? 'bg-white shadow-sm text-emerald-600' : 'text-slate-400 hover:text-slate-600'}`}
-                      title="Dạng lưới"
-                    >
-                      <LayoutGrid size={16} />
-                    </button>
-                    <button
-                      onClick={() => onViewModeChange('list')}
-                      className={`p-2 rounded-lg transition-all ${viewMode === 'list' ? 'bg-white shadow-sm text-emerald-600' : 'text-slate-400 hover:text-slate-600'}`}
-                      title="Dạng danh sách"
-                    >
-                      <List size={16} />
-                    </button>
-                  </div>
-                  <button className="flex items-center justify-center gap-1 px-3 py-2 border border-slate-200 text-slate-600 hover:text-emerald-600 hover:border-emerald-300 rounded-xl text-sm font-semibold transition-all min-h-[44px] shrink-0">
-                    <Map size={15} />
-                    <span className="hidden sm:inline">Bản đồ</span>
-                  </button>
-                </div>
+            {/* Reset button for mobile */}
+            {activeFilterCount > 0 && (
+              <div className="col-span-2 sm:col-span-3 lg:hidden flex justify-end mt-1">
+                <button
+                  onClick={resetFilters}
+                  className="text-xs font-bold text-rose-600 hover:text-rose-700 py-1 px-2"
+                >
+                  Đặt lại bộ lọc
+                </button>
+              </div>
+            )}
+
+            {/* Desktop View toggle */}
+            <div className="hidden lg:flex items-end ml-auto gap-2">
+              <div className="flex items-center bg-slate-100 p-1 rounded-xl">
+                <button
+                  onClick={() => onViewModeChange('grid')}
+                  className={`p-2 rounded-lg transition-all ${
+                    viewMode === 'grid' ? 'bg-white shadow-xs text-emerald-600' : 'text-slate-400 hover:text-slate-600'
+                  }`}
+                  title="Dạng lưới"
+                >
+                  <LayoutGrid size={16} />
+                </button>
+                <button
+                  onClick={() => onViewModeChange('list')}
+                  className={`p-2 rounded-lg transition-all ${
+                    viewMode === 'list' ? 'bg-white shadow-xs text-emerald-600' : 'text-slate-400 hover:text-slate-600'
+                  }`}
+                  title="Dạng danh sách"
+                >
+                  <List size={16} />
+                </button>
               </div>
             </div>
 

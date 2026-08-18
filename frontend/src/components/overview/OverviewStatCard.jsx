@@ -1,23 +1,23 @@
 import React from 'react';
 
-// Simple sparkline SVG — no extra chart library
+// Simple sparkline SVG
 function Sparkline({ color, positive = true }) {
   const points = positive
-    ? '0,28 20,24 40,26 60,20 80,22 100,16 120,14 140,10 160,8'
-    : '0,8 20,12 40,10 60,16 80,14 100,20 120,22 140,26 160,28';
+    ? '0,24 20,20 40,22 60,16 80,18 100,12 120,10 140,8 160,6'
+    : '0,6 20,10 40,8 60,14 80,12 100,16 120,18 140,22 160,24';
 
-  const fillPoints = `${points} 160,40 0,40`;
+  const fillPoints = `${points} 160,32 0,32`;
 
   return (
-    <svg viewBox="0 0 160 40" fill="none" className="w-full h-8" preserveAspectRatio="none">
+    <svg viewBox="0 0 160 32" fill="none" className="w-full h-5 sm:h-6" preserveAspectRatio="none">
       <defs>
         <linearGradient id={`sparkFill-${color}`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={color} stopOpacity="0.25"/>
-          <stop offset="100%" stopColor={color} stopOpacity="0.02"/>
+          <stop offset="0%" stopColor={color} stopOpacity="0.25" />
+          <stop offset="100%" stopColor={color} stopOpacity="0.02" />
         </linearGradient>
       </defs>
-      <polygon points={fillPoints} fill={`url(#sparkFill-${color})`}/>
-      <polyline points={points} stroke={color} strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round"/>
+      <polygon points={fillPoints} fill={`url(#sparkFill-${color})`} />
+      <polyline points={points} stroke={color} strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }
@@ -30,36 +30,42 @@ const ACCENT_CONFIG = {
 };
 
 export default function OverviewStatCard({ title, value, subtext, icon: Icon, accent = 'emerald', trend }) {
-  const cfg = ACCENT_CONFIG[accent];
+  const cfg = ACCENT_CONFIG[accent] || ACCENT_CONFIG.emerald;
 
   return (
     <div
-      className="bg-white overflow-hidden flex flex-col transition-all"
-      style={{
-        borderRadius: 14,
-        border: '1px solid #f1f5f9',
-        borderLeft: `3px solid ${cfg.sparkColor}`,
-        boxShadow: '0 1px 4px rgba(0,0,0,0.04)',
-      }}
+      className="bg-white overflow-hidden flex flex-col rounded-2xl border border-slate-200/80 shadow-xs transition-all hover:shadow-sm"
+      style={{ borderLeftWidth: 3, borderLeftColor: cfg.sparkColor }}
     >
-      <div style={{ padding: '20px 20px 16px' }} className="flex-1">
-        <div className="flex items-start justify-between mb-4">
-          <p style={{ fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#64748b' }}>{title}</p>
-          <div className={`w-9 h-9 md:w-10 md:h-10 rounded-xl flex items-center justify-center ${cfg.icon} shrink-0`}>
-            <Icon size={18} />
+      <div className="p-3 sm:p-4 md:p-5 flex-1 flex flex-col justify-between">
+        <div className="flex items-start justify-between gap-2 mb-2 sm:mb-3">
+          <p className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-slate-500 truncate">
+            {title}
+          </p>
+          <div className={`w-7 h-7 sm:w-8 sm:h-8 md:w-9 md:h-9 rounded-xl flex items-center justify-center ${cfg.icon} shrink-0`}>
+            <Icon size={16} />
           </div>
         </div>
-        <p style={{ fontSize: 28, fontWeight: 800, color: '#0f172a', lineHeight: 1, letterSpacing: '-0.02em', marginBottom: 6 }}>{value}</p>
-        <p style={{ fontSize: 13, color: '#94a3b8' }}>{subtext}</p>
+
+        <div>
+          <p className="text-base sm:text-xl md:text-2xl font-black text-slate-900 leading-tight tracking-tight truncate" title={value}>
+            {value}
+          </p>
+          <p className="text-[11px] sm:text-xs text-slate-400 mt-1 truncate">
+            {subtext}
+          </p>
+        </div>
+
         {trend && (
-          <p className={`mt-2 text-[13px] font-bold flex items-center gap-1 ${trend.positive ? 'text-emerald-600' : 'text-red-500'}`}>
+          <p className={`mt-1.5 text-[11px] font-bold flex items-center gap-1 ${trend.positive ? 'text-emerald-600' : 'text-red-500'}`}>
             <span>{trend.positive ? '↑' : '↓'}</span>
             {trend.text}
           </p>
         )}
       </div>
+
       {/* Sparkline at bottom */}
-      <div style={{ padding: '0 6px', opacity: 0.7 }} className="mt-auto">
+      <div className="px-1 opacity-70 mt-auto">
         <Sparkline color={cfg.sparkColor} positive={cfg.positive} />
       </div>
     </div>

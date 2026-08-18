@@ -166,6 +166,32 @@ DÃ¹ng khi liÃªn quan Ä‘áº¿n báº£o máº­t:
 
 ---
 
+## [2026-08-18] - Tối ưu toàn bộ giao diện theo hướng Mobile-First & Singleton Date Listener
+
+### Added
+- Frontend: Tạo thanh điều hướng dưới đáy màn hình di động `BottomNav.jsx` (`/overview`, `/cultivation-areas`, `/farming-logs`, `/costs-harvests`, `Thêm/Menu`) tuân thủ `env(safe-area-inset-bottom)` với vùng chạm $\ge 44 \times 44$px và ẩn trên màn hình `md:block`.
+- Frontend: Tạo Menu trượt mở rộng `MobileMoreMenu.jsx` hiển thị đầy đủ Thời tiết, Chẩn đoán AI, Báo cáo, Bản nháp, Hồ sơ cá nhân, Hướng dẫn và Đăng xuất cho thiết bị di động.
+- Frontend: Bổ sung Mobile Card View (`md:hidden`) cho bảng Chi phí, bảng Thu hoạch (`CostsHarvestsPage.jsx`), và Nhật ký canh tác (`FarmingLogTable.jsx`), thay thế cho bảng ngang tràn màn hình trên mobile.
+- Frontend: Hỗ trợ Safe-Area-Insets và kích thước font input $\ge 16$px (`index.css`) chống hiện tượng tự động phóng to (auto-zoom) trên iOS Safari.
+- Frontend: Thiết kế lại vị trí `FloatingChatbot.jsx` nằm cách đáy màn hình di động một khoảng an toàn (`bottom-[calc(4.5rem+env(safe-area-inset-bottom))]`), mở rộng giao diện chat thân thiện không che các nút thao tác chính.
+
+### Changed
+- Frontend: Tối ưu hiệu năng `usePlantedDays` trong `cultivationDateUtils.js` bằng Singleton Date Broadcaster — thay thế việc chạy interval 60s trên từng thẻ card bằng một `setTimeout` tính chính xác đến 00:00:01 nửa đêm và lắng nghe `visibilitychange`/`focus`.
+- Frontend: Tối ưu lưới thẻ KPI tổng quan (`OverviewPage.jsx` & `CostsHarvestsPage.jsx`) thành 2 cột (`grid-cols-2 lg:grid-cols-4`) tránh tràn ngang trên màn hình nhỏ từ 320px.
+- Frontend: Điều chỉnh Topbar với chiều cao rút gọn `h-14 md:h-16`, chuyển popup thông báo từ hover sang click/touch với cơ chế đóng khi click ra ngoài.
+- Frontend: Tối ưu bộ lọc trên trang Khu canh tác, Nhật ký, Báo cáo và Hồ sơ cá nhân tương thích hoàn toàn với màn hình cảm ứng di động.
+
+---
+
+## [2026-08-18] - Bổ sung tính năng Số ngày đã trồng cho khu canh tác
+
+### Added
+- Frontend: Module tiện ích `frontend/src/utils/cultivationDateUtils.js` chuẩn hóa múi giờ `Asia/Ho_Chi_Minh`, tính toán khoảng cách ngày theo lịch từ `startDate` đến ngày hiện tại với công thức `Date.UTC`.
+- Frontend: Hiển thị huy hiệu trạng thái ngày trồng trên từng thẻ `CultivationAreaCard.jsx` và trang chi tiết `CultivationAreaDetailPage.jsx` ("Đã trồng: X ngày" hoặc "Còn X ngày bắt đầu" nếu ngày trồng ở tương lai).
+- Docs: Bổ sung tài liệu kiểm thử đơn vị `scratch/test_cultivation_date_utils.js` bao phủ 9 ca kiểm thử biên.
+
+---
+
 ## [2026-08-04] - Hoàn thiện P2: Dự báo thời tiết, Khuyến cáo canh tác & Tối ưu trải nghiệm chọn vị trí (UX)
 
 ### Added

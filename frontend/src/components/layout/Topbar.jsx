@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Menu, LogOut, Bell, Search } from 'lucide-react';
+import { Menu, LogOut, Bell, Search, X } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 
@@ -21,25 +21,36 @@ export default function Topbar({ onToggleSidebar }) {
 
   const [searchTerm, setSearchTerm] = useState('');
   const [showDropdown, setShowDropdown] = useState(false);
+  const [showNotifications, setShowNotifications] = useState(false);
+
   const searchRef = useRef(null);
+  const notificationRef = useRef(null);
 
   const userName = user?.fullName || 'Nông dân';
   const userRole = user?.role === 'admin' ? 'Quản trị viên' : 'Nông hộ';
 
   const handleLogout = () => {
-    logout();
-    navigate('/login', { replace: true });
+    if (window.confirm('Bạn có chắc chắn muốn đăng xuất?')) {
+      logout();
+      navigate('/login', { replace: true });
+    }
   };
 
   const getInitial = (name) => name.charAt(0).toUpperCase();
 
   useEffect(() => {
     const handleClickOutside = (e) => {
-      if (searchRef.current && !searchRef.current.contains(e.target)) setShowDropdown(false);
+      if (searchRef.current && !searchRef.current.contains(e.target)) {
+        setShowDropdown(false);
+      }
+      if (notificationRef.current && !notificationRef.current.contains(e.target)) {
+        setShowNotifications(false);
+      }
     };
     const handleEsc = (e) => {
       if (e.key === 'Escape') {
         setShowDropdown(false);
+        setShowNotifications(false);
         searchRef.current?.querySelector('input')?.blur();
       }
     };
@@ -68,46 +79,37 @@ export default function Topbar({ onToggleSidebar }) {
   };
 
   return (
-    <header
-      className="bg-white border-b shrink-0 sticky top-0 z-20 flex items-center justify-between"
-      style={{ height: 72, paddingLeft: 16, paddingRight: 16, borderColor: '#e5e7eb' }}
-    >
-      {/* Mobile brand */}
-      <div className="flex items-center md:hidden">
-        <button 
+    <header className="bg-white border-b border-slate-200/90 shrink-0 sticky top-0 z-30 flex items-center justify-between h-14 sm:h-16 md:h-[72px] px-3 sm:px-4 md:px-6 w-full">
+      {/* Mobile Brand / Sidebar Toggle */}
+      <div className="flex items-center gap-1.5 md:hidden min-w-0">
+        <button
           onClick={onToggleSidebar}
-          className="text-slate-500 hover:text-emerald-600 rounded-md hover:bg-emerald-50 transition-colors flex items-center justify-center"
-          style={{ minWidth: 44, minHeight: 44 }}
+          className="text-slate-600 hover:text-emerald-600 rounded-xl hover:bg-emerald-50 transition-colors flex items-center justify-center min-w-[44px] min-h-[44px] -ml-1.5"
+          aria-label="Mở danh mục điều hướng"
         >
-          <Menu size={24} />
+          <Menu size={22} />
         </button>
-        <span className="ml-2 font-bold text-slate-900 whitespace-nowrap text-lg">Nông Trợ AI</span>
+        <div className="flex items-center gap-1.5 min-w-0">
+          <img src="/logo-nth-icon.png" alt="Logo" className="w-6 h-6 object-contain shrink-0" />
+          <span className="font-extrabold text-slate-800 text-base tracking-tight truncate">
+            Nông Trợ AI
+          </span>
+        </div>
       </div>
 
-      {/* Search Bar */}
+      {/* Desktop Search Bar */}
       <div
         ref={searchRef}
-        className="hidden md:flex items-center relative"
-        style={{ width: 500, maxWidth: '100%' }}
+        className="hidden md:flex items-center relative w-[320px] lg:w-[460px] max-w-full"
       >
         <div
-          className="flex items-center w-full gap-2 border transition-all"
-          style={{
-            height: 44,
-            borderRadius: 14,
-            backgroundColor: '#f8fafc',
-            borderColor: '#e2e8f0',
-            paddingLeft: 14,
-            paddingRight: 10,
-          }}
-          onFocus={() => setShowDropdown(true)}
+          className="flex items-center w-full gap-2 border border-slate-200 rounded-2xl bg-slate-50 hover:bg-slate-100/70 focus-within:bg-white focus-within:border-emerald-500 focus-within:ring-2 focus-within:ring-emerald-400/20 px-3.5 h-11 transition-all"
         >
           <Search size={16} className="text-slate-400 shrink-0" />
           <input
             type="text"
-            placeholder="Tìm kiếm nhanh..."
+            placeholder="Tìm kiếm chức năng nhanh..."
             className="bg-transparent border-none outline-none text-sm w-full text-slate-700 placeholder-slate-400 font-medium"
-            style={{ outline: 'none', boxShadow: 'none' }}
             value={searchTerm}
             onChange={(e) => {
               setSearchTerm(e.target.value);
@@ -116,44 +118,29 @@ export default function Topbar({ onToggleSidebar }) {
             onFocus={() => setShowDropdown(true)}
             onKeyDown={handleKeyDown}
           />
-          <kbd
-            className="hidden sm:inline-flex items-center font-mono shrink-0"
-            style={{
-              fontSize: 11,
-              fontWeight: 700,
-              color: '#94a3b8',
-              background: '#f1f5f9',
-              border: '1px solid #e2e8f0',
-              borderRadius: 6,
-              padding: '3px 8px',
-              whiteSpace: 'nowrap',
-            }}
-          >
-            Ctrl + K
-          </kbd>
+          {searchTerm ? (
+            <button
+              onClick={() => { setSearchTerm(''); setShowDropdown(false); }}
+              className="text-slate-400 hover:text-slate-600 p-1"
+            >
+              <X size={14} />
+            </button>
+          ) : (
+            <kbd className="hidden lg:inline-flex items-center font-mono text-[10px] font-bold text-slate-400 bg-slate-200/70 border border-slate-200 rounded-md px-1.5 py-0.5 whitespace-nowrap">
+              Ctrl + K
+            </kbd>
+          )}
         </div>
 
-        {/* Dropdown */}
+        {/* Dropdown Suggestions */}
         {showDropdown && searchTerm.length > 0 && (
-          <div
-            className="absolute bg-white overflow-hidden z-50"
-            style={{
-              top: '100%',
-              left: 0,
-              width: '100%',
-              marginTop: 6,
-              border: '1px solid #f1f5f9',
-              borderRadius: 14,
-              boxShadow: '0 8px 24px rgba(0,0,0,0.07)',
-            }}
-          >
+          <div className="absolute top-full left-0 w-full mt-1.5 bg-white border border-slate-200 rounded-2xl shadow-xl overflow-hidden z-50 animate-in fade-in-50 duration-150">
             {filteredOptions.length > 0 ? (
-              <ul style={{ paddingTop: 6, paddingBottom: 6 }}>
+              <ul className="py-1.5">
                 {filteredOptions.map((opt, idx) => (
                   <li
                     key={idx}
-                    className="cursor-pointer transition-colors hover:bg-emerald-50 hover:text-emerald-700 text-slate-700"
-                    style={{ padding: '9px 16px', fontSize: 14, fontWeight: 500 }}
+                    className="px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-emerald-50 hover:text-emerald-700 cursor-pointer transition-colors"
                     onClick={() => handleSelectOption(opt.path)}
                   >
                     {opt.label}
@@ -161,7 +148,7 @@ export default function Topbar({ onToggleSidebar }) {
                 ))}
               </ul>
             ) : (
-              <div style={{ padding: '16px', fontSize: 14, color: '#94a3b8', textAlign: 'center' }}>
+              <div className="p-4 text-sm text-slate-400 text-center">
                 Không tìm thấy mục phù hợp
               </div>
             )}
@@ -169,94 +156,68 @@ export default function Topbar({ onToggleSidebar }) {
         )}
       </div>
 
-      {/* Spacer mobile */}
-      <div className="flex-1 md:hidden" />
-
-      {/* Right: Notification + User */}
-      <div className="flex items-center" style={{ gap: 8 }}>
-
-        {/* Notification */}
-        <div className="relative group">
+      {/* Right Controls: Notifications & User */}
+      <div className="flex items-center gap-1 sm:gap-2">
+        {/* Notification Bell (Click/Touch toggle supported) */}
+        <div ref={notificationRef} className="relative">
           <button
-            className="flex items-center justify-center text-slate-400 hover:text-emerald-600 transition-colors hover:bg-slate-50"
-            style={{ width: 40, height: 40, borderRadius: 10 }}
+            onClick={() => setShowNotifications(prev => !prev)}
+            className={`flex items-center justify-center rounded-xl transition-all min-w-[44px] min-h-[44px] ${
+              showNotifications
+                ? 'bg-emerald-50 text-emerald-600 ring-2 ring-emerald-400/20'
+                : 'text-slate-500 hover:text-emerald-600 hover:bg-slate-100'
+            }`}
             title="Thông báo"
+            aria-label="Xem thông báo"
           >
             <Bell size={19} />
           </button>
 
-          <div
-            className="absolute bg-white opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all z-50"
-            style={{
-              top: '100%',
-              right: 0,
-              marginTop: 8,
-              width: 248,
-              border: '1px solid #f1f5f9',
-              borderRadius: 14,
-              boxShadow: '0 8px 24px rgba(0,0,0,0.08)',
-            }}
-          >
-            <div style={{ padding: '12px 16px', borderBottom: '1px solid #f8fafc' }}>
-              <span style={{ fontSize: 13, fontWeight: 700, color: '#1e293b' }}>Thông báo</span>
+          {/* Notification Menu */}
+          {showNotifications && (
+            <div className="absolute top-full right-0 mt-2 w-72 sm:w-80 bg-white border border-slate-200 rounded-2xl shadow-xl z-50 animate-in fade-in-50 duration-150 overflow-hidden">
+              <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
+                <span className="text-xs font-black uppercase tracking-wider text-slate-800">Thông báo</span>
+                <span className="text-[11px] font-semibold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">0 mới</span>
+              </div>
+              <div className="p-6 text-center text-slate-400 text-sm">
+                Hiện chưa có thông báo mới.
+              </div>
             </div>
-            <div style={{ padding: '20px 16px', textAlign: 'center' }}>
-              <span style={{ fontSize: 13, color: '#94a3b8' }}>Hiện chưa có thông báo mới.</span>
-            </div>
-          </div>
+          )}
         </div>
 
         {/* Divider */}
-        <div style={{ width: 1, height: 28, background: '#e2e8f0', margin: '0 4px' }} />
+        <div className="w-px h-6 bg-slate-200 mx-0.5 sm:mx-1" />
 
-        {/* User card — click → /profile */}
-        <div
-          className="flex items-center cursor-pointer transition-colors hover:bg-slate-50"
-          style={{ borderRadius: 12, padding: '5px 8px 5px 6px', gap: 10 }}
+        {/* User profile button */}
+        <button
           onClick={() => navigate('/profile')}
+          className="flex items-center gap-2 p-1 sm:px-2.5 sm:py-1.5 rounded-xl hover:bg-slate-100 transition-colors min-h-[44px] min-w-[44px]"
+          title="Xem hồ sơ cá nhân"
+          aria-label="Xem hồ sơ cá nhân"
         >
-          {/* Avatar */}
-          <div
-            className="flex items-center justify-center text-white font-semibold shrink-0"
-            style={{
-              width: 38,
-              height: 38,
-              borderRadius: '50%',
-              background: '#059669',
-              fontSize: 15,
-            }}
-          >
+          <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-emerald-600 text-white font-bold text-xs sm:text-sm flex items-center justify-center shadow-xs shrink-0">
             {getInitial(userName)}
           </div>
-
-          {/* Name + role */}
-          <div className="hidden sm:flex flex-col" style={{ lineHeight: 1 }}>
-            <span style={{ fontSize: 14, fontWeight: 700, color: '#0f172a', whiteSpace: 'nowrap' }}>
+          <div className="hidden lg:flex flex-col text-left leading-tight">
+            <span className="text-xs font-bold text-slate-800 truncate max-w-[120px]">
               {userName}
             </span>
-            <span
-              style={{
-                fontSize: 11,
-                fontWeight: 600,
-                color: '#10b981',
-                textTransform: 'uppercase',
-                letterSpacing: '0.05em',
-                marginTop: 4,
-              }}
-            >
+            <span className="text-[10px] font-semibold text-emerald-600 uppercase tracking-wide">
               {userRole}
             </span>
           </div>
-        </div>
+        </button>
 
-        {/* Logout */}
+        {/* Desktop Logout Button */}
         <button
           onClick={handleLogout}
-          className="flex items-center justify-center text-slate-400 hover:text-red-500 transition-colors hover:bg-red-50"
-          style={{ width: 38, height: 38, borderRadius: 10 }}
+          className="hidden sm:flex items-center justify-center rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors min-w-[44px] min-h-[44px]"
           title="Đăng xuất"
+          aria-label="Đăng xuất"
         >
-          <LogOut size={17} />
+          <LogOut size={18} />
         </button>
       </div>
     </header>

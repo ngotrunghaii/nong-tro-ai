@@ -217,107 +217,105 @@ export default function ReportsPage() {
   );
 
   return (
-    <div className="min-h-screen bg-slate-50 p-4 md:p-6 lg:p-8">
-      <div className="max-w-7xl mx-auto space-y-6">
-        
-        {/* HEADER */}
-        <div className="bg-white px-6 py-5 rounded-xl border border-slate-200">
-          <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
-            <div>
-              <div className="flex items-center gap-2 mb-2">
-                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-slate-500 bg-slate-100 border border-slate-200 text-[10px] font-semibold uppercase tracking-wider">
-                  <PieChartIcon size={12} />
-                  Báo cáo
-                </span>
-              </div>
-              <h1 className="text-xl md:text-2xl font-bold text-slate-800 tracking-tight">
-                Báo cáo sản xuất
-              </h1>
-              <p className="text-sm text-slate-600 mt-1">
-                Theo dõi chi phí, doanh thu và hiệu quả canh tác
-              </p>
+    <div className="w-full space-y-4 sm:space-y-6 max-w-7xl mx-auto">
+      {/* HEADER */}
+      <div className="bg-white p-4 sm:p-6 rounded-2xl sm:rounded-3xl border border-slate-200 shadow-xs">
+        <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
+          <div>
+            <div className="flex items-center gap-2 mb-1.5">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-slate-600 bg-slate-100 border border-slate-200 text-[10px] font-bold uppercase tracking-wider">
+                <PieChartIcon size={12} />
+                Báo cáo
+              </span>
             </div>
-            {hasData && (
-              <div className="flex flex-col sm:flex-row items-center gap-3 mt-4 md:mt-0">
-                <button
-                  onClick={handleExportExcel}
-                  disabled={exportingExcel || exportingPdf}
-                  className="w-full sm:w-auto flex items-center justify-center gap-2 px-4 py-2 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-lg text-sm font-medium hover:bg-emerald-100 transition-colors disabled:opacity-50"
-                >
-                  {exportingExcel ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />}
-                  {exportingExcel ? 'Đang xuất...' : 'Xuất Excel'}
-                </button>
-                <button
-                  onClick={handleExportPdf}
-                  disabled={exportingExcel || exportingPdf}
-                  className="w-full sm:w-auto flex items-center justify-center gap-2 px-4 py-2 bg-blue-50 text-blue-700 border border-blue-200 rounded-lg text-sm font-medium hover:bg-blue-100 transition-colors disabled:opacity-50"
-                >
-                  {exportingPdf ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />}
-                  {exportingPdf ? 'Đang xuất...' : 'Xuất PDF'}
-                </button>
-              </div>
-            )}
+            <h1 className="text-xl sm:text-2xl font-extrabold text-slate-800 tracking-tight">
+              Báo cáo sản xuất & mùa vụ
+            </h1>
+            <p className="text-xs sm:text-sm text-slate-500 mt-1">
+              Theo dõi chi phí, doanh thu và hiệu quả canh tác
+            </p>
           </div>
+          {hasData && (
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-3 w-full sm:w-auto">
+              <button
+                onClick={handleExportExcel}
+                disabled={exportingExcel || exportingPdf}
+                className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2.5 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-xl text-xs sm:text-sm font-bold hover:bg-emerald-100 transition-colors disabled:opacity-50 min-h-[44px]"
+              >
+                {exportingExcel ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />}
+                {exportingExcel ? 'Đang xuất...' : 'Xuất Excel'}
+              </button>
+              <button
+                onClick={handleExportPdf}
+                disabled={exportingExcel || exportingPdf}
+                className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2.5 bg-blue-50 text-blue-700 border border-blue-200 rounded-xl text-xs sm:text-sm font-bold hover:bg-blue-100 transition-colors disabled:opacity-50 min-h-[44px]"
+              >
+                {exportingPdf ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />}
+                {exportingPdf ? 'Đang xuất...' : 'Xuất PDF'}
+              </button>
+            </div>
+          )}
         </div>
+      </div>
 
-        {/* BỘ LỌC */}
-        <div className="bg-white rounded-xl border border-slate-200 p-5">
-          <h2 className="text-sm font-semibold text-slate-700 mb-4 flex items-center gap-2">
-            <Filter size={16} className="text-slate-400" />
-            Lọc dữ liệu
-          </h2>
-          <form onSubmit={handleFilterSubmit} className="flex flex-col md:flex-row items-end gap-4">
-            <div className="w-full md:w-1/3">
-              <label className="block text-xs font-medium text-slate-500 mb-1">Khu canh tác</label>
-              <select
-                value={filterArea}
-                onChange={(e) => setFilterArea(e.target.value)}
-                className="w-full px-3 py-2 bg-white border border-slate-200 rounded text-sm text-slate-700 focus:outline-none focus:border-emerald-500 transition-colors"
-              >
-                <option value="all">Tất cả khu canh tác</option>
-                {areas.map(a => (
-                  <option key={a.id || a._id} value={a.id || a._id}>{a.name}</option>
-                ))}
-              </select>
-            </div>
-            <div className="w-full md:w-1/4">
-              <label className="block text-xs font-medium text-slate-500 mb-1">Từ ngày</label>
-              <input
-                type="date"
-                value={dateFrom}
-                onChange={(e) => setDateFrom(e.target.value)}
-                className="w-full px-3 py-2 bg-white border border-slate-200 rounded text-sm text-slate-700 focus:outline-none focus:border-emerald-500 transition-colors"
-              />
-            </div>
-            <div className="w-full md:w-1/4">
-              <label className="block text-xs font-medium text-slate-500 mb-1">Đến ngày</label>
-              <input
-                type="date"
-                value={dateTo}
-                onChange={(e) => setDateTo(e.target.value)}
-                className="w-full px-3 py-2 bg-white border border-slate-200 rounded text-sm text-slate-700 focus:outline-none focus:border-emerald-500 transition-colors"
-              />
-            </div>
-            <div className="w-full md:w-auto flex items-center gap-2 mt-4 md:mt-0">
-              <button
-                type="submit"
-                disabled={loading}
-                className="flex-1 md:flex-none px-4 py-2 bg-emerald-600 text-white rounded text-sm font-medium hover:bg-emerald-700 transition-colors disabled:opacity-50"
-              >
-                Xem báo cáo
-              </button>
-              <button
-                type="button"
-                onClick={handleResetFilters}
-                disabled={loading}
-                className="flex-1 md:flex-none px-4 py-2 bg-white border border-slate-300 text-slate-700 rounded text-sm font-medium hover:bg-slate-50 transition-colors disabled:opacity-50"
-              >
-                Đặt lại
-              </button>
-            </div>
-          </form>
-          {error && <p className="text-red-500 text-sm mt-4">{error}</p>}
-        </div>
+      {/* BỘ LỌC */}
+      <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 p-4 sm:p-5 shadow-xs">
+        <h2 className="text-xs sm:text-sm font-bold text-slate-700 mb-3 flex items-center gap-2 uppercase tracking-wider">
+          <Filter size={15} className="text-slate-400" />
+          Lọc dữ liệu báo cáo
+        </h2>
+        <form onSubmit={handleFilterSubmit} className="flex flex-col md:flex-row items-stretch md:items-end gap-3">
+          <div className="flex-1">
+            <label className="block text-xs font-semibold text-slate-500 mb-1">Khu canh tác</label>
+            <select
+              value={filterArea}
+              onChange={(e) => setFilterArea(e.target.value)}
+              className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-base sm:text-sm text-slate-700 focus:outline-none focus:border-emerald-500 min-h-[44px] cursor-pointer"
+            >
+              <option value="all">Tất cả khu canh tác</option>
+              {areas.map(a => (
+                <option key={a.id || a._id} value={a.id || a._id}>{a.name}</option>
+              ))}
+            </select>
+          </div>
+          <div className="flex-1">
+            <label className="block text-xs font-semibold text-slate-500 mb-1">Từ ngày</label>
+            <input
+              type="date"
+              value={dateFrom}
+              onChange={(e) => setDateFrom(e.target.value)}
+              className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-base sm:text-sm text-slate-700 focus:outline-none focus:border-emerald-500 min-h-[44px]"
+            />
+          </div>
+          <div className="flex-1">
+            <label className="block text-xs font-semibold text-slate-500 mb-1">Đến ngày</label>
+            <input
+              type="date"
+              value={dateTo}
+              onChange={(e) => setDateTo(e.target.value)}
+              className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-base sm:text-sm text-slate-700 focus:outline-none focus:border-emerald-500 min-h-[44px]"
+            />
+          </div>
+          <div className="flex items-center gap-2 pt-1 md:pt-0">
+            <button
+              type="submit"
+              disabled={loading}
+              className="flex-1 md:flex-none px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs sm:text-sm font-bold transition-colors disabled:opacity-50 min-h-[44px]"
+            >
+              Xem báo cáo
+            </button>
+            <button
+              type="button"
+              onClick={handleResetFilters}
+              disabled={loading}
+              className="flex-1 md:flex-none px-4 py-2.5 bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-700 rounded-xl text-xs sm:text-sm font-semibold transition-colors disabled:opacity-50 min-h-[44px]"
+            >
+              Đặt lại
+            </button>
+          </div>
+        </form>
+        {error && <p className="text-rose-500 text-xs sm:text-sm mt-3 font-medium">{error}</p>}
+      </div>
 
         {!hasData ? (
           <div className="bg-white rounded-xl border border-slate-200 p-10 flex flex-col items-center justify-center text-center">
@@ -581,6 +579,5 @@ export default function ReportsPage() {
           </>
         )}
       </div>
-    </div>
   );
 }
