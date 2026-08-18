@@ -5,6 +5,7 @@ import {
   Sprout, Ruler, Droplets, Leaf, Calendar, Info, X
 } from 'lucide-react';
 import apiClient from '../services/apiClient';
+import { usePlantedDays } from '../utils/cultivationDateUtils';
 import SeasonListSection from '../components/seasons/SeasonListSection';
 import FarmingLogListSection from '../components/farming-logs/FarmingLogListSection';
 
@@ -82,6 +83,8 @@ export default function CultivationAreaDetailPage() {
   const [selectedStage, setSelectedStage] = useState('');
   const [stageNote, setStageNote] = useState('');
   const [isUpdatingStage, setIsUpdatingStage] = useState(false);
+
+  const plantedInfo = usePlantedDays(area?.startDate);
 
   const handleOpenStageModal = () => {
     setSelectedStage(area.currentStage);
@@ -317,6 +320,30 @@ export default function CultivationAreaDetailPage() {
                   {area.startDate ? new Date(area.startDate).toLocaleDateString('vi-VN') : '---'}
                 </span>
               </div>
+              {area.startDate && plantedInfo && plantedInfo.type === 'planted' && (
+                <div className="flex justify-between items-center py-3 border-b border-slate-100 last:border-0">
+                  <span className="text-slate-500 font-medium">Số ngày đã trồng</span>
+                  <span className="text-emerald-700 font-bold">
+                    {plantedInfo.days} ngày
+                  </span>
+                </div>
+              )}
+              {area.startDate && plantedInfo && plantedInfo.type === 'future' && (
+                <div className="flex justify-between items-center py-3 border-b border-slate-100 last:border-0">
+                  <span className="text-slate-500 font-medium">Thời gian bắt đầu</span>
+                  <span className="text-amber-700 font-bold">
+                    Còn {plantedInfo.days} ngày bắt đầu
+                  </span>
+                </div>
+              )}
+              {area.startDate && plantedInfo && plantedInfo.type === 'invalid' && (
+                <div className="flex justify-between items-center py-3 border-b border-slate-100 last:border-0">
+                  <span className="text-slate-500 font-medium">Số ngày đã trồng</span>
+                  <span className="text-rose-600 font-medium text-sm">
+                    Ngày bắt đầu không hợp lệ
+                  </span>
+                </div>
+              )}
               <div className="flex justify-between items-center py-3 border-b border-slate-100 last:border-0">
                 <span className="text-slate-500 font-medium">Dự kiến thu hoạch</span>
                 <span className="text-slate-800 font-bold">

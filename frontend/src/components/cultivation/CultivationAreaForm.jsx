@@ -469,9 +469,12 @@ export default function CultivationAreaForm({ formData, onChange, errors }) {
             <FormInput
               id="field-startDate"
               type="date"
+              min="1970-01-01"
+              max="2100-12-31"
               value={formData.startDate}
               onChange={handle('startDate')}
             />
+            <ErrorMsg msg={errors?.startDate} />
           </div>
 
           <div>
@@ -479,9 +482,12 @@ export default function CultivationAreaForm({ formData, onChange, errors }) {
             <FormInput
               id="field-expectedHarvestDate"
               type="date"
+              min="1970-01-01"
+              max="2100-12-31"
               value={formData.expectedHarvestDate}
               onChange={handle('expectedHarvestDate')}
             />
+            <ErrorMsg msg={errors?.expectedHarvestDate} />
           </div>
         </div>
       </div>

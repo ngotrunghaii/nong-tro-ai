@@ -209,7 +209,21 @@ cultivationAreaSchema.pre('validate', function () {
     }
   }
 
-  // 3. expectedHarvestDate >= startDate
+  // 3. Validate date ranges & expectedHarvestDate >= startDate
+  if (this.startDate) {
+    const startYear = this.startDate.getFullYear();
+    if (isNaN(startYear) || startYear < 1970 || startYear > 2100) {
+      throw new Error('Năm bắt đầu không hợp lệ (phải từ 1970 đến 2100)');
+    }
+  }
+
+  if (this.expectedHarvestDate) {
+    const harvestYear = this.expectedHarvestDate.getFullYear();
+    if (isNaN(harvestYear) || harvestYear < 1970 || harvestYear > 2100) {
+      throw new Error('Năm dự kiến thu hoạch không hợp lệ (phải từ 1970 đến 2100)');
+    }
+  }
+
   if (this.startDate && this.expectedHarvestDate) {
     if (this.expectedHarvestDate < this.startDate) {
       throw new Error('Ngày dự kiến thu hoạch phải lớn hơn hoặc bằng ngày bắt đầu');

@@ -34,6 +34,20 @@ export const createCultivationArea = async (req, res) => {
       return errorResponse(res, 'Diện tích phải lớn hơn 0.', [], 400);
     }
 
+    if (startDate) {
+      const startYear = new Date(startDate).getFullYear();
+      if (isNaN(startYear) || startYear < 1970 || startYear > 2100) {
+        return errorResponse(res, 'Năm bắt đầu không hợp lệ (hợp lệ từ 1970 đến 2100).', [], 400);
+      }
+    }
+
+    if (expectedHarvestDate) {
+      const harvestYear = new Date(expectedHarvestDate).getFullYear();
+      if (isNaN(harvestYear) || harvestYear < 1970 || harvestYear > 2100) {
+        return errorResponse(res, 'Năm dự kiến thu hoạch không hợp lệ (hợp lệ từ 1970 đến 2100).', [], 400);
+      }
+    }
+
     if (startDate && expectedHarvestDate) {
       if (new Date(expectedHarvestDate) < new Date(startDate)) {
         return errorResponse(res, 'Ngày dự kiến thu hoạch phải lớn hơn hoặc bằng ngày bắt đầu.', [], 400);
@@ -306,6 +320,20 @@ export const updateCultivationArea = async (req, res) => {
     const finalStartDate = startDate !== undefined ? startDate : area.startDate;
     const finalExpectedHarvestDate = expectedHarvestDate !== undefined ? expectedHarvestDate : area.expectedHarvestDate;
     
+    if (finalStartDate) {
+      const startYear = new Date(finalStartDate).getFullYear();
+      if (isNaN(startYear) || startYear < 1970 || startYear > 2100) {
+        return errorResponse(res, 'Năm bắt đầu không hợp lệ (hợp lệ từ 1970 đến 2100).', [], 400);
+      }
+    }
+
+    if (finalExpectedHarvestDate) {
+      const harvestYear = new Date(finalExpectedHarvestDate).getFullYear();
+      if (isNaN(harvestYear) || harvestYear < 1970 || harvestYear > 2100) {
+        return errorResponse(res, 'Năm dự kiến thu hoạch không hợp lệ (hợp lệ từ 1970 đến 2100).', [], 400);
+      }
+    }
+
     if (finalStartDate && finalExpectedHarvestDate) {
       if (new Date(finalExpectedHarvestDate) < new Date(finalStartDate)) {
         return errorResponse(res, 'Ngày dự kiến thu hoạch phải lớn hơn hoặc bằng ngày bắt đầu.', [], 400);

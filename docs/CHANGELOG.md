@@ -1478,3 +1478,15 @@ TÃ i liá»‡u nÃ y giÃºp dá»± Ã¡n dá»… theo dÃµi, dá»… re
 - Nâng cấp bộ chọn khu canh tác trên trang Thời tiết: hiển thị nhãn nhận diện `[Đã có GPS]`, tự động truyền `cultivationAreaId` về backend.
 - Backend `weatherController.js` tự động ưu tiên lấy tọa độ chính xác của khu canh tác (`latitude`/`longitude` hoặc `coordinates`), đồng thời trả về cờ `hasPreciseCoordinates` và thông điệp cảnh báo dễ hiểu khi khu chỉ có địa chỉ văn bản.
 - Loại bỏ hoàn toàn việc bắt buộc nông dân nhập thông số kỹ thuật vĩ độ / kinh độ trên toàn bộ trang Thời tiết.
+
+## [2026-08-18] - Bổ sung tính năng Số ngày đã trồng cho khu canh tác
+
+### Added
+- Thêm utility `frontend/src/utils/cultivationDateUtils.js` để tính toán số ngày đã trồng an toàn theo múi giờ chuẩn Việt Nam (`Asia/Ho_Chi_Minh`, UTC+7), xử lý đầy đủ các trường hợp (đã trồng, tương lai, null, bất thường).
+- Thêm custom hook `usePlantedDays` tính toán động từ `startDate` và tự động cập nhật khi qua 0h00 mà không cần tải lại trang.
+- Hiển thị thông tin `Đã trồng: X ngày` / `Còn X ngày bắt đầu` trên thẻ khu canh tác `CultivationAreaCard.jsx` và trang chi tiết `CultivationAreaDetailPage.jsx`.
+
+### Changed
+- Cập nhật `CultivationAreaListPage.jsx` truyền `startDateRaw` dạng ISO gốc xuống Card.
+- Bổ sung validation giới hạn năm hợp lệ (1970–2100) cho ngày bắt đầu và ngày thu hoạch ở cả frontend (`CultivationAreaForm.jsx`, `CultivationAreaCreatePage.jsx`, `CultivationAreaEditPage.jsx`) và backend (`CultivationArea.js`, `cultivationArea.controller.js`).
+

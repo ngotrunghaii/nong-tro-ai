@@ -55,7 +55,23 @@ function validate(data) {
   
   if (!data.currentStage)        errs.currentStage  = 'Giai đoạn hiện tại là bắt buộc';
   
-  if (data.startDate && data.expectedHarvestDate) {
+  if (data.startDate) {
+    const startDateObj = new Date(data.startDate);
+    const startYear = startDateObj.getFullYear();
+    if (isNaN(startDateObj.getTime()) || startYear < 1970 || startYear > 2100) {
+      errs.startDate = 'Năm bắt đầu không hợp lệ (hợp lệ từ 1970 đến 2100)';
+    }
+  }
+
+  if (data.expectedHarvestDate) {
+    const harvestDateObj = new Date(data.expectedHarvestDate);
+    const harvestYear = harvestDateObj.getFullYear();
+    if (isNaN(harvestDateObj.getTime()) || harvestYear < 1970 || harvestYear > 2100) {
+      errs.expectedHarvestDate = 'Năm dự kiến thu hoạch không hợp lệ (hợp lệ từ 1970 đến 2100)';
+    }
+  }
+
+  if (data.startDate && data.expectedHarvestDate && !errs.startDate && !errs.expectedHarvestDate) {
     if (new Date(data.expectedHarvestDate) < new Date(data.startDate)) {
       errs.expectedHarvestDate = 'Ngày dự kiến thu hoạch không được nhỏ hơn ngày bắt đầu';
     }

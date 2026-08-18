@@ -1,5 +1,6 @@
 import React from 'react';
 import { MapPin, MoreHorizontal, Eye, Edit, Trash2 } from 'lucide-react';
+import { usePlantedDays } from '../../utils/cultivationDateUtils';
 
 const CROP_ICON = {
   'Sầu riêng': { emoji: '🍈', bg: 'bg-emerald-100' },
@@ -9,6 +10,7 @@ const CROP_ICON = {
 
 export default function CultivationAreaCard({ area, onView, onEdit, onDelete }) {
   const cropIcon = CROP_ICON[area.cropType] || { emoji: '🌱', bg: 'bg-slate-100' };
+  const plantedInfo = usePlantedDays(area.startDateRaw || area.startDate);
 
   return (
     <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300 group flex flex-col">
@@ -76,6 +78,21 @@ export default function CultivationAreaCard({ area, onView, onEdit, onDelete }) 
         {(area.startDate || area.expectedHarvestDate || area.plantCount) && (
           <div className="flex flex-wrap gap-x-4 gap-y-2 mt-3 pt-3 border-t border-slate-50 text-xs text-slate-500">
             {area.startDate && <div><span className="font-medium text-slate-400">Bắt đầu:</span> {area.startDate}</div>}
+            {plantedInfo && plantedInfo.type === 'planted' && (
+              <div>
+                <span className="font-medium text-slate-400">Đã trồng:</span> <span className="font-semibold text-emerald-700">{plantedInfo.days} ngày</span>
+              </div>
+            )}
+            {plantedInfo && plantedInfo.type === 'future' && (
+              <div>
+                <span className="font-semibold text-amber-700">Còn {plantedInfo.days} ngày bắt đầu</span>
+              </div>
+            )}
+            {plantedInfo && plantedInfo.type === 'invalid' && (
+              <div>
+                <span className="font-semibold text-rose-600">Ngày bắt đầu không hợp lệ</span>
+              </div>
+            )}
             {area.expectedHarvestDate && <div><span className="font-medium text-slate-400">Thu hoạch:</span> {area.expectedHarvestDate}</div>}
             {area.plantCount && <div><span className="font-medium text-slate-400">Số cây:</span> {area.plantCount}</div>}
           </div>
