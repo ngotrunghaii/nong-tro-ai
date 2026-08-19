@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react';
 import {
-  Calendar,
   Filter,
   TrendingUp,
   Wallet,
@@ -27,8 +26,6 @@ import {
 
 import apiClient from '../services/apiClient';
 import { reportService } from '../services/reportService';
-import { exportReportToPdf } from '../features/reports/utils/exportReportPdf.js';
-import { exportReportToExcel } from '../features/reports/utils/exportReportExcel.js';
 
 const COLORS = ['#10b981', '#3b82f6', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#14b8a6', '#f97316', '#64748b', '#0ea5e9'];
 
@@ -173,6 +170,7 @@ export default function ReportsPage() {
     setExportingPdf(true);
     try {
       const exportData = await prepareExportData();
+      const { exportReportToPdf } = await import('../features/reports/utils/exportReportPdf.js');
       await exportReportToPdf(exportData);
     } catch (err) {
       console.error('Export PDF Error:', err);
@@ -186,6 +184,7 @@ export default function ReportsPage() {
     setExportingExcel(true);
     try {
       const exportData = await prepareExportData();
+      const { exportReportToExcel } = await import('../features/reports/utils/exportReportExcel.js');
       await exportReportToExcel(exportData);
     } catch (err) {
       console.error('Export Excel Error:', err);

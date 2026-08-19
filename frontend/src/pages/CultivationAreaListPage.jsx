@@ -9,9 +9,9 @@ import CultivationAreaCard from '../components/cultivation/CultivationAreaCard';
 import CultivationPagination from '../components/cultivation/CultivationPagination';
 
 // Local image imports
-import durianImg   from '../assets/images/cultivation/durian-field.png';
-import riceImg     from '../assets/images/cultivation/rice-field.png';
-import cassavaImg  from '../assets/images/cultivation/cassava-field.png';
+import durianImg   from '../assets/images/cultivation/durian-field.webp';
+import riceImg     from '../assets/images/cultivation/rice-field.webp';
+import cassavaImg  from '../assets/images/cultivation/cassava-field.webp';
 
 const CROP_LABELS = {
   durian: "Sầu riêng",

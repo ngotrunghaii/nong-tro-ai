@@ -1,7 +1,6 @@
-import React from 'react';
 import { BookOpen, MapPin, Calendar, AlertTriangle, CloudRain, Droplets } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import overviewHeroBg from '../../assets/images/overview-hero-bg.png';
+import overviewHeroBg from '../../assets/images/overview-hero-bg.webp';
 
 export default function OverviewHero({ userName, weatherData, stats, attentionItems }) {
   const areaCount = stats?.totalAreas || 0;

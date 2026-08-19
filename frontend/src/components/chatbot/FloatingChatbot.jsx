@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { X, Send, RotateCcw, RefreshCw } from 'lucide-react';
-import botAvatar from '../../assets/chatbot/nongtro-ai-assistant.png';
+import botAvatar from '../../assets/chatbot/nongtro-ai-assistant.webp';
 import apiClient from '../../services/apiClient';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -62,10 +62,22 @@ const resolveErrorInfo = (error) => {
 export default function FloatingChatbot() {
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState([INITIAL_MESSAGE]);
+
   const [inputValue, setInputValue] = useState('');
   const [isTyping, setIsTyping] = useState(false);
   const messagesEndRef = useRef(null);
   const navigate = useNavigate();
+
+  // Khóa cuộn màn hình phía dưới khi chatbot mở trên mobile
+  useEffect(() => {
+    if (isOpen && window.innerWidth < 768) {
+      const originalOverflow = document.body.style.overflow;
+      document.body.style.overflow = 'hidden';
+      return () => {
+        document.body.style.overflow = originalOverflow;
+      };
+    }
+  }, [isOpen]);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -76,6 +88,7 @@ export default function FloatingChatbot() {
       scrollToBottom();
     }
   }, [messages, isOpen, isTyping]);
+
 
   const handleSend = useCallback(async (text = inputValue) => {
     const trimmed = text.trim();
@@ -143,7 +156,7 @@ export default function FloatingChatbot() {
     return (
       <button
         onClick={() => setIsOpen(true)}
-        className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] right-3.5 md:bottom-6 md:right-6 z-40 flex items-center justify-center w-12 h-12 md:w-auto md:h-auto bg-emerald-600/95 backdrop-blur-sm text-white rounded-full shadow-lg hover:shadow-xl hover:bg-emerald-600 transition-all duration-300 hover:-translate-y-0.5 md:gap-2.5 md:py-1.5 md:pl-1.5 md:pr-5 group min-w-[48px] min-h-[48px]"
+        className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-3.5 md:bottom-6 md:right-6 z-40 flex items-center justify-center w-12 h-12 md:w-auto md:h-auto bg-emerald-600/95 backdrop-blur-sm text-white rounded-full shadow-lg hover:shadow-xl hover:bg-emerald-600 transition-all duration-300 hover:-translate-y-0.5 md:gap-2.5 md:py-1.5 md:pl-1.5 md:pr-5 group min-w-[48px] min-h-[48px]"
         aria-label="Mở trợ lý AI"
       >
         <img
@@ -165,9 +178,9 @@ export default function FloatingChatbot() {
         .hide-scrollbar::-webkit-scrollbar { display: none; }
         .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
       `}</style>
-      <div className="fixed inset-x-2 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] top-14 sm:top-16 md:inset-auto md:bottom-8 md:right-8 z-50 flex flex-col bg-white shadow-[0_12px_40px_rgba(0,0,0,0.18)] border border-emerald-100 rounded-3xl md:rounded-[24px] overflow-hidden md:w-[400px] md:h-[75vh] md:max-h-[560px]">
+      <div className="fixed inset-0 md:inset-auto md:bottom-8 md:right-8 z-50 flex flex-col bg-white shadow-2xl md:shadow-[0_12px_40px_rgba(0,0,0,0.18)] md:border md:border-emerald-100 rounded-none md:rounded-[24px] overflow-hidden md:w-[420px] h-[100dvh] md:h-[75vh] md:max-h-[580px]">
         {/* Header */}
-        <div className="bg-emerald-600 px-4 sm:px-5 py-3 sm:py-4 flex items-center justify-between text-white shadow-xs shrink-0">
+        <div className="bg-emerald-600 px-4 sm:px-5 py-3 pt-[calc(0.75rem+env(safe-area-inset-top))] sm:py-3.5 flex items-center justify-between text-white shadow-xs shrink-0">
           <div className="flex items-center gap-3">
             <div className="bg-white rounded-full p-0.5 shadow-xs border border-emerald-500/30">
               <img src={botAvatar} alt="Bot" className="w-9 h-9 sm:w-10 sm:h-10 rounded-full object-cover" />
@@ -187,19 +200,20 @@ export default function FloatingChatbot() {
             <button
               onClick={handleReset}
               title="Làm mới trò chuyện"
-              className="text-emerald-100 hover:text-white hover:bg-emerald-500 p-2 rounded-xl transition-colors flex items-center justify-center min-w-[40px] min-h-[40px]"
+              className="text-emerald-100 hover:text-white hover:bg-emerald-500 p-2 rounded-xl transition-colors flex items-center justify-center min-w-[44px] min-h-[44px]"
             >
-              <RotateCcw size={17} />
+              <RotateCcw size={18} />
             </button>
             <button
               onClick={() => setIsOpen(false)}
               title="Đóng"
-              className="text-emerald-100 hover:text-white hover:bg-emerald-500 p-2 rounded-xl transition-colors flex items-center justify-center min-w-[40px] min-h-[40px]"
+              className="text-emerald-100 hover:text-white hover:bg-emerald-500 p-2 rounded-xl transition-colors flex items-center justify-center min-w-[44px] min-h-[44px]"
             >
-              <X size={19} />
+              <X size={20} />
             </button>
           </div>
         </div>
+
 
         {/* Chat Area */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-5 bg-slate-50 flex flex-col gap-4 chat-scroll">
@@ -297,7 +311,7 @@ export default function FloatingChatbot() {
         </div>
 
         {/* Input Area */}
-        <div className="p-2.5 sm:p-3.5 bg-white border-t border-slate-100 flex items-center gap-2 shrink-0">
+        <div className="p-2.5 sm:p-3.5 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:pb-3.5 bg-white border-t border-slate-100 flex items-center gap-2 shrink-0">
           <input
             type="text"
             value={inputValue}
@@ -321,6 +335,7 @@ export default function FloatingChatbot() {
           </button>
         </div>
       </div>
+
     </>
   );
 }

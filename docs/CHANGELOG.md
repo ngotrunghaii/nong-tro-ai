@@ -166,7 +166,22 @@ DÃ¹ng khi liÃªn quan Ä‘áº¿n báº£o máº­t:
 
 ---
 
-## [2026-08-18] - Tối ưu toàn bộ giao diện theo hướng Mobile-First & Singleton Date Listener
+## [2026-08-19] - Hoàn thiện toàn diện giao diện Mobile-First (Chuẩn 10/10) & Tối ưu hóa hiệu năng Bundle
+
+### Added
+- Frontend: Tối ưu hoá toàn bộ hình ảnh tài nguyên sang định dạng WebP và PNG nén chất lượng cao (`frontend/scripts/optimize-assets.js`), giảm dung lượng logo từ 6.05MB xuống 37.4KB (WebP: 12.6KB) và ảnh nền hero từ ~2.8MB xuống <250KB.
+- Frontend: Cấu hình phân tách mã nguồn linh hoạt (Code Splitting) với `React.lazy` và dynamic `import()` cho các thư viện nặng (`exceljs`, `jspdf`, `xlsx`, `recharts`), giúp main bundle giảm từ **2.93MB** xuống **126KB** (chỉ 41KB gzip).
+- Frontend: Tối ưu cấu hình PWA Precache trong `vite.config.js` giảm từ 24.07MB xuống **4.67MB** (< 5MB target).
+- Frontend: Tự động hóa kiểm thử đo lường tràn ngang (Overflow) tại 8 kích thước màn hình chuẩn (320px, 360px, 375px, 390px, 412px, 430px, 768px, 1366px) đạt 100% không tràn (`scrollWidth <= clientWidth`).
+
+### Changed
+- Frontend: Cập nhật `index.html` với tiêu đề thương hiệu `Nông Trợ AI`, thẻ `viewport-fit=cover`, và `theme-color: #10b981` cho thanh trạng thái di động.
+- Frontend: Thiết kế lại Topbar di động chuẩn chiều cao 56–60px, dropdown thông báo dạng chạm, và đưa nút đăng xuất vào menu mở rộng.
+- Frontend: Bố trí lại 4 thẻ KPI trên trang Tổng quan thành lưới 2×2 nhỏ gọn cao 120–140px, căn chỉnh số tiền dài không rớt dòng.
+- Frontend: Cải tiến Trợ lý AI `FloatingChatbot.jsx` hiển thị toàn màn hình 100dvh trên di động với nút đóng rõ ràng và khoảng đệm an toàn với bàn phím ảo.
+- Frontend: Khóa cuộn trang nền (`overflow: hidden`) khi mở Bottom Sheet menu mở rộng (`MobileMoreMenu.jsx`) hoặc modal chatbot.
+
+---
 
 ### Added
 - Frontend: Tạo thanh điều hướng dưới đáy màn hình di động `BottomNav.jsx` (`/overview`, `/cultivation-areas`, `/farming-logs`, `/costs-harvests`, `Thêm/Menu`) tuân thủ `env(safe-area-inset-bottom)` với vùng chạm $\ge 44 \times 44$px và ẩn trên màn hình `md:block`.

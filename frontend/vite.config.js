@@ -15,7 +15,7 @@ export default defineConfig({
       manifest: {
         name: 'Nông Trợ AI',
         short_name: 'Nông Trợ AI',
-        description: 'Hệ thống hỗ trợ quản lý canh tác cho hộ nông dân',
+        description: 'Hệ thống hỗ trợ quản lý canh tác cho hộ nông dân đa cây trồng',
         theme_color: '#10b981',
         background_color: '#ffffff',
         display: 'standalone',
@@ -43,10 +43,8 @@ export default defineConfig({
         ]
       },
       workbox: {
-        maximumFileSizeToCacheInBytes: 10 * 1024 * 1024,
-        // Cache static assets
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,webp}'],
-        // We do not add runtime caching for APIs to prioritize data safety and ensure offline warnings function correctly.
+        maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
+        globPatterns: ['**/*.{js,css,html,ico,svg,webp,woff2,png}'],
         runtimeCaching: [
           {
             // Cache Google Fonts
@@ -76,9 +74,47 @@ export default defineConfig({
                 statuses: [0, 200]
               }
             }
+          },
+          {
+            // Cache Cloudinary & external images at runtime
+            urlPattern: /^https:\/\/res\.cloudinary\.com\/.*/i,
+            handler: 'StaleWhileRevalidate',
+            options: {
+              cacheName: 'cloudinary-images-cache',
+              expiration: {
+                maxEntries: 50,
+                maxAgeSeconds: 60 * 60 * 24 * 30
+              },
+              cacheableResponse: {
+                statuses: [0, 200]
+              }
+            }
           }
         ]
       }
     })
   ],
+  build: {
+    chunkSizeWarningLimit: 600,
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('node_modules')) {
+            if (id.includes('react') || id.includes('react-dom') || id.includes('react-router-dom')) {
+              return 'vendor-react';
+            }
+            if (id.includes('lucide-react')) {
+              return 'vendor-icons';
+            }
+            if (id.includes('recharts')) {
+              return 'vendor-charts';
+            }
+            if (id.includes('exceljs') || id.includes('jspdf') || id.includes('xlsx') || id.includes('html2canvas') || id.includes('file-saver')) {
+              return 'vendor-export';
+            }
+          }
+        }
+      }
+    }
+  }
 })

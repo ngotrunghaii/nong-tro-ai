@@ -1,4 +1,4 @@
-import React from 'react';
+import { useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   CloudSun,
@@ -27,6 +27,22 @@ export default function MobileMoreMenu({ isOpen, onClose }) {
   const navigate = useNavigate();
   const { user, logout } = useAuth();
 
+  // Khóa cuộn màn hình phía dưới khi Bottom Sheet mở
+  useEffect(() => {
+    if (isOpen) {
+      const originalOverflow = document.body.style.overflow;
+      document.body.style.overflow = 'hidden';
+      const handleKeyDown = (e) => {
+        if (e.key === 'Escape') onClose();
+      };
+      window.addEventListener('keydown', handleKeyDown);
+      return () => {
+        document.body.style.overflow = originalOverflow;
+        window.removeEventListener('keydown', handleKeyDown);
+      };
+    }
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   const handleLogout = () => {
@@ -36,6 +52,7 @@ export default function MobileMoreMenu({ isOpen, onClose }) {
       navigate('/login', { replace: true });
     }
   };
+
 
   const userName = user?.fullName || 'Nông dân';
   const userRole = user?.role === 'admin' ? 'Quản trị viên' : 'Nông hộ';

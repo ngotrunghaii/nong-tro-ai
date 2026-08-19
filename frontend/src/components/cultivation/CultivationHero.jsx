@@ -1,7 +1,6 @@
-import React from "react";
 import { useNavigate } from "react-router-dom";
 import { Plus, Map, Leaf, AlertTriangle, LayoutGrid } from "lucide-react";
-import cultivationHeroBg from "../../assets/images/cultivation/cultivation-hero-bg.png";
+import cultivationHeroBg from "../../assets/images/cultivation/cultivation-hero-bg.webp";
 
 function buildStatCards(stats) {
   return [

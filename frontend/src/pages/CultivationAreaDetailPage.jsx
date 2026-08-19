@@ -1,7 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import { 
-  ArrowLeft, MapPin, AlertCircle, Edit, Trash2, 
+import {
+  ArrowLeft, MapPin, AlertCircle, Edit,
   Sprout, Ruler, Droplets, Leaf, Calendar, Info, X
 } from 'lucide-react';
 import apiClient from '../services/apiClient';
@@ -10,9 +10,9 @@ import SeasonListSection from '../components/seasons/SeasonListSection';
 import FarmingLogListSection from '../components/farming-logs/FarmingLogListSection';
 
 // Local fallback images
-import durianImg   from '../assets/images/cultivation/durian-field.png';
-import riceImg     from '../assets/images/cultivation/rice-field.png';
-import cassavaImg  from '../assets/images/cultivation/cassava-field.png';
+import durianImg   from '../assets/images/cultivation/durian-field.webp';
+import riceImg     from '../assets/images/cultivation/rice-field.webp';
+import cassavaImg  from '../assets/images/cultivation/cassava-field.webp';
 
 const CROP_LABELS = {
   durian: "Sầu riêng",
