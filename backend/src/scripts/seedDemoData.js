@@ -222,26 +222,28 @@ const seedDemoData = async () => {
 
     // 7. Tạo Chẩn đoán AI (AiDiagnosis)
     try {
-      if (AiDiagnosis) {
         const aiRecords = [
           {
             user: userId,
             cultivationArea: areas[1]._id, // Lúa
             cropType: 'rice',
             symptomDescription: 'Lúa bị đốm nâu trên lá, lan nhanh sau mưa.',
-            mainDiagnosis: {
-              name: 'Bệnh đạo ôn (Rice Blast)',
+            result: {
+              status: 'Cần xử lý',
+              severity: 'high',
+              mainDiagnosis: 'Bệnh đạo ôn (Rice Blast)',
+              possibleCause: 'Nấm Pyricularia oryzae phát triển trong điều kiện ẩm độ cao, bón thừa đạm.',
               confidence: 0.85,
-              severity: 'high'
+              diseaseCandidates: [
+                { name: 'Bệnh đốm nâu', confidence: 0.1, reason: 'Có vết đốm' }
+              ],
+              recommendations: [
+                'Ngưng bón phân đạm ngay lập tức.',
+                'Phun thuốc đặc trị đạo ôn có hoạt chất Tricyclazole.',
+                'Giữ mực nước ruộng ổn định.'
+              ],
+              disclaimer: 'Kết quả chẩn đoán mang tính chất tham khảo.'
             },
-            diseaseCandidates: [
-              { name: 'Bệnh đốm nâu', confidence: 0.1, reason: 'Có vết đốm' }
-            ],
-            recommendations: [
-              'Ngưng bón phân đạm ngay lập tức.',
-              'Phun thuốc đặc trị đạo ôn có hoạt chất Tricyclazole.',
-              'Giữ mực nước ruộng ổn định.'
-            ],
             source: 'ai-vision',
             createdAt: randomDate(sixMonthsAgo, today)
           },
@@ -250,19 +252,22 @@ const seedDemoData = async () => {
             cultivationArea: areas[2]._id, // Bắp
             cropType: 'corn',
             symptomDescription: 'Bắp bị sâu ăn lá non.',
-            mainDiagnosis: {
-              name: 'Sâu keo mùa thu (Fall Armyworm)',
+            result: {
+              status: 'Cần xử lý',
+              severity: 'medium',
+              mainDiagnosis: 'Sâu keo mùa thu (Fall Armyworm)',
+              possibleCause: 'Sâu non cắn phá nõn và lá bắp.',
               confidence: 0.92,
-              severity: 'medium'
+              diseaseCandidates: [
+                { name: 'Sâu đục thân', confidence: 0.05, reason: 'Tấn công thân' }
+              ],
+              recommendations: [
+                'Phun thuốc sinh học chứa vi khuẩn Bt (Bacillus thuringiensis).',
+                'Rải bả độc vào loa kèn bắp.',
+                'Theo dõi mật độ sâu non.'
+              ],
+              disclaimer: 'Kết quả chẩn đoán mang tính chất tham khảo.'
             },
-            diseaseCandidates: [
-              { name: 'Sâu đục thân', confidence: 0.05, reason: 'Tấn công thân' }
-            ],
-            recommendations: [
-              'Phun thuốc sinh học chứa vi khuẩn Bt (Bacillus thuringiensis).',
-              'Rải bả độc vào loa kèn bắp.',
-              'Theo dõi mật độ sâu non.'
-            ],
             source: 'ai-vision',
             createdAt: randomDate(sixMonthsAgo, today)
           }
