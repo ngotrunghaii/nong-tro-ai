@@ -70,6 +70,7 @@ const inputClass = (hasError) =>
 
 const buildDefault = (areas, defaultAreaId) => ({
   areaId:       defaultAreaId || (areas.length > 0 ? (areas[0].id || areas[0]._id) : ''),
+  seasonId:     '',
   activityType: '',
   date:         new Date().toISOString().split('T')[0],
   content:      '',
@@ -80,12 +81,30 @@ const buildDefault = (areas, defaultAreaId) => ({
 // ─── Component ───────────────────────────────────────────────────────────────
 export default function FarmingLogForm({ areas = [], defaultAreaId = '', editingLog = null, onCancel, onSave }) {
   const [form, setForm]           = useState(() => buildDefault(areas, defaultAreaId));
+  const [seasons, setSeasons]     = useState([]);
   const [errors, setErrors]       = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError]   = useState('');
   const isOnline = useNetworkStatus();
 
   const isEditing = !!editingLog;
+
+  // Fetch seasons for current area
+  useEffect(() => {
+    const fetchAreaSeasons = async () => {
+      if (!form.areaId) {
+        setSeasons([]);
+        return;
+      }
+      try {
+        const res = await apiClient.get(`/cultivation-areas/${form.areaId}/seasons`);
+        setSeasons(res.data?.data?.items || []);
+      } catch {
+        setSeasons([]);
+      }
+    };
+    fetchAreaSeasons();
+  }, [form.areaId]);
 
   // ── Image state ───────────────────────────────────────────────────────────
   // Each item: { file: File, previewUrl: string }
@@ -125,6 +144,7 @@ export default function FarmingLogForm({ areas = [], defaultAreaId = '', editing
       if (editingLog) {
         setForm({
           areaId:       editingLog.cultivationArea || defaultAreaId,
+          seasonId:     editingLog.season?._id || editingLog.season?.id || (typeof editingLog.season === 'string' ? editingLog.season : ''),
           activityType: ENUM_TO_LABEL[editingLog.activityType] || '',
           date:         editingLog.activityDate ? new Date(editingLog.activityDate).toISOString().split('T')[0] : '',
           content:      editingLog.content || '',
@@ -259,6 +279,7 @@ export default function FarmingLogForm({ areas = [], defaultAreaId = '', editing
             content:      form.content.trim(),
             performer:    form.performer.trim(),
             note:         form.note.trim(),
+            seasonId:     form.seasonId || undefined,
           }
         );
       } else if (imageFiles.length > 0) {
@@ -269,6 +290,7 @@ export default function FarmingLogForm({ areas = [], defaultAreaId = '', editing
         fd.append('content',      form.content.trim());
         fd.append('performer',    form.performer.trim());
         fd.append('note',         form.note.trim());
+        if (form.seasonId) fd.append('seasonId', form.seasonId);
         imageFiles.forEach(({ file }) => fd.append('images', file));
 
         // Do NOT set Content-Type — let browser set multipart boundary automatically
@@ -287,6 +309,7 @@ export default function FarmingLogForm({ areas = [], defaultAreaId = '', editing
             content:      form.content.trim(),
             performer:    form.performer.trim(),
             note:         form.note.trim(),
+            seasonId:     form.seasonId || undefined,
           }
         );
       }
@@ -405,6 +428,32 @@ export default function FarmingLogForm({ areas = [], defaultAreaId = '', editing
               <ChevronDown size={14} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
             </div>
           </Field>
+
+          {/* Mùa vụ canh tác */}
+          {form.areaId && seasons.length > 0 && (
+            <Field label="Mùa vụ canh tác (Tùy chọn)">
+              <div className="relative">
+                <select
+                  id="farminglog-season"
+                  value={form.seasonId || ''}
+                  onChange={(e) => handleChange('seasonId', e.target.value)}
+                  disabled={isSubmitting}
+                  className={`${inputClass(false)} appearance-none pr-8 disabled:opacity-60`}
+                >
+                  <option value="">-- Nhật ký chung / Không theo mùa vụ --</option>
+                  {seasons.map((s) => {
+                    const id = s.id || s._id;
+                    return (
+                      <option key={id} value={id}>
+                        {s.name} ({s.status === 'active' ? 'Đang thực hiện' : s.status === 'planned' ? 'Kế hoạch' : 'Hoàn thành'})
+                      </option>
+                    );
+                  })}
+                </select>
+                <ChevronDown size={14} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+              </div>
+            </Field>
+          )}
 
           {/* Loại hoạt động */}
           <Field label="Loại hoạt động" required error={errors.activityType}>

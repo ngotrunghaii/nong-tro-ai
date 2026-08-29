@@ -50,8 +50,8 @@ export default function FarmingLogTable({ logs, onEdit, onDelete }) {
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
-            {logs.map((log) => (
-              <tr key={log.id} className="hover:bg-emerald-50/40 transition-colors duration-150 group">
+            {logs.map((log, idx) => (
+              <tr key={log.id || log._raw?._id || log._id || `log-row-${idx}`} className="hover:bg-emerald-50/40 transition-colors duration-150 group">
                 {/* Date */}
                 <td className="px-5 py-4 whitespace-nowrap">
                   <div className="font-bold text-slate-800">{log.date}</div>
@@ -129,14 +129,14 @@ export default function FarmingLogTable({ logs, onEdit, onDelete }) {
 
       {/* ── Mobile Card View (md:hidden) ─────────────────────────────── */}
       <div className="md:hidden divide-y divide-slate-100 p-2 space-y-2.5">
-        {logs.map((log) => {
+        {logs.map((log, idx) => {
           const rawImages = log._raw?.images;
           const hasRaw = Array.isArray(rawImages) && rawImages.length > 0;
           const count = hasRaw ? rawImages.length : (log.imageCount || 0);
           const thumbUrl = hasRaw ? rawImages[0]?.secureUrl : null;
 
           return (
-            <div key={log.id} className="p-3.5 bg-slate-50/70 border border-slate-200/80 rounded-2xl flex flex-col gap-2.5 shadow-2xs">
+            <div key={log.id || log._raw?._id || log._id || `log-card-${idx}`} className="p-3.5 bg-slate-50/70 border border-slate-200/80 rounded-2xl flex flex-col gap-2.5 shadow-2xs">
               {/* Header: Activity Badge + Date */}
               <div className="flex items-center justify-between gap-2">
                 <ActivityBadge type={log.activityType} />

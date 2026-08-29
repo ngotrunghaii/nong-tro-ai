@@ -29,8 +29,11 @@ router.get('/health', protect, getHealth);
 
 // GET    /api/ai-diagnosis/:id — xem chi tiết
 // DELETE /api/ai-diagnosis/:id — soft delete
+// PATCH  /api/ai-diagnosis/:id/archive — soft delete (khớp API_SPEC.md)
 router.route('/:id')
   .get(protect, getDiagnosisById)
   .delete(protect, deleteDiagnosis);
+
+router.patch('/:id/archive', protect, deleteDiagnosis);
 
 export default router;

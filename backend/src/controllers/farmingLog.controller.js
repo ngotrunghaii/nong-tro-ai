@@ -49,7 +49,7 @@ export const createFarmingLog = async (req, res, next) => {
     if (!area) return;
 
     // 2. Extract and validate body — never trust client for user, cultivationArea, archivedAt
-    const { activityType, activityDate, content, performer, note } = req.body;
+    const { activityType, activityDate, content, performer, note, season, seasonId } = req.body;
 
     // activityType: required, must be valid enum
     if (!activityType) {
@@ -108,6 +108,7 @@ export const createFarmingLog = async (req, res, next) => {
     const farmingLog = new FarmingLog({
       user: userId,
       cultivationArea: cultivationAreaId,
+      season: season || seasonId || null,
       activityType,
       activityDate: parsedDate,
       content: content.trim(),
@@ -162,6 +163,8 @@ export const getFarmingLogs = async (req, res, next) => {
       dateFrom,
       dateTo,
       keyword,
+      seasonId,
+      season,
     } = req.query;
 
     const pageNumber  = Math.max(parseInt(page, 10) || 1, 1);
@@ -178,6 +181,9 @@ export const getFarmingLogs = async (req, res, next) => {
     if (activityType && FARMING_LOG_ACTIVITY_TYPES.includes(activityType)) {
       filter.activityType = activityType;
     }
+
+    const filterSeason = seasonId || season;
+    if (filterSeason) filter.season = filterSeason;
 
     if (dateFrom || dateTo) {
       filter.activityDate = {};
@@ -210,7 +216,8 @@ export const getFarmingLogs = async (req, res, next) => {
       FarmingLog.find(filter)
         .sort({ activityDate: -1, createdAt: -1 })
         .skip(skip)
-        .limit(limitNumber),
+        .limit(limitNumber)
+        .populate('season', 'name seasonCode cropType status'),
       FarmingLog.countDocuments(filter),
     ]);
 
@@ -298,6 +305,9 @@ export const updateFarmingLog = async (req, res, next) => {
     if (note !== undefined) {
       log.note = String(note).trim();
     }
+
+    if (req.body.season !== undefined) log.season = req.body.season || null;
+    if (req.body.seasonId !== undefined) log.season = req.body.seasonId || null;
 
     await log.save();
 

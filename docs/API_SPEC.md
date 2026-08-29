@@ -45,31 +45,39 @@ Hệ thống sử dụng cấu trúc JSON trả về thống nhất cho mọi AP
 - `PUT /api/cultivation-areas/:id`: Cập nhật thông tin khu.
 - `DELETE /api/cultivation-areas/:id`: Xóa (soft-delete) khu canh tác.
 
-### 3.4. Expense & Harvest APIs (Chi phí và Thu hoạch)
+### 3.4. Season APIs (Mùa vụ canh tác)
 *Được thiết kế dưới dạng Sub-resource của Cultivation Area.*
-- `GET /api/cultivation-areas/:id/expenses`: Lấy danh sách chi phí của 1 khu.
-- `POST /api/cultivation-areas/:id/expenses`: Tạo ghi nhận chi phí.
+- `GET /api/cultivation-areas/:cultivationAreaId/seasons`: Lấy danh sách mùa vụ của 1 khu canh tác.
+- `POST /api/cultivation-areas/:cultivationAreaId/seasons`: Tạo mùa vụ mới cho khu canh tác.
+- `GET /api/cultivation-areas/:cultivationAreaId/seasons/:id`: Lấy chi tiết một mùa vụ.
+- `PUT /api/cultivation-areas/:cultivationAreaId/seasons/:id`: Cập nhật thông tin mùa vụ.
+- `PATCH /api/cultivation-areas/:cultivationAreaId/seasons/:id/archive` hoặc `DELETE .../:id`: Xóa mềm mùa vụ.
+
+### 3.5. Expense & Harvest APIs (Chi phí và Thu hoạch)
+*Được thiết kế dưới dạng Sub-resource của Cultivation Area, hỗ trợ liên kết với Season.*
+- `GET /api/cultivation-areas/:id/expenses`: Lấy danh sách chi phí của 1 khu (hỗ trợ lọc theo `category`, `paymentStatus`, `seasonId`, `fromDate`, `toDate`, `q`).
+- `POST /api/cultivation-areas/:id/expenses`: Tạo ghi nhận chi phí (chấp nhận `seasonId`).
 - `PUT` / `PATCH .../archive`: Sửa hoặc xóa mềm chi phí.
-- `GET /api/cultivation-areas/:id/harvests`: Lấy danh sách thu hoạch của 1 khu.
-- `POST /api/cultivation-areas/:id/harvests`: Tạo ghi nhận thu hoạch.
+- `GET /api/cultivation-areas/:id/harvests`: Lấy danh sách thu hoạch của 1 khu (quy đổi sản lượng chuẩn về `kg`, hỗ trợ lọc `seasonId`).
+- `POST /api/cultivation-areas/:id/harvests`: Tạo ghi nhận thu hoạch (chấp nhận `seasonId`).
 - `PUT` / `PATCH .../archive`: Sửa hoặc xóa mềm thu hoạch.
 
-### 3.5. Farming Log APIs (Nhật ký canh tác)
-- `GET /api/cultivation-areas/:id/farming-logs`: Lấy danh sách nhật ký.
-- `POST /api/cultivation-areas/:id/farming-logs`: Tạo nhật ký (hỗ trợ multipart/form-data để upload ảnh lên Cloudinary).
+### 3.6. Farming Log APIs (Nhật ký canh tác)
+- `GET /api/cultivation-areas/:id/farming-logs`: Lấy danh sách nhật ký (hỗ trợ lọc `activityType`, `dateFrom`, `dateTo`, `keyword`, `seasonId`).
+- `POST /api/cultivation-areas/:id/farming-logs`: Tạo nhật ký (hỗ trợ multipart/form-data upload ảnh Cloudinary, chấp nhận `seasonId`).
 - `PUT` / `PATCH .../archive`: Sửa hoặc xóa mềm nhật ký.
 
-### 3.6. Weather APIs (Thời tiết & Khuyến cáo canh tác)
+### 3.7. Weather APIs (Thời tiết & Khuyến cáo canh tác)
 - `GET /api/weather/forecast`: Lấy dự báo thời tiết chi tiết (thời tiết hiện tại, dự báo 5–7 ngày, chuỗi 24 giờ, chỉ số rủi ro tổng hợp `riskLevel` và danh sách khuyến cáo canh tác thông minh). Hỗ trợ query params: `cultivationAreaId`, `lat`, `lng` (từ GPS), `q`, `location`, `province`, `district`. Có cơ chế Fallback Mock data thông minh khi thiếu API key hoặc API bên ngoài lỗi, và trả về thông báo 404 thân thiện khi không tìm thấy địa danh.
 - `GET /api/weather/popular-locations`: Lấy danh mục các tỉnh thành và trung tâm nông nghiệp gợi ý.
 - `GET /api/weather/overview`: (Tương thích ngược) Lấy dữ liệu thời tiết tổng quan.
 - `GET /api/weather/area/:areaId`: (Tương thích ngược) Lấy dữ liệu thời tiết theo khu canh tác cụ thể.
 
-### 3.7. AI Diagnosis APIs (Chẩn đoán sâu bệnh)
-- `GET /api/ai-diagnosis`: Lấy lịch sử chẩn đoán của user.
-- `POST /api/ai-diagnosis`: Gửi tối đa 3 ảnh và mô tả triệu chứng. Backend sẽ gọi Cloudinary lưu ảnh, sau đó gọi Gemini AI phân tích bệnh. Trả về kết quả chẩn đoán, tỉ lệ tin cậy và gợi ý xử lý.
+### 3.8. AI Diagnosis APIs (Chẩn đoán sâu bệnh)
+- `GET /api/ai-diagnosis` (alias: `GET /api/diagnoses`): Lấy lịch sử chẩn đoán của user.
+- `POST /api/ai-diagnosis` (alias: `POST /api/diagnoses`): Gửi tối đa 3 ảnh và mô tả triệu chứng. Áp dụng Rate Limiter (tối đa 10 request/giờ/user). Backend gọi Cloudinary lưu ảnh và gọi Gemini AI phân tích bệnh. Trả về kết quả chẩn đoán, tỉ lệ tin cậy và gợi ý xử lý.
 - `GET /api/ai-diagnosis/health`: Endpoint kiểm tra trạng thái khả dụng của Gemini AI.
-- `PATCH /api/ai-diagnosis/:id/archive`: Xóa mềm lịch sử chẩn đoán.
+- `PATCH /api/ai-diagnosis/:id/archive` (alias: `PATCH /api/diagnoses/:id/archive`): Xóa mềm lịch sử chẩn đoán.
 
-### 3.8. Report APIs (Báo cáo)
+### 3.9. Report APIs (Báo cáo)
 - `GET /api/reports/overview`: Lấy dữ liệu thống kê tài chính chi tiết (doanh thu, chi phí, lợi nhuận) cho trang báo cáo theo thời gian và khu vực.

@@ -29,7 +29,13 @@ const maxChartVal = Math.max(...DEMO_CHART.map((d) => Math.max(d.cost, d.revenue
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 const fmt = (n) => (n || 0).toLocaleString('vi-VN') + ' đ';
-const fmtQty = (n) => (n || 0).toLocaleString('vi-VN') + ' kg';
+const fmtQty = (n) => {
+  if (!n || n <= 0) return '0 kg';
+  if (n >= 1000) {
+    return (n / 1000).toLocaleString('vi-VN', { maximumFractionDigits: 2 }) + ' tấn';
+  }
+  return n.toLocaleString('vi-VN') + ' kg';
+};
 const formatDate = (dateStr) => {
   if (!dateStr) return '';
   const date = new Date(dateStr);
@@ -93,9 +99,9 @@ export default function CostsHarvestsPage() {
     const fetchAreas = async () => {
       try {
         const res = await apiClient.get('/cultivation-areas');
-        const items = res.data.data.items || [];
-        setAreas(items);
-        if (items.length > 0) {
+        const items = res.data?.data?.items || res.data?.data || [];
+        setAreas(Array.isArray(items) ? items : []);
+        if (Array.isArray(items) && items.length > 0) {
           setSelectedAreaId(items[0].id || items[0]._id);
         } else {
           setIsLoading(false);
@@ -112,8 +118,8 @@ export default function CostsHarvestsPage() {
   const reloadAreas = async () => {
     try {
       const res = await apiClient.get('/cultivation-areas');
-      const items = res.data.data.items || [];
-      setAreas(items);
+      const items = res.data?.data?.items || res.data?.data || [];
+      setAreas(Array.isArray(items) ? items : []);
     } catch (err) {
       console.error('Lỗi reload danh sách khu canh tác:', err);
     }
@@ -129,8 +135,8 @@ export default function CostsHarvestsPage() {
         apiClient.get(`/cultivation-areas/${id}/expenses`),
         apiClient.get(`/cultivation-areas/${id}/harvests`)
       ]);
-      setExpenses(expRes.data.data);
-      setHarvests(harRes.data.data);
+      setExpenses(expRes.data?.data || { items: [], summary: { totalAmount: 0, totalItems: 0 } });
+      setHarvests(harRes.data?.data || { items: [], summary: { totalQuantity: 0, totalRevenue: 0, totalItems: 0 } });
     } catch (err) {
       console.error('Lỗi tải dữ liệu chi phí và thu hoạch:', err);
       setApiError('Lỗi khi tải dữ liệu chi phí và thu hoạch. Vui lòng thử lại sau.');
@@ -194,25 +200,28 @@ export default function CostsHarvestsPage() {
     }
   };
 
-  const selectedAreaName = areas.find(a => (a.id || a._id) === selectedAreaId)?.name || '';
+  const selectedArea = Array.isArray(areas) ? areas.find(a => (a.id || a._id) === selectedAreaId) : null;
+  const selectedAreaName = selectedArea?.name || '';
 
-  const filteredExpenses = expenses.items.filter((c) => {
-    const searchText = (c.title || c.category || '').toLowerCase();
+  const expenseItems = Array.isArray(expenses?.items) ? expenses.items : (Array.isArray(expenses) ? expenses : []);
+  const filteredExpenses = expenseItems.filter((c) => {
+    const searchText = (c?.title || c?.category || '').toLowerCase();
     return searchText.includes(search.toLowerCase());
   });
 
-  const filteredHarvests = harvests.items.filter((h) => {
-    const searchText = (h.title || '').toLowerCase();
+  const harvestItems = Array.isArray(harvests?.items) ? harvests.items : (Array.isArray(harvests) ? harvests : []);
+  const filteredHarvests = harvestItems.filter((h) => {
+    const searchText = (h?.title || '').toLowerCase();
     return searchText.includes(search.toLowerCase());
   });
 
-  const totalExpense = filteredExpenses.reduce((sum, c) => sum + (Number(c.amount) || 0), 0);
-  const totalHarvestQuantity = filteredHarvests.reduce((sum, h) => sum + (Number(h.quantity) || 0), 0);
+  const totalExpense = filteredExpenses.reduce((sum, c) => sum + (Number(c?.amount) || 0), 0);
+  const totalHarvestQuantity = filteredHarvests.reduce((sum, h) => sum + (Number(h?.quantity) || 0), 0);
   const totalRevenue = filteredHarvests.reduce((sum, h) => {
-    const rev = h.totalRevenue !== undefined && h.totalRevenue !== null
+    const rev = h?.totalRevenue !== undefined && h?.totalRevenue !== null
       ? Number(h.totalRevenue)
-      : (Number(h.quantity) || 0) * (Number(h.unitPrice) || 0);
-    return sum + rev;
+      : (Number(h?.quantity) || 0) * (Number(h?.unitPrice) || 0);
+    return sum + (isNaN(rev) ? 0 : rev);
   }, 0);
   const profit = totalRevenue - totalExpense;
 

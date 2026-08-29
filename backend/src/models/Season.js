@@ -102,22 +102,21 @@ seasonSchema.index({ cultivationArea: 1, status: 1, startDate: -1 });
 seasonSchema.index({ user: 1, cropType: 1, status: 1 });
 
 // Validations
-seasonSchema.pre('validate', function (next) {
+seasonSchema.pre('validate', function () {
   if (this.startDate && this.expectedEndDate) {
-    if (this.expectedEndDate < this.startDate) {
+    if (new Date(this.expectedEndDate) < new Date(this.startDate)) {
       this.invalidate('expectedEndDate', 'Ngày kết thúc dự kiến không được nhỏ hơn ngày bắt đầu.');
     }
   }
 
   if (this.startDate && this.actualEndDate) {
-    if (this.actualEndDate < this.startDate) {
+    if (new Date(this.actualEndDate) < new Date(this.startDate)) {
       this.invalidate('actualEndDate', 'Ngày kết thúc thực tế không được nhỏ hơn ngày bắt đầu.');
     }
   }
-
-  next();
 });
 
 const Season = mongoose.model('Season', seasonSchema);
+
 
 export default Season;

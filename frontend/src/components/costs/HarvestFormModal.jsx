@@ -33,6 +33,7 @@ const todayStr = () => new Date().toISOString().slice(0, 10);
 
 const INITIAL_FORM = {
   cultivationAreaId: '',
+  seasonId: '',
   title: '',
   harvestDate: todayStr(),
   quantity: '',
@@ -66,28 +67,57 @@ const fmtVND = (n) => {
  */
 export default function HarvestFormModal({ isOpen, onClose, areas, defaultAreaId, onSuccess, editingHarvest }) {
   const [form, setForm] = useState({ ...INITIAL_FORM, cultivationAreaId: defaultAreaId || '' });
+  const [seasons, setSeasons] = useState([]);
   const [errors, setErrors] = useState({});
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState(null);
   const [successMsg, setSuccessMsg] = useState('');
   const isOnline = useNetworkStatus();
 
+  // Fetch seasons for current area
+  useEffect(() => {
+    const fetchAreaSeasons = async () => {
+      if (!form.cultivationAreaId) {
+        setSeasons([]);
+        return;
+      }
+      try {
+        const res = await apiClient.get(`/cultivation-areas/${form.cultivationAreaId}/seasons`);
+        setSeasons(res.data?.data?.items || []);
+      } catch {
+        setSeasons([]);
+      }
+    };
+    if (isOpen) {
+      fetchAreaSeasons();
+    }
+  }, [form.cultivationAreaId, isOpen]);
+
   // Draft integration
   const { draftStatus, hasUnsyncedDraft, draftData, saveDraftDebounced, deleteDraft } = useDraft('HARVEST', 'HARVEST_FORM');
   const [showDraftPrompt, setShowDraftPrompt] = useState(false);
+  const [draftPromptDismissed, setDraftPromptDismissed] = useState(false);
   const isEditMode = Boolean(editingHarvest);
   const hasUserEditedRef = useRef(false);
 
   // Sync draft check
   useEffect(() => {
-    // Draft disabled for debug
-    setShowDraftPrompt(false);
-  }, [isOpen, isEditMode, hasUnsyncedDraft]);
+    if (!isEditMode && hasUnsyncedDraft && draftData && !draftPromptDismissed) {
+      setShowDraftPrompt(true);
+    } else {
+      setShowDraftPrompt(false);
+    }
+  }, [isOpen, isEditMode, hasUnsyncedDraft, draftData, draftPromptDismissed]);
 
   // Auto-save draft on form change
   useEffect(() => {
-    // Draft auto-save disabled for debug
-  }, [form]);
+    if (!isEditMode && !showDraftPrompt && !isSaving && isOpen) {
+      const isModified = Object.keys(form).some(k => form[k] && form[k] !== INITIAL_FORM[k]);
+      if (isModified) {
+        saveDraftDebounced(form, [], form.cultivationAreaId);
+      }
+    }
+  }, [form, isEditMode, showDraftPrompt, isSaving, isOpen]);
 
   // Đồng bộ khu mặc định khi modal mở lại hoặc khi có editingHarvest
   useEffect(() => {
@@ -96,6 +126,7 @@ export default function HarvestFormModal({ isOpen, onClose, areas, defaultAreaId
         const price = editingHarvest.unitPrice !== undefined ? editingHarvest.unitPrice : '';
         setForm({
           cultivationAreaId: String(editingHarvest.cultivationArea || defaultAreaId || ''),
+          seasonId: editingHarvest.season?._id || editingHarvest.season?.id || (typeof editingHarvest.season === 'string' ? editingHarvest.season : ''),
           title: editingHarvest.title || '',
           harvestDate: editingHarvest.harvestDate ? editingHarvest.harvestDate.substring(0, 10) : todayStr(),
           quantity: editingHarvest.quantity || '',
@@ -147,10 +178,12 @@ export default function HarvestFormModal({ isOpen, onClose, areas, defaultAreaId
       const restored = draftData.formData;
       setForm(restored);
     }
+    setDraftPromptDismissed(true);
     setShowDraftPrompt(false);
   };
 
   const handleDiscardDraft = async () => {
+    setDraftPromptDismissed(true);
     await deleteDraft();
     setShowDraftPrompt(false);
     if (!hasUserEditedRef.current) {
@@ -212,6 +245,7 @@ export default function HarvestFormModal({ isOpen, onClose, areas, defaultAreaId
         quality: form.quality,
         paymentStatus: form.paymentStatus,
         note: form.note.trim() || undefined,
+        seasonId: form.seasonId || undefined,
       };
 
       if (editingHarvest) {
@@ -227,7 +261,7 @@ export default function HarvestFormModal({ isOpen, onClose, areas, defaultAreaId
           body
         );
         setSuccessMsg('Đã ghi thu hoạch mới.');
-        // await deleteDraft(); // Xóa bản nháp sau khi gửi thành công
+        await deleteDraft(); // Xóa bản nháp sau khi gửi thành công
       }
 
       setTimeout(() => {
@@ -247,8 +281,8 @@ export default function HarvestFormModal({ isOpen, onClose, areas, defaultAreaId
 
   const handleClose = () => {
     if (isSaving) return;
-    if (!isEditMode) deleteDraft();
     hasUserEditedRef.current = false;
+    setDraftPromptDismissed(false);
     onClose();
   };
 
@@ -368,6 +402,28 @@ export default function HarvestFormModal({ isOpen, onClose, areas, defaultAreaId
             </select>
             {errors.cultivationAreaId && <FieldError msg={errors.cultivationAreaId} />}
           </div>
+
+          {/* ── Mùa vụ canh tác ─────────────────────────────────────────── */}
+          {form.cultivationAreaId && seasons.length > 0 && (
+            <div>
+              <label className="block text-sm font-bold text-slate-700 mb-1.5">
+                Mùa vụ canh tác <span className="text-xs font-normal text-slate-500">(Tùy chọn)</span>
+              </label>
+              <select
+                value={form.seasonId || ''}
+                onChange={set('seasonId')}
+                className={fieldCls()}
+                disabled={isSaving}
+              >
+                <option value="">-- Thu hoạch chung / Không theo mùa vụ --</option>
+                {seasons.map((s) => (
+                  <option key={s.id || s._id} value={s.id || s._id}>
+                    {s.name} ({s.status === 'active' ? 'Đang thực hiện' : s.status === 'planned' ? 'Kế hoạch' : 'Hoàn thành'})
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
           {/* ── Tiêu đề ──────────────────────────────────────────────────── */}
           <div>

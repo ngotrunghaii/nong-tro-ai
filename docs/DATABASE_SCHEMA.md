@@ -26,36 +26,65 @@ Lưu trữ thông tin người dùng và định danh đăng nhập.
 - `location` (String): Địa chỉ mô tả
 - `latitude`, `longitude` (Number): Tọa độ phục vụ tra cứu thời tiết
 
-### 2.3. Expense (Chi phí)
+### 2.3. Season (Mùa vụ canh tác)
+Đại diện cho một mùa vụ cụ thể của một khu canh tác.
+- `user` (ObjectId, ref: User)
+- `cultivationArea` (ObjectId, ref: CultivationArea)
+- `name` (String): Tên mùa vụ (ví dụ: Mùa vụ Đông Xuân 2026)
+- `cropType` (String): Loại cây trồng trong vụ
+- `seasonCode` (String, optional): Mã mùa vụ
+- `startDate` (Date): Ngày bắt đầu vụ
+- `expectedEndDate` (Date): Ngày dự kiến kết thúc vụ
+- `actualEndDate` (Date, optional): Ngày kết thúc thực tế
+- `status` (String, enum: planned, active, completed, cancelled)
+- `expectedYield` (Number): Sản lượng kỳ vọng
+- `yieldUnit` (String, default: kg)
+- `estimatedBudget` (Number): Dự toán ngân sách vụ
+- `note` (String): Ghi chú
+
+### 2.4. Expense (Chi phí)
 Ghi nhận các khoản chi (tiền ra).
-- `user` (ObjectId)
-- `cultivationArea` (ObjectId)
-- `expenseDate` (Date)
-- `expenseType` (String, enum: seed, fertilizer, pesticide, labor, equipment, other)
-- `amount` (Number): Tổng tiền
-- `quantity`, `unit`, `note` (String/Number)
+- `user` (ObjectId, ref: User)
+- `cultivationArea` (ObjectId, ref: CultivationArea)
+- `season` (ObjectId, ref: Season, optional): Liên kết mùa vụ
+- `title` (String): Tiêu đề chi phí
+- `category` (String, enum: fertilizer, pesticide, seed, labor, irrigation, fuel, equipment, rent, maintenance, transport, other)
+- `amount` (Number): Số tiền chi (VND)
+- `expenseDate` (Date): Ngày chi
+- `paymentStatus` (String, enum: paid, pending)
+- `paymentMethod` (String, enum: cash, bank_transfer, other)
+- `supplier` (String): Nhà cung cấp / người nhận
+- `note` (String): Ghi chú
 
-### 2.4. Harvest (Thu hoạch)
+### 2.5. Harvest (Thu hoạch)
 Ghi nhận doanh thu (tiền vào).
-- `user` (ObjectId)
-- `cultivationArea` (ObjectId)
-- `harvestDate` (Date)
-- `quantity` (Number): Sản lượng
-- `unit` (String)
-- `pricePerUnit` (Number): Đơn giá
-- `totalRevenue` (Number): Tổng thu (Thường tự tính toán)
-- `quality`, `buyer`, `note` (String)
+- `user` (ObjectId, ref: User)
+- `cultivationArea` (ObjectId, ref: CultivationArea)
+- `season` (ObjectId, ref: Season, optional): Liên kết mùa vụ
+- `title` (String): Tiêu đề đợt thu hoạch
+- `harvestDate` (Date): Ngày thu hoạch
+- `quantity` (Number): Sản lượng thu hoạch
+- `unit` (String, enum: kg, ton, quintal, bag, piece, other): Đơn vị tính
+- `unitPrice` (Number): Đơn giá bán
+- `totalRevenue` (Number): Tổng doanh thu (`quantity * unitPrice`)
+- `buyer` (String): Thương lái / người mua
+- `quality` (String, enum: excellent, good, average, poor, unknown)
+- `paymentStatus` (String, enum: paid, pending)
+- `note` (String): Ghi chú
 
-### 2.5. FarmingLog (Nhật ký canh tác)
+### 2.6. FarmingLog (Nhật ký canh tác)
 Ghi chép hoạt động hằng ngày.
-- `user` (ObjectId)
-- `cultivationArea` (ObjectId)
-- `activityType` (String, enum: watering, fertilizing, weeding, pest_control, harvesting, observation, other)
-- `activityDate` (Date)
+- `user` (ObjectId, ref: User)
+- `cultivationArea` (ObjectId, ref: CultivationArea)
+- `season` (ObjectId, ref: Season, optional): Liên kết mùa vụ
+- `activityType` (String, enum: fertilizer, watering, pesticide, pest_check, weeding, harvest, note, other)
+- `activityDate` (Date): Ngày thực hiện
 - `content` (String): Chi tiết công việc
-- `images`: Mảng Object lưu metadata ảnh (publicId, secureUrl từ Cloudinary).
+- `performer` (String): Người thực hiện
+- `images`: Mảng Object lưu metadata ảnh (`publicId`, `url`, `secureUrl`, `width`, `height`, `format` từ Cloudinary).
+- `note` (String): Ghi chú
 
-### 2.6. AiDiagnosis (Chẩn đoán AI)
+### 2.7. AiDiagnosis (Chẩn đoán AI)
 Lưu lịch sử chẩn đoán sâu bệnh từ hệ thống AI Vision.
 - `user` (ObjectId)
 - `cultivationArea` (ObjectId, optional)

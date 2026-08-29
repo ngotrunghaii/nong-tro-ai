@@ -199,3 +199,116 @@ export const getSeasons = async (req, res) => {
     return errorResponse(res, 'Lỗi hệ thống khi lấy danh sách mùa vụ.', [], 500);
   }
 };
+
+export const getSeasonById = async (req, res) => {
+  try {
+    const { cultivationAreaId, id } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(cultivationAreaId) || !mongoose.Types.ObjectId.isValid(id)) {
+      return errorResponse(res, 'ID không hợp lệ.', [], 400);
+    }
+
+    const season = await Season.findOne({
+      _id: id,
+      cultivationArea: cultivationAreaId,
+      user: req.user._id,
+      archivedAt: null,
+    }).populate('cultivationArea', 'name cropType location');
+
+    if (!season) {
+      return errorResponse(res, 'Không tìm thấy mùa vụ.', [], 404);
+    }
+
+    return successResponse(res, 'Lấy chi tiết mùa vụ thành công.', season);
+  } catch (error) {
+    console.error('Get Season By Id Error:', error);
+    return errorResponse(res, 'Lỗi hệ thống khi lấy chi tiết mùa vụ.', [], 500);
+  }
+};
+
+export const updateSeason = async (req, res) => {
+  try {
+    const { cultivationAreaId, id } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(cultivationAreaId) || !mongoose.Types.ObjectId.isValid(id)) {
+      return errorResponse(res, 'ID không hợp lệ.', [], 400);
+    }
+
+    const season = await Season.findOne({
+      _id: id,
+      cultivationArea: cultivationAreaId,
+      user: req.user._id,
+      archivedAt: null,
+    });
+
+    if (!season) {
+      return errorResponse(res, 'Không tìm thấy mùa vụ.', [], 404);
+    }
+
+    const {
+      name,
+      cropType,
+      seasonCode,
+      startDate,
+      expectedEndDate,
+      actualEndDate,
+      status,
+      expectedYield,
+      yieldUnit,
+      estimatedBudget,
+      note,
+    } = req.body;
+
+    if (name !== undefined) season.name = name;
+    if (cropType !== undefined) season.cropType = cropType;
+    if (seasonCode !== undefined) season.seasonCode = seasonCode;
+    if (startDate !== undefined) season.startDate = startDate;
+    if (expectedEndDate !== undefined) season.expectedEndDate = expectedEndDate;
+    if (actualEndDate !== undefined) season.actualEndDate = actualEndDate;
+    if (status !== undefined) season.status = status;
+    if (expectedYield !== undefined) season.expectedYield = expectedYield;
+    if (yieldUnit !== undefined) season.yieldUnit = yieldUnit;
+    if (estimatedBudget !== undefined) season.estimatedBudget = estimatedBudget;
+    if (note !== undefined) season.note = note;
+
+    const updatedSeason = await season.save();
+
+    return successResponse(res, 'Cập nhật mùa vụ thành công.', updatedSeason);
+  } catch (error) {
+    console.error('Update Season Error:', error);
+    if (error.name === 'ValidationError') {
+      const messages = Object.values(error.errors).map((val) => val.message);
+      return errorResponse(res, messages.join(', '), [], 400);
+    }
+    return errorResponse(res, 'Lỗi hệ thống khi cập nhật mùa vụ.', [], 500);
+  }
+};
+
+export const archiveSeason = async (req, res) => {
+  try {
+    const { cultivationAreaId, id } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(cultivationAreaId) || !mongoose.Types.ObjectId.isValid(id)) {
+      return errorResponse(res, 'ID không hợp lệ.', [], 400);
+    }
+
+    const season = await Season.findOne({
+      _id: id,
+      cultivationArea: cultivationAreaId,
+      user: req.user._id,
+      archivedAt: null,
+    });
+
+    if (!season) {
+      return errorResponse(res, 'Không tìm thấy mùa vụ.', [], 404);
+    }
+
+    season.archivedAt = new Date();
+    await season.save();
+
+    return successResponse(res, 'Đã lưu trữ mùa vụ thành công.');
+  } catch (error) {
+    console.error('Archive Season Error:', error);
+    return errorResponse(res, 'Lỗi hệ thống khi xóa mùa vụ.', [], 500);
+  }
+};

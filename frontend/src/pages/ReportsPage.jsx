@@ -412,19 +412,19 @@ export default function ReportsPage() {
                 </div>
                 <div className="flex-1 min-h-[300px] w-full" style={{ marginLeft: '-20px' }}>
                   {monthlyComparison?.length > 0 ? (
-                    <ResponsiveContainer width="100%" height="100%">
+                    <ResponsiveContainer width="100%" height={300} minHeight={280}>
                       <BarChart data={monthlyComparison} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
                         <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
                         <XAxis 
-                          dataKey="month" 
-                          axisLine={{ stroke: '#e2e8f0' }} 
-                          tickLine={false} 
-                          tick={{ fontSize: 12, fill: '#64748b' }} 
+                          dataKey="month"
+                          axisLine={{ stroke: '#e2e8f0' }}
+                          tickLine={false}
+                          tick={{ fontSize: 12, fill: '#64748b' }}
                           dy={10}
                         />
-                        <YAxis 
-                          axisLine={false} 
-                          tickLine={false} 
+                        <YAxis
+                          axisLine={false}
+                          tickLine={false}
                           tick={{ fontSize: 12, fill: '#64748b' }}
                           tickFormatter={(val) => val >= 1000000 ? `${(val/1000000).toFixed(0)}tr` : val >= 1000 ? `${(val/1000).toFixed(0)}k` : val}
                         />
@@ -453,7 +453,7 @@ export default function ReportsPage() {
                 </div>
                 <div className="flex-1 min-h-[220px] w-full flex items-center justify-center relative">
                   {expenseCategories?.length > 0 ? (
-                    <ResponsiveContainer width="100%" height="100%">
+                    <ResponsiveContainer width="100%" height={240} minHeight={220}>
                       <PieChart>
                         <Pie
                           data={expenseCategories}

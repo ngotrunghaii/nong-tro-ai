@@ -54,6 +54,7 @@ const toDateInput = (val) => {
 
 const INITIAL_EXPENSE_FORM = {
   cultivationAreaId: '',
+  seasonId: '',
   title: '',
   category: '',
   amount: '',
@@ -97,11 +98,10 @@ export default function ExpenseFormModal({
 }) {
   const isEditMode = Boolean(editingExpense);
   const [areas, setAreas] = useState(propAreas || []);
-
-  useEffect(() => { setAreas(propAreas || []); }, [propAreas]);
+  const [seasons, setSeasons] = useState([]);
 
   // ── Expense form state ────────────────────────────────────────────────────────
-  const [form, setForm] = useState({ ...INITIAL_EXPENSE_FORM });
+  const [form, setForm] = useState({ ...INITIAL_EXPENSE_FORM, cultivationAreaId: defaultAreaId || '' });
   const [errors, setErrors] = useState({});
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState(null);
@@ -118,18 +118,48 @@ export default function ExpenseFormModal({
   // Draft integration
   const { draftStatus, hasUnsyncedDraft, draftData, saveDraftDebounced, deleteDraft } = useDraft('EXPENSE', 'EXPENSE_FORM');
   const [showDraftPrompt, setShowDraftPrompt] = useState(false);
+  const [draftPromptDismissed, setDraftPromptDismissed] = useState(false);
   const hasUserEditedRef = useRef(false);
+
+  useEffect(() => { setAreas(propAreas || []); }, [propAreas]);
+
+  // Fetch seasons for current area
+  useEffect(() => {
+    const fetchAreaSeasons = async () => {
+      if (!form.cultivationAreaId) {
+        setSeasons([]);
+        return;
+      }
+      try {
+        const res = await apiClient.get(`/cultivation-areas/${form.cultivationAreaId}/seasons`);
+        setSeasons(res.data?.data?.items || []);
+      } catch {
+        setSeasons([]);
+      }
+    };
+    if (isOpen) {
+      fetchAreaSeasons();
+    }
+  }, [form.cultivationAreaId, isOpen]);
 
   // Sync draft check
   useEffect(() => {
-    // Draft disabled for debug
-    setShowDraftPrompt(false);
-  }, [isOpen, isEditMode, hasUnsyncedDraft]);
+    if (!isEditMode && hasUnsyncedDraft && draftData && !draftPromptDismissed) {
+      setShowDraftPrompt(true);
+    } else {
+      setShowDraftPrompt(false);
+    }
+  }, [isOpen, isEditMode, hasUnsyncedDraft, draftData, draftPromptDismissed]);
 
   // Auto-save draft on form change (only in create mode)
   useEffect(() => {
-    // Draft auto-save disabled for debug
-  }, [form]); // Only watch form changes
+    if (!isEditMode && !showDraftPrompt && !isSaving && isOpen) {
+      const isModified = Object.keys(form).some(k => form[k] && form[k] !== INITIAL_EXPENSE_FORM[k]);
+      if (isModified) {
+        saveDraftDebounced(form, [], form.cultivationAreaId);
+      }
+    }
+  }, [form, isEditMode, showDraftPrompt, isSaving, isOpen]);
 
   // Đồng bộ khi modal mở — điền dữ liệu cũ nếu đang sửa
   useEffect(() => {
@@ -137,6 +167,7 @@ export default function ExpenseFormModal({
     if (isEditMode && editingExpense) {
       setForm({
         cultivationAreaId: String(editingExpense.cultivationArea || defaultAreaId || ''),
+        seasonId: editingExpense.season?._id || editingExpense.season?.id || (typeof editingExpense.season === 'string' ? editingExpense.season : ''),
         title: editingExpense.title || '',
         category: editingExpense.category || '',
         amount: editingExpense.amount !== undefined ? String(editingExpense.amount) : '',
@@ -146,17 +177,17 @@ export default function ExpenseFormModal({
         supplier: editingExpense.supplier || '',
         note: editingExpense.note || '',
       });
-      } else if (!hasUnsyncedDraft && !hasUserEditedRef.current) {
-        setForm({ ...INITIAL_EXPENSE_FORM, cultivationAreaId: defaultAreaId || '' });
-      }
-      setErrors({});
-      setSaveError(null);
-      setSuccessMsg('');
-      setShowQuickCreate(false);
-      setAreaForm({ ...INITIAL_AREA_FORM });
-      setAreaErrors({});
-      setAreaCreateError(null);
-      hasUserEditedRef.current = false;
+    } else if (!hasUnsyncedDraft && !hasUserEditedRef.current) {
+      setForm({ ...INITIAL_EXPENSE_FORM, cultivationAreaId: defaultAreaId || '' });
+    }
+    setErrors({});
+    setSaveError(null);
+    setSuccessMsg('');
+    setShowQuickCreate(false);
+    setAreaForm({ ...INITIAL_AREA_FORM });
+    setAreaErrors({});
+    setAreaCreateError(null);
+    hasUserEditedRef.current = false;
   }, [isOpen, isEditMode, editingExpense, defaultAreaId, showDraftPrompt, hasUnsyncedDraft]);
 
   // Đóng bằng phím Escape
@@ -184,10 +215,12 @@ export default function ExpenseFormModal({
     if (draftData && draftData.formData) {
       setForm(draftData.formData);
     }
+    setDraftPromptDismissed(true);
     setShowDraftPrompt(false);
   };
 
   const handleDiscardDraft = async () => {
+    setDraftPromptDismissed(true);
     await deleteDraft();
     setShowDraftPrompt(false);
     if (!hasUserEditedRef.current) {
@@ -224,7 +257,7 @@ export default function ExpenseFormModal({
       setTimeout(() => {
         setSuccessMsg('');
         onClose();
-        onSuccess(); // Vẫn gọi onSuccess để đóng modal nhưng không fetch lại data được
+        onSuccess();
       }, 1500);
       return;
     }
@@ -245,6 +278,7 @@ export default function ExpenseFormModal({
         paymentMethod: form.paymentMethod || undefined,
         supplier: form.supplier.trim() || undefined,
         note: form.note.trim() || undefined,
+        seasonId: form.seasonId || undefined,
       };
 
       if (isEditMode) {
@@ -261,7 +295,7 @@ export default function ExpenseFormModal({
           payload
         );
         setSuccessMsg('Đã ghi chi phí mới.');
-        // await deleteDraft(); 
+        await deleteDraft();
       }
 
       setTimeout(() => {
@@ -280,6 +314,7 @@ export default function ExpenseFormModal({
   const handleClose = () => { 
     if (isSaving) return; 
     hasUserEditedRef.current = false;
+    setDraftPromptDismissed(false);
     onClose(); 
   };
 
@@ -534,6 +569,28 @@ export default function ExpenseFormModal({
               </div>
             )}
           </div>
+
+          {/* Mùa vụ canh tác */}
+          {form.cultivationAreaId && seasons.length > 0 && (
+            <div>
+              <label className="block text-sm font-bold text-slate-700 mb-1.5">
+                Mùa vụ canh tác <span className="text-xs font-normal text-slate-500">(Tùy chọn)</span>
+              </label>
+              <select
+                value={form.seasonId || ''}
+                onChange={setExpense('seasonId')}
+                className={fieldCls()}
+                disabled={isSaving}
+              >
+                <option value="">-- Chi phí chung / Không theo mùa vụ --</option>
+                {seasons.map((s) => (
+                  <option key={s.id || s._id} value={s.id || s._id}>
+                    {s.name} ({s.status === 'active' ? 'Đang thực hiện' : s.status === 'planned' ? 'Kế hoạch' : 'Hoàn thành'})
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
           {/* Tiêu đề */}
           <div>

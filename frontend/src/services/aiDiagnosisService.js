@@ -40,7 +40,7 @@ const withRetry = async (fn, maxRetry = 2, delay = 2000) => {
 export const createAiDiagnosis = async (formData) => {
   return withRetry(
     () =>
-      apiClient.post('/diagnoses', formData, {
+      apiClient.post('/ai-diagnosis', formData, {
         headers: { 'Content-Type': 'multipart/form-data' },
         timeout: 45000, // 45s — đủ cho Gemini xử lý + upload ảnh + 2 retry
       }),
@@ -54,7 +54,7 @@ export const createAiDiagnosis = async (formData) => {
  * @param {Object} params - { page, limit }
  */
 export const getAiDiagnoses = async (params = {}) => {
-  const response = await apiClient.get('/diagnoses', { params });
+  const response = await apiClient.get('/ai-diagnosis', { params });
   return response.data;
 };
 
@@ -63,7 +63,7 @@ export const getAiDiagnoses = async (params = {}) => {
  * @param {string} id
  */
 export const getAiDiagnosisById = async (id) => {
-  const response = await apiClient.get(`/diagnoses/${id}`);
+  const response = await apiClient.get(`/ai-diagnosis/${id}`);
   return response.data;
 };
 
@@ -72,7 +72,7 @@ export const getAiDiagnosisById = async (id) => {
  * @param {string} id
  */
 export const deleteAiDiagnosis = async (id) => {
-  const response = await apiClient.patch(`/diagnoses/${id}/archive`);
+  const response = await apiClient.patch(`/ai-diagnosis/${id}/archive`);
   return response.data;
 };
 
@@ -80,6 +80,6 @@ export const deleteAiDiagnosis = async (id) => {
  * Kiểm tra trạng thái khả dụng của AI Vision.
  */
 export const checkAiHealth = async () => {
-  const response = await apiClient.get('/diagnoses/health');
+  const response = await apiClient.get('/ai-diagnosis/health');
   return response.data;
 };

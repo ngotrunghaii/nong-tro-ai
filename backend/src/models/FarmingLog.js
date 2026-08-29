@@ -43,6 +43,12 @@ const farmingLogSchema = new mongoose.Schema(
       index: true,
       immutable: true,
     },
+    season: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Season',
+      default: null,
+      index: true,
+    },
     activityType: {
       type: String,
       required: true,

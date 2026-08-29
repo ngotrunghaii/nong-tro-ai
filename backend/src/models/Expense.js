@@ -34,6 +34,12 @@ const expenseSchema = new mongoose.Schema(
       index: true,
       immutable: true,
     },
+    season: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Season',
+      default: null,
+      index: true,
+    },
     title: {
       type: String,
       required: true,

@@ -1,6 +1,7 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { Plus, Search, CalendarDays, Sprout, TrendingUp, DollarSign, Eye, Edit, Trash2, Clock } from 'lucide-react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { Plus, Search, CalendarDays, Sprout, TrendingUp, DollarSign, Edit, Trash2, Clock, CheckCircle2 } from 'lucide-react';
 import apiClient from '../../services/apiClient';
+import SeasonFormModal from './SeasonFormModal';
 
 const SEASON_STATUS = {
   planned: 'Đang kế hoạch',
@@ -35,30 +36,60 @@ export default function SeasonListSection({ cultivationAreaId }) {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
 
-  useEffect(() => {
-    const fetchSeasons = async () => {
-      setIsLoading(true);
-      setApiError(null);
-      try {
-        const response = await apiClient.get(`/cultivation-areas/${cultivationAreaId}/seasons`);
-        setSeasons(response.data.data.items || []);
-      } catch (error) {
-        if (error.response?.status === 401) {
-          setApiError('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
-        } else if (error.response?.status === 404) {
-          setApiError('Không tìm thấy khu canh tác.');
-        } else {
-          setApiError('Không thể tải danh sách mùa vụ. Vui lòng thử lại.');
-        }
-      } finally {
-        setIsLoading(false);
-      }
-    };
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingSeason, setEditingSeason] = useState(null);
+  const [toastMsg, setToastMsg] = useState('');
 
-    if (cultivationAreaId) {
-      fetchSeasons();
+  const fetchSeasons = useCallback(async () => {
+    if (!cultivationAreaId) return;
+    setIsLoading(true);
+    setApiError(null);
+    try {
+      const response = await apiClient.get(`/cultivation-areas/${cultivationAreaId}/seasons`);
+      setSeasons(response.data?.data?.items || []);
+    } catch (error) {
+      if (error.response?.status === 401) {
+        setApiError('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
+      } else if (error.response?.status === 404) {
+        setApiError('Không tìm thấy khu canh tác.');
+      } else {
+        setApiError('Không thể tải danh sách mùa vụ. Vui lòng thử lại.');
+      }
+    } finally {
+      setIsLoading(false);
     }
   }, [cultivationAreaId]);
+
+  useEffect(() => {
+    fetchSeasons();
+  }, [fetchSeasons]);
+
+  const handleOpenCreate = () => {
+    setEditingSeason(null);
+    setIsModalOpen(true);
+  };
+
+  const handleOpenEdit = (season) => {
+    setEditingSeason(season);
+    setIsModalOpen(true);
+  };
+
+  const handleArchive = async (season) => {
+    const seasonId = season.id || season._id;
+    if (!window.confirm(`Bạn có chắc muốn lưu trữ/xóa mùa vụ "${season.name}" không?`)) {
+      return;
+    }
+
+    try {
+      await apiClient.patch(`/cultivation-areas/${cultivationAreaId}/seasons/${seasonId}/archive`);
+      setToastMsg(`Đã lưu trữ mùa vụ "${season.name}".`);
+      setTimeout(() => setToastMsg(''), 3000);
+      fetchSeasons();
+    } catch (err) {
+      console.error('Lỗi khi xóa mùa vụ:', err);
+      alert(err.response?.data?.message || 'Xóa mùa vụ thất bại. Vui lòng thử lại.');
+    }
+  };
 
   const filteredSeasons = useMemo(() => {
     return seasons.filter((s) => {
@@ -77,12 +108,18 @@ export default function SeasonListSection({ cultivationAreaId }) {
           <p className="text-slate-500 text-sm mt-1">Quản lý từng vụ trồng, thời gian, mục tiêu và ngân sách.</p>
         </div>
         <button
-          onClick={() => alert('Chức năng thêm mùa vụ sẽ được bổ sung sau.')}
-          className="flex items-center justify-center gap-2 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-bold transition-colors shadow-sm"
+          onClick={handleOpenCreate}
+          className="flex items-center justify-center gap-2 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-bold transition-colors shadow-sm cursor-pointer"
         >
           <Plus size={16} /> Thêm mùa vụ
         </button>
       </div>
+
+      {toastMsg && (
+        <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-700 rounded-xl text-xs font-bold flex items-center gap-2">
+          <CheckCircle2 size={15} /> {toastMsg}
+        </div>
+      )}
 
       <div className="flex flex-col sm:flex-row gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200">
         <div className="relative flex-1">
@@ -125,7 +162,7 @@ export default function SeasonListSection({ cultivationAreaId }) {
             const diffDays = Math.ceil((end - start) / (1000 * 60 * 60 * 24));
 
             return (
-              <div key={season.id} className="bg-white rounded-2xl border border-slate-200 shadow-sm hover:shadow-md transition-shadow flex flex-col overflow-hidden">
+              <div key={season.id || season._id} className="bg-white rounded-2xl border border-slate-200 shadow-sm hover:shadow-md transition-shadow flex flex-col overflow-hidden">
                 <div className="p-5 flex-1">
                   <div className="flex justify-between items-start mb-3">
                     <div>
@@ -174,20 +211,14 @@ export default function SeasonListSection({ cultivationAreaId }) {
                 {/* Action buttons */}
                 <div className="flex items-center gap-2 p-4 pt-0 mt-auto border-t border-slate-100 bg-slate-50">
                   <button
-                    onClick={() => alert('Chức năng xem chi tiết mùa vụ sẽ được bổ sung sau.')}
-                    className="mt-4 flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-bold text-emerald-700 bg-emerald-100/50 hover:bg-emerald-100 border border-emerald-200 transition-colors"
-                  >
-                    <Eye size={14} /> Xem
-                  </button>
-                  <button
-                    onClick={() => alert('Chức năng sửa mùa vụ sẽ được bổ sung sau.')}
-                    className="mt-4 flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-bold text-blue-700 bg-blue-100/50 hover:bg-blue-100 border border-blue-200 transition-colors"
+                    onClick={() => handleOpenEdit(season)}
+                    className="mt-4 flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-bold text-blue-700 bg-blue-100/50 hover:bg-blue-100 border border-blue-200 transition-colors cursor-pointer"
                   >
                     <Edit size={14} /> Sửa
                   </button>
                   <button
-                    onClick={() => alert('Chức năng lưu trữ mùa vụ sẽ được bổ sung sau.')}
-                    className="mt-4 flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-bold text-slate-700 bg-slate-200/50 hover:bg-slate-200 border border-slate-300 transition-colors"
+                    onClick={() => handleArchive(season)}
+                    className="mt-4 flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-bold text-slate-700 bg-slate-200/50 hover:bg-slate-200 border border-slate-300 transition-colors cursor-pointer"
                   >
                     <Trash2 size={14} /> Lưu trữ
                   </button>
@@ -208,13 +239,26 @@ export default function SeasonListSection({ cultivationAreaId }) {
               : 'Hãy tạo mùa vụ đầu tiên để bắt đầu quản lý canh tác cho khu này.'}
           </p>
           <button
-            onClick={() => alert('Chức năng thêm mùa vụ sẽ được bổ sung sau.')}
-            className="px-5 py-2.5 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded-xl text-sm font-bold transition-colors"
+            onClick={handleOpenCreate}
+            className="px-5 py-2.5 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded-xl text-sm font-bold transition-colors cursor-pointer"
           >
             + Tạo mùa vụ
           </button>
         </div>
       )}
+
+      {/* Season Modal */}
+      <SeasonFormModal
+        isOpen={isModalOpen}
+        onClose={() => { setIsModalOpen(false); setEditingSeason(null); }}
+        cultivationAreaId={cultivationAreaId}
+        editingSeason={editingSeason}
+        onSuccess={() => {
+          setToastMsg(editingSeason ? 'Đã cập nhật mùa vụ.' : 'Đã tạo mùa vụ mới.');
+          setTimeout(() => setToastMsg(''), 3000);
+          fetchSeasons();
+        }}
+      />
     </div>
   );
 }

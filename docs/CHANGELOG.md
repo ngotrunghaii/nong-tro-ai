@@ -1183,7 +1183,7 @@ DÃ¹ng khi liÃªn quan Ä‘áº¿n báº£o máº­t:
 - ThÃªm route `POST /api/cultivation-areas` vÃ o `backend/src/routes/cultivationArea.routes.js` vÃ  mount vÃ o `app.js`.
 - Endpoint há»— trá»£ nháº­n data `application/json` hoáº·c `multipart/form-data`.
 - Upload áº£nh qua Cloudinary náº¿u cÃ³ file Ä‘Ã­nh kÃ¨m, há»— trá»£ xÃ³a áº£nh táº¡m náº¿u database lÆ°u lá»—i.
-- Äáº£m báº£o tÃ­nh báº£o máº­t (láº¥y User tá»« token JWT, Ã©p cá»©ng `status: active`, loáº¡i bá» quyá»n thay Ä‘á»•i cÃ¡c field Ä‘áº·c biá»‡t).
+- Ä áº£m báº£o tÃ­nh báº£o máº­t (láº¥y User tá»« token JWT, Ã©p cá»©ng `status: active`, loáº¡i bá»  quyá» n thay Ä‘á»•i cÃ¡c field Ä‘áº·c biá»‡t).
 
 ---
 
@@ -1520,14 +1520,30 @@ TÃ i liá»‡u nÃ y giÃºp dá»± Ã¡n dá»… theo dÃµi, dá»… re
 - Backend `weatherController.js` tự động ưu tiên lấy tọa độ chính xác của khu canh tác (`latitude`/`longitude` hoặc `coordinates`), đồng thời trả về cờ `hasPreciseCoordinates` và thông điệp cảnh báo dễ hiểu khi khu chỉ có địa chỉ văn bản.
 - Loại bỏ hoàn toàn việc bắt buộc nông dân nhập thông số kỹ thuật vĩ độ / kinh độ trên toàn bộ trang Thời tiết.
 
-## [2026-08-18] - Bổ sung tính năng Số ngày đã trồng cho khu canh tác
+## [2026-08-29] - Đồng bộ toàn diện hệ thống và chuẩn hóa theo báo cáo đồ án
 
 ### Added
-- Thêm utility `frontend/src/utils/cultivationDateUtils.js` để tính toán số ngày đã trồng an toàn theo múi giờ chuẩn Việt Nam (`Asia/Ho_Chi_Minh`, UTC+7), xử lý đầy đủ các trường hợp (đã trồng, tương lai, null, bất thường).
-- Thêm custom hook `usePlantedDays` tính toán động từ `startDate` và tự động cập nhật khi qua 0h00 mà không cần tải lại trang.
-- Hiển thị thông tin `Đã trồng: X ngày` / `Còn X ngày bắt đầu` trên thẻ khu canh tác `CultivationAreaCard.jsx` và trang chi tiết `CultivationAreaDetailPage.jsx`.
+- Thêm trường liên kết `season` (ObjectId tham chiếu `Season`) vào các model `Expense`, `Harvest`, `FarmingLog`.
+- Bổ sung đầy đủ các endpoint CRUD và Archive cho Season: `GET /api/cultivation-areas/:cultivationAreaId/seasons/:id`, `PUT .../:id`, `PATCH .../:id/archive`, `DELETE .../:id`.
+- Thêm dropdown chọn mùa vụ canh tác (Season) trong các modal/form `ExpenseFormModal`, `HarvestFormModal`, `FarmingLogForm` ở frontend khi khu canh tác có các mùa vụ đang hoạt động.
+- Thêm endpoint alias `PATCH /api/ai-diagnosis/:id/archive` và `PATCH /api/diagnoses/:id/archive` để chuẩn hóa thao tác lưu trữ chẩn đoán AI.
 
 ### Changed
-- Cập nhật `CultivationAreaListPage.jsx` truyền `startDateRaw` dạng ISO gốc xuống Card.
-- Bổ sung validation giới hạn năm hợp lệ (1970–2100) cho ngày bắt đầu và ngày thu hoạch ở cả frontend (`CultivationAreaForm.jsx`, `CultivationAreaCreatePage.jsx`, `CultivationAreaEditPage.jsx`) và backend (`CultivationArea.js`, `cultivationArea.controller.js`).
+- Đồng bộ route chẩn đoán AI giữa frontend và backend: frontend gọi `/api/ai-diagnosis`, đồng thời backend mount chung router cho cả `/api/ai-diagnosis` và `/api/diagnoses` để đảm bảo áp dụng `aiLimiter` (10 request/giờ/user) và JWT auth nhất quán.
+- Chuẩn hóa tính toán sản lượng thu hoạch tại `dashboardController.js` và `harvest.controller.js`: tự động quy đổi các đơn vị (tấn, tạ) về `kg` chuẩn để tránh sai lệch cộng dồn số lượng.
+- Sửa logic cảnh báo khu canh tác tại `dashboardController.js`: thay vì query trường `status: 'warning'` không tồn tại, hệ thống kiểm tra các khu bị tạm ngưng (`paused`), các khu quá hạn thu hoạch dự kiến, và các khu có chẩn đoán sâu bệnh nặng/nguy kịch (`severity: high/critical`) trong 14 ngày gần nhất.
+- Kích hoạt lại và hoàn thiện cơ chế lưu nháp ngoại tuyến (IndexedDB draft) trên các modal `ExpenseFormModal` và `HarvestFormModal`.
+- Cập nhật tài liệu `docs/API_SPEC.md` và `docs/DATABASE_SCHEMA.md` phản ánh đúng mô hình và API thực tế.
 
+## [2026-08-29] - Khắc phục sự cố màn hình trắng (#root rỗng) & Ổn định Mobile UI
+
+### Added
+- Bổ sung `ErrorBoundary` component tại tầng root (`frontend/src/components/common/ErrorBoundary.jsx`) để bẫy toàn bộ lỗi render bất ngờ, hiển thị giao diện báo lỗi thân thiện kèm nút "Tải lại trang" và "Xóa dữ liệu tạm & Đăng nhập lại".
+- Bổ sung modal tạo/sửa mùa vụ `SeasonFormModal.jsx` và tích hợp đầy đủ vào `SeasonListSection.jsx`.
+- Thêm cơ chế tự động unregister các service worker cũ trong môi trường development (`import.meta.env.DEV`) tại `main.jsx`.
+
+### Fixed
+- Sửa lỗi Temporal Dead Zone (TDZ) `ReferenceError: Cannot access 'form' before initialization` trong `ExpenseFormModal.jsx`.
+- Gia cố an toàn `authStorage.js` với `try/catch` toàn diện khi đọc `localStorage`, tự động xóa auth data nếu JSON bị hỏng để chống sập ứng dụng.
+- Gia cố an toàn phòng vệ cho `CostsHarvestsPage.jsx` khi truy cập danh sách chi phí, thu hoạch và khu canh tác rỗng/chưa tải xong.
+- Sửa các cảnh báo React key trong `FarmingLogTable.jsx`, thêm fallback `value ?? ''` trong `CultivationAreaForm.jsx`, và cấu hình `minHeight` cho Recharts `ResponsiveContainer` trong `ReportsPage.jsx`.

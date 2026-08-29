@@ -45,6 +45,8 @@ export const createHarvest = async (req, res, next) => {
       quality,
       paymentStatus,
       note,
+      season,
+      seasonId,
     } = req.body;
 
     if (quantity === undefined || quantity === null || quantity === '') {
@@ -67,6 +69,7 @@ export const createHarvest = async (req, res, next) => {
     const harvest = new Harvest({
       user: userId,
       cultivationArea: cultivationAreaId,
+      season: season || seasonId || null,
       title,
       harvestDate,
       quantity: quantityNum,
@@ -141,7 +144,9 @@ export const getHarvests = async (req, res, next) => {
       paymentStatus,
       fromDate,
       toDate,
-      q
+      q,
+      seasonId,
+      season,
     } = req.query;
 
     const query = {
@@ -152,6 +157,8 @@ export const getHarvests = async (req, res, next) => {
 
     if (quality) query.quality = quality;
     if (paymentStatus) query.paymentStatus = paymentStatus;
+    const filterSeason = seasonId || season;
+    if (filterSeason) query.season = filterSeason;
 
     if (fromDate || toDate) {
       query.harvestDate = {};
@@ -176,18 +183,33 @@ export const getHarvests = async (req, res, next) => {
       Harvest.find(query)
         .sort({ harvestDate: -1, createdAt: -1 })
         .skip(skip)
-        .limit(limitNumber),
+        .limit(limitNumber)
+        .populate('season', 'name seasonCode cropType status'),
       Harvest.countDocuments(query),
     ]);
 
-    // 4. Calculate total quantity and revenue
+    // 4. Calculate total quantity and revenue (quy đổi chuẩn về kg)
     const totalsAgg = await Harvest.aggregate([
       { $match: query },
       {
         $group: {
           _id: null,
-          totalQuantity: { $sum: '$quantity' },
-          totalRevenue: { $sum: '$totalRevenue' }
+          totalQuantity: {
+            $sum: {
+              $switch: {
+                branches: [
+                  { case: { $eq: ['$unit', 'ton'] }, then: { $multiply: ['$quantity', 1000] } },
+                  { case: { $eq: ['$unit', 'quintal'] }, then: { $multiply: ['$quantity', 100] } },
+                ],
+                default: '$quantity'
+              }
+            }
+          },
+          totalRevenue: {
+            $sum: {
+              $ifNull: ['$totalRevenue', { $multiply: ['$quantity', '$unitPrice'] }]
+            }
+          }
         }
       }
     ]);
@@ -297,6 +319,8 @@ export const updateHarvest = async (req, res, next) => {
     if (quality !== undefined) harvest.quality = quality;
     if (paymentStatus !== undefined) harvest.paymentStatus = paymentStatus;
     if (note !== undefined) harvest.note = note;
+    if (req.body.season !== undefined) harvest.season = req.body.season || null;
+    if (req.body.seasonId !== undefined) harvest.season = req.body.seasonId || null;
 
     harvest.totalRevenue = harvest.quantity * harvest.unitPrice;
 

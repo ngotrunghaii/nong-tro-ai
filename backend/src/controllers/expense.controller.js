@@ -67,7 +67,7 @@ export const createExpense = async (req, res, next) => {
       return res.status(400).json({ success: false, message: 'Không thể thêm chi phí vào khu canh tác đã lưu trữ.' });
     }
 
-    const { title, category, amount, currency, expenseDate, paymentStatus, paymentMethod, supplier, note } = req.body;
+    const { title, category, amount, currency, expenseDate, paymentStatus, paymentMethod, supplier, note, season, seasonId } = req.body;
 
     if (amount === undefined || amount === null || amount === '') {
       return res.status(400).json({ success: false, message: 'Số tiền phải lớn hơn 0.' });
@@ -80,6 +80,7 @@ export const createExpense = async (req, res, next) => {
     const expense = new Expense({
       user: userId,
       cultivationArea: cultivationAreaId,
+      season: season || seasonId || null,
       title,
       category,
       amount: amountNum,
@@ -129,12 +130,14 @@ export const getExpenses = async (req, res, next) => {
       return res.status(400).json({ success: false, message: 'Khu canh tác đã lưu trữ.' });
     }
 
-    const { page = 1, limit = 10, category, paymentStatus, fromDate, toDate, q } = req.query;
+    const { page = 1, limit = 10, category, paymentStatus, fromDate, toDate, q, seasonId, season } = req.query;
 
     const query = { user: userId, cultivationArea: cultivationAreaId, archivedAt: null };
 
     if (category) query.category = category;
     if (paymentStatus) query.paymentStatus = paymentStatus;
+    const filterSeason = seasonId || season;
+    if (filterSeason) query.season = filterSeason;
     if (fromDate || toDate) {
       query.expenseDate = {};
       if (fromDate) query.expenseDate.$gte = new Date(fromDate);
@@ -153,7 +156,11 @@ export const getExpenses = async (req, res, next) => {
     const skip = (pageNumber - 1) * limitNumber;
 
     const [items, totalItems] = await Promise.all([
-      Expense.find(query).sort({ expenseDate: -1, createdAt: -1 }).skip(skip).limit(limitNumber),
+      Expense.find(query)
+        .sort({ expenseDate: -1, createdAt: -1 })
+        .skip(skip)
+        .limit(limitNumber)
+        .populate('season', 'name seasonCode cropType status'),
       Expense.countDocuments(query),
     ]);
 
@@ -250,6 +257,8 @@ export const updateExpense = async (req, res, next) => {
 
     if (supplier !== undefined) expense.supplier = supplier;
     if (note !== undefined) expense.note = note;
+    if (req.body.season !== undefined) expense.season = req.body.season || null;
+    if (req.body.seasonId !== undefined) expense.season = req.body.seasonId || null;
 
     await expense.save();
 

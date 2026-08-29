@@ -7,7 +7,7 @@ import { successResponse, errorResponse } from '../utils/apiResponse.js';
 
 export const getDashboardOverview = async (req, res) => {
   try {
-    const userId = req.user.id;
+    const userId = req.user._id || req.user.id;
 
     // 1. Fetch total areas
     const totalAreas = await CultivationArea.countDocuments({ user: userId, archivedAt: null });
@@ -23,19 +23,39 @@ export const getDashboardOverview = async (req, res) => {
     ]);
     const totalCost = expenseAgg.length > 0 ? expenseAgg[0].total : 0;
 
-    // 4. Fetch total harvest
+    // 4. Fetch total harvest (quy đổi chuẩn về kg cho ton và quintal)
     const harvestAgg = await Harvest.aggregate([
       { $match: { cultivationArea: { $in: areaIds }, archivedAt: null } },
-      { $group: { _id: null, totalRevenue: { $sum: '$totalRevenue' }, totalQuantity: { $sum: '$quantity' } } }
+      {
+        $group: {
+          _id: null,
+          totalRevenue: {
+            $sum: {
+              $ifNull: ['$totalRevenue', { $multiply: ['$quantity', '$unitPrice'] }]
+            }
+          },
+          totalQuantityKg: {
+            $sum: {
+              $switch: {
+                branches: [
+                  { case: { $eq: ['$unit', 'ton'] }, then: { $multiply: ['$quantity', 1000] } },
+                  { case: { $eq: ['$unit', 'quintal'] }, then: { $multiply: ['$quantity', 100] } },
+                ],
+                default: '$quantity'
+              }
+            }
+          }
+        }
+      }
     ]);
     const totalHarvest = harvestAgg.length > 0 ? harvestAgg[0].totalRevenue : 0;
-    const totalHarvestQuantity = harvestAgg.length > 0 ? harvestAgg[0].totalQuantity : 0;
+    const totalHarvestQuantity = harvestAgg.length > 0 ? harvestAgg[0].totalQuantityKg : 0;
 
     // 5. Recent Areas
     const recentAreas = await CultivationArea.find({ user: userId, archivedAt: null })
       .sort({ createdAt: -1 })
       .limit(3)
-      .select('name cropType area size status location');
+      .select('name cropType areaSize areaUnit currentStage status location');
 
     // 6. Recent AI Diagnoses
     const recentDiagnoses = await AiDiagnosis.find({ user: userId, archivedAt: null })
@@ -63,7 +83,7 @@ export const getDashboardOverview = async (req, res) => {
       ...logs.map(l => ({
         id: l._id,
         type: 'log',
-        title: l.activityType, // could be mapped to Vietnamese in frontend
+        title: l.activityType,
         date: l.activityDate,
         areaName: l.cultivationArea?.name,
         description: l.content
@@ -74,7 +94,7 @@ export const getDashboardOverview = async (req, res) => {
         title: 'Chi phí: ' + e.category,
         date: e.expenseDate,
         areaName: e.cultivationArea?.name,
-        description: `${e.amount.toLocaleString('vi-VN')}đ - ${e.description || 'Không có ghi chú'}`
+        description: `${e.amount.toLocaleString('vi-VN')}đ - ${e.description || e.title || 'Không có ghi chú'}`
       })),
       ...harvests.map(h => ({
         id: h._id,
@@ -82,7 +102,7 @@ export const getDashboardOverview = async (req, res) => {
         title: 'Thu hoạch',
         date: h.harvestDate,
         areaName: h.cultivationArea?.name,
-        description: `${h.quantity} kg - Doanh thu: ${h.totalRevenue.toLocaleString('vi-VN')}đ`
+        description: `${h.quantity} ${h.unit || 'kg'} - Doanh thu: ${(h.totalRevenue || 0).toLocaleString('vi-VN')}đ`
       }))
     ];
 
@@ -101,14 +121,32 @@ export const getDashboardOverview = async (req, res) => {
         attentionItems.push('Đã có doanh thu nhưng chưa có chi phí. Lợi nhuận hiện tại chỉ mang tính tạm tính.');
       }
       
-      const diagnosisCount = await AiDiagnosis.countDocuments({ user: userId, archivedAt: null });
-      if (diagnosisCount > 0) {
-        attentionItems.push('Có lịch sử chẩn đoán AI cây trồng, hãy theo dõi định kỳ để đảm bảo sức khỏe cây trồng.');
+      const [pausedCount, overdueCount, severeDiagnosisAreas] = await Promise.all([
+        CultivationArea.countDocuments({ user: userId, status: 'paused', archivedAt: null }),
+        CultivationArea.countDocuments({
+          user: userId,
+          status: 'active',
+          expectedHarvestDate: { $ne: null, $lt: new Date() },
+          currentStage: { $ne: 'completed' },
+          archivedAt: null
+        }),
+        AiDiagnosis.distinct('cultivationArea', {
+          user: userId,
+          cultivationArea: { $in: areaIds },
+          'result.severity': { $in: ['high', 'critical'] },
+          archivedAt: null,
+          createdAt: { $gte: new Date(Date.now() - 14 * 24 * 60 * 60 * 1000) }
+        })
+      ]);
+
+      if (pausedCount > 0) {
+        attentionItems.push(`Có ${pausedCount} khu canh tác đang ở trạng thái tạm dừng.`);
       }
-      
-      const warningAreasCount = await CultivationArea.countDocuments({ user: userId, status: 'warning', archivedAt: null });
-      if (warningAreasCount > 0) {
-        attentionItems.push(`Có ${warningAreasCount} khu canh tác đang ở trạng thái cần theo dõi/cảnh báo.`);
+      if (overdueCount > 0) {
+        attentionItems.push(`Có ${overdueCount} khu canh tác đã quá ngày dự kiến thu hoạch.`);
+      }
+      if (severeDiagnosisAreas.length > 0) {
+        attentionItems.push(`Có ${severeDiagnosisAreas.length} khu canh tác ghi nhận sâu bệnh mức độ nghiêm trọng gần đây.`);
       }
     }
 
