@@ -37,7 +37,7 @@ apiClient.interceptors.response.use(
     return response;
   },
   (error) => {
-    if (error.response && error.response.status === 401) {
+    if (error.response && error.response.status === 401 && !error.config?.skipAuthRedirect) {
       // Token không hợp lệ -> xóa local storage và quay về login
       authStorage.clearAll();
       window.location.href = '/login';

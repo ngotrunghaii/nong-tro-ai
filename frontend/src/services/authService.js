@@ -15,11 +15,17 @@ export const authService = {
   
   login: async (credentials) => {
     try {
-      const response = await apiClient.post('/auth/login', credentials);
+      // Invalid login credentials belong to the form, not session expiry handling.
+      const response = await apiClient.post('/auth/login', credentials, { skipAuthRedirect: true });
       return response.data;
     } catch (error) {
-      if (error.response && error.response.data) {
-        throw new Error(error.response.data.message || 'Lỗi khi đăng nhập.', { cause: error });
+      if (error.response) {
+        const fallback = error.response.status === 401
+          ? 'Email hoặc mật khẩu không đúng.'
+          : error.response.status >= 500
+            ? 'Máy chủ đang gặp sự cố. Vui lòng thử lại sau.'
+            : 'Lỗi khi đăng nhập.';
+        throw new Error(error.response.data?.message || fallback, { cause: error });
       }
       throw new Error('Không thể kết nối đến server.', { cause: error });
     }
