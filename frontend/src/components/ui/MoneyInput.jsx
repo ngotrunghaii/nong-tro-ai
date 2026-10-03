@@ -1,21 +1,15 @@
 import React, { useState } from 'react';
 import { numberToVietnameseWords } from '../../utils/formatUtils';
+import { formatMoneyDigits, parseMoneyInput } from '../../utils/moneyInputValidation';
 
 /**
  * MoneyInput — Focus/Blur formatting.
  *
- * - Khi đang gõ (focus): hiện số thuần "320000" (đã chứng minh không lỗi).
+ * - Khi đang gõ: giữ nguyên chuỗi nhập, kể cả định dạng sai.
  * - Khi click ra ngoài (blur): ô input hiện "320.000".
  * - Click lại vào: ô input về "320000" để sửa dễ.
- * - Preview bên dưới luôn hiện chữ đọc tiền.
+ * - Chỉ định dạng và đọc tiền khi chuỗi nhập hợp lệ.
  */
-
-function formatVN(digits) {
-  if (!digits) return '';
-  const cleaned = digits.replace(/^0+/, '');
-  if (!cleaned) return '0';
-  return cleaned.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-}
 
 export default function MoneyInput({
   id,
@@ -27,34 +21,47 @@ export default function MoneyInput({
   className,
   error,
   hidePreview = false,
+  allowEmpty = false,
+  allowZero = false,
+  label = 'Số tiền',
 }) {
   const [focused, setFocused] = useState(false);
-  const rawDigits = String(value || '').replace(/\D/g, '');
+  const rawValue = String(value ?? '');
+  const parsed = parseMoneyInput(rawValue, { allowEmpty, allowZero, label });
+  const fieldError = (rawValue !== '' && parsed.error) || error;
+  const errorId = `${id}-error`;
 
   const handleChange = (e) => {
-    const inputVal = e.target.value;
-    // Only allow digits
-    if (inputVal !== '' && !/^\d+$/.test(inputVal)) {
-      const stripped = inputVal.replace(/\D/g, '');
-      if (onUserType) onUserType();
-      onValueChange(stripped);
-      return;
-    }
     if (onUserType) onUserType();
-    onValueChange(inputVal);
+    onValueChange(e.target.value);
   };
 
   const handlePaste = (e) => {
     e.preventDefault();
     if (onUserType) onUserType();
     const text = (e.clipboardData || window.clipboardData).getData('text') || '';
-    const digits = text.replace(/\D/g, '');
-    if (digits) onValueChange(digits);
+    const input = e.currentTarget;
+    const start = input.selectionStart ?? input.value.length;
+    const end = input.selectionEnd ?? start;
+    const next = input.value.slice(0, start) + text + input.value.slice(end);
+    onValueChange(next);
+    // Preserve insertion/replacement position instead of replacing the whole field.
+    requestAnimationFrame(() => {
+      if (document.activeElement === input) input.setSelectionRange(start + text.length, start + text.length);
+    });
   };
 
-  // Khi focus: hiện raw digits (đã chứng minh đúng 100%)
-  // Khi blur: hiện formatted "320.000"
-  const displayValue = focused ? rawDigits : formatVN(rawDigits);
+  const handleFocus = () => {
+    setFocused(true);
+    // Normalize existing grouped values once, preserving new input while typing.
+    if (!parsed.error && rawValue !== '' && rawValue !== parsed.digits) {
+      onValueChange(parsed.digits);
+    }
+  };
+
+  const displayValue = focused || parsed.error || rawValue === ''
+    ? rawValue
+    : formatMoneyDigits(parsed.digits);
 
   return (
     <div>
@@ -65,16 +72,19 @@ export default function MoneyInput({
         autoComplete="off"
         value={displayValue}
         onChange={handleChange}
-        onFocus={() => setFocused(true)}
+        onFocus={handleFocus}
         onBlur={() => setFocused(false)}
         onPaste={handlePaste}
         placeholder={placeholder}
         disabled={disabled}
         className={className}
+        aria-invalid={Boolean(fieldError)}
+        aria-describedby={fieldError ? errorId : undefined}
       />
-      {!hidePreview && rawDigits !== '' && !error && (
+      {fieldError && <p id={errorId} role="alert" className="text-xs text-red-500 mt-1 font-medium">{fieldError}</p>}
+      {!hidePreview && rawValue !== '' && !parsed.error && !fieldError && (
         <p className="text-xs text-slate-500 mt-1.5">
-          <span className="italic">{numberToVietnameseWords(rawDigits)}</span>
+          <span className="italic">{numberToVietnameseWords(parsed.digits)}</span>
         </p>
       )}
     </div>

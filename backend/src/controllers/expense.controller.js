@@ -1,5 +1,6 @@
 import Expense from '../models/Expense.js';
 import CultivationArea from '../models/CultivationArea.js';
+import { parseMoneyValue } from '../utils/moneyValidation.js';
 import {
   EXPENSE_CATEGORIES,
   PAYMENT_STATUSES,
@@ -69,12 +70,9 @@ export const createExpense = async (req, res, next) => {
 
     const { title, category, amount, currency, expenseDate, paymentStatus, paymentMethod, supplier, note, season, seasonId } = req.body;
 
-    if (amount === undefined || amount === null || amount === '') {
-      return res.status(400).json({ success: false, message: 'Số tiền phải lớn hơn 0.' });
-    }
-    const amountNum = Number(amount);
-    if (isNaN(amountNum) || amountNum <= 0) {
-      return res.status(400).json({ success: false, message: 'Số tiền phải lớn hơn 0.' });
+    const parsedAmount = parseMoneyValue(amount);
+    if (parsedAmount.error) {
+      return res.status(400).json({ success: false, message: parsedAmount.error });
     }
 
     const expense = new Expense({
@@ -83,7 +81,7 @@ export const createExpense = async (req, res, next) => {
       season: season || seasonId || null,
       title,
       category,
-      amount: amountNum,
+      amount: parsedAmount.value,
       currency: currency || 'VND',
       expenseDate,
       paymentStatus: paymentStatus || 'paid',
@@ -227,11 +225,11 @@ export const updateExpense = async (req, res, next) => {
     }
 
     if (amount !== undefined) {
-      const amountNum = Number(amount);
-      if (isNaN(amountNum) || amountNum <= 0) {
-        return res.status(400).json({ success: false, message: 'Số tiền phải lớn hơn 0.' });
+      const parsedAmount = parseMoneyValue(amount);
+      if (parsedAmount.error) {
+        return res.status(400).json({ success: false, message: parsedAmount.error });
       }
-      expense.amount = amountNum;
+      expense.amount = parsedAmount.value;
     }
 
     if (expenseDate !== undefined) {

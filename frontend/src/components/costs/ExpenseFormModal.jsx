@@ -4,6 +4,7 @@ import apiClient from '../../services/apiClient';
 import { useNetworkStatus } from '../../hooks/useNetworkStatus';
 import { useDraft } from '../../hooks/useDraft';
 import MoneyInput from '../ui/MoneyInput';
+import { parseMoneyInput } from '../../utils/moneyInputValidation';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -236,8 +237,8 @@ export default function ExpenseFormModal({
     if (!form.title.trim() || form.title.trim().length < 2)
       errs.title = 'Tiêu đề phải có ít nhất 2 ký tự.';
     if (!form.category) errs.category = 'Vui lòng chọn hạng mục.';
-    if (form.amount === '' || Number(form.amount) <= 0)
-      errs.amount = 'Số tiền phải lớn hơn 0.';
+    const amount = parseMoneyInput(form.amount);
+    if (amount.error) errs.amount = amount.error;
     if (!form.expenseDate) errs.expenseDate = 'Vui lòng chọn ngày chi.';
     return errs;
   };
@@ -272,7 +273,7 @@ export default function ExpenseFormModal({
       const body = {
         title: form.title.trim(),
         category: form.category,
-        amount: Number(form.amount),
+        amount: parseMoneyInput(form.amount).value,
         expenseDate: form.expenseDate,
         paymentStatus: form.paymentStatus,
         paymentMethod: form.paymentMethod || undefined,
@@ -624,14 +625,16 @@ export default function ExpenseFormModal({
               <MoneyInput
                 id="field-amount"
                 value={form.amount}
-                onValueChange={(val) => setForm(prev => ({ ...prev, amount: val }))}
+                onValueChange={(val) => {
+                  setForm(prev => ({ ...prev, amount: val }));
+                  setErrors(prev => ({ ...prev, amount: undefined }));
+                }}
                 onUserType={() => { hasUserEditedRef.current = true; }}
                 placeholder="Ví dụ: 2500000"
                 disabled={isSaving}
                 className={fieldCls(errors.amount)}
                 error={errors.amount}
               />
-              {errors.amount && <FieldError msg={errors.amount} />}
             </div>
           </div>
 

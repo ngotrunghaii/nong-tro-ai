@@ -4,6 +4,8 @@ import apiClient from '../../services/apiClient';
 import { useNetworkStatus } from '../../hooks/useNetworkStatus';
 import { useDraft } from '../../hooks/useDraft';
 import MoneyInput from '../ui/MoneyInput';
+import { parseMoneyInput } from '../../utils/moneyInputValidation';
+import { parseHarvestQuantity } from '../../utils/harvestQuantityValidation';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -129,7 +131,7 @@ export default function HarvestFormModal({ isOpen, onClose, areas, defaultAreaId
           seasonId: editingHarvest.season?._id || editingHarvest.season?.id || (typeof editingHarvest.season === 'string' ? editingHarvest.season : ''),
           title: editingHarvest.title || '',
           harvestDate: editingHarvest.harvestDate ? editingHarvest.harvestDate.substring(0, 10) : todayStr(),
-          quantity: editingHarvest.quantity || '',
+          quantity: editingHarvest.quantity ?? '',
           unit: editingHarvest.unit || 'kg',
           unitPrice: price,
           buyer: editingHarvest.buyer || '',
@@ -164,11 +166,13 @@ export default function HarvestFormModal({ isOpen, onClose, areas, defaultAreaId
     setForm((prev) => ({ ...prev, [field]: e.target.value }));
   };
 
+  const parsedQuantity = parseHarvestQuantity(form.quantity);
+  const quantityError = (String(form.quantity ?? '') !== '' && parsedQuantity.error) || errors.quantity;
+
   // Doanh thu tạm tính hiển thị cho người dùng xem (không gửi lên backend)
   const previewRevenue = (() => {
-    const q = Number(form.quantity);
-    const p = form.unitPrice !== '' ? Number(form.unitPrice) : 0;
-    if (q > 0 && p >= 0) return q * p;
+    const price = parseMoneyInput(form.unitPrice, { allowEmpty: true, allowZero: true, label: 'Đơn giá' });
+    if (!price.error && !parsedQuantity.error) return parsedQuantity.value * price.value;
     return null;
   })();
 
@@ -199,10 +203,9 @@ export default function HarvestFormModal({ isOpen, onClose, areas, defaultAreaId
     if (!form.title.trim() || form.title.trim().length < 2)
       errs.title = 'Tiêu đề phải có ít nhất 2 ký tự.';
     if (!form.harvestDate) errs.harvestDate = 'Vui lòng chọn ngày thu hoạch.';
-    if (!form.quantity || Number(form.quantity) <= 0)
-      errs.quantity = 'Sản lượng phải lớn hơn 0.';
-    if (form.unitPrice !== '' && Number(form.unitPrice) < 0)
-      errs.unitPrice = 'Đơn giá không được âm.';
+    if (parsedQuantity.error) errs.quantity = parsedQuantity.error;
+    const price = parseMoneyInput(form.unitPrice, { allowEmpty: true, allowZero: true, label: 'Đơn giá' });
+    if (price.error) errs.unitPrice = price.error;
     return errs;
   };
 
@@ -238,9 +241,9 @@ export default function HarvestFormModal({ isOpen, onClose, areas, defaultAreaId
       const body = {
         title: form.title.trim(),
         harvestDate: form.harvestDate,
-        quantity: Number(form.quantity),
+        quantity: parsedQuantity.value,
         unit: form.unit,
-        unitPrice: form.unitPrice !== '' ? Number(form.unitPrice) : 0,
+        unitPrice: parseMoneyInput(form.unitPrice, { allowEmpty: true, allowZero: true, label: 'Đơn giá' }).value,
         buyer: form.buyer.trim() || undefined,
         quality: form.quality,
         paymentStatus: form.paymentStatus,
@@ -459,20 +462,27 @@ export default function HarvestFormModal({ isOpen, onClose, areas, defaultAreaId
           {/* ── Sản lượng + Đơn vị ──────────────────────────────────────── */}
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-bold text-slate-700 mb-1.5">
+              <label htmlFor="field-quantity" className="block text-sm font-bold text-slate-700 mb-1.5">
                 Sản lượng <span className="text-red-500">*</span>
               </label>
               <input
-                type="number"
-                min="0"
-                step="0.01"
+                id="field-quantity"
+                type="text"
+                inputMode="decimal"
+                autoComplete="off"
                 placeholder="500"
                 value={form.quantity}
-                onChange={set('quantity')}
+                onChange={(e) => {
+                  set('quantity')(e);
+                  setErrors(prev => ({ ...prev, quantity: undefined }));
+                }}
                 disabled={isSaving}
-                className={fieldCls(errors.quantity)}
+                className={fieldCls(quantityError)}
+                aria-invalid={Boolean(quantityError)}
+                aria-describedby={quantityError ? 'field-quantity-hint field-quantity-error' : 'field-quantity-hint'}
               />
-              {errors.quantity && <FieldError msg={errors.quantity} />}
+              <p id="field-quantity-hint" className="text-xs text-slate-500 mt-1">Ví dụ: 2,5 hoặc 2.5. Không dùng dấu phân cách hàng nghìn.</p>
+              {quantityError && <p id="field-quantity-error" role="alert" className="text-xs text-red-500 mt-1 font-medium">{quantityError}</p>}
             </div>
             <div>
               <label className="block text-sm font-bold text-slate-700 mb-1.5">Đơn vị</label>
@@ -496,14 +506,19 @@ export default function HarvestFormModal({ isOpen, onClose, areas, defaultAreaId
               <MoneyInput
                 id="field-unitPrice"
                 value={form.unitPrice}
-                onValueChange={(val) => setForm(prev => ({ ...prev, unitPrice: val }))}
+                onValueChange={(val) => {
+                  setForm(prev => ({ ...prev, unitPrice: val }));
+                  setErrors(prev => ({ ...prev, unitPrice: undefined }));
+                }}
                 onUserType={() => { hasUserEditedRef.current = true; }}
                 placeholder="Ví dụ: 320000"
                 disabled={isSaving}
                 className={fieldCls(errors.unitPrice)}
                 error={errors.unitPrice}
+                allowEmpty
+                allowZero
+                label="Đơn giá"
               />
-              {errors.unitPrice && <FieldError msg={errors.unitPrice} />}
             </div>
             <div>
               <label className="block text-sm font-bold text-slate-700 mb-1.5">Doanh thu tạm tính</label>
@@ -512,7 +527,7 @@ export default function HarvestFormModal({ isOpen, onClose, areas, defaultAreaId
                   <>
                     <div className="font-bold text-emerald-700 text-base">{fmtVND(previewRevenue)}</div>
                     <div className="text-[11px] text-slate-500 mt-0.5">
-                      {form.quantity} {UNIT_OPTIONS.find(u => u.value === form.unit)?.label || form.unit} × {fmtVND(form.unitPrice)}
+                      {form.quantity} {UNIT_OPTIONS.find(u => u.value === form.unit)?.label || form.unit} × {fmtVND(parseMoneyInput(form.unitPrice, { allowEmpty: true, allowZero: true }).value)}
                     </div>
                   </>
                 ) : (
@@ -521,7 +536,7 @@ export default function HarvestFormModal({ isOpen, onClose, areas, defaultAreaId
               </div>
               
               {/* Warning for unusually high numbers */}
-              {((Number(form.unitPrice) > 1000000 && form.unit !== 'ton') || previewRevenue > 1000000000) && (
+              {((parseMoneyInput(form.unitPrice, { allowEmpty: true, allowZero: true }).value > 1000000 && form.unit !== 'ton') || previewRevenue > 1000000000) && (
                 <div className="mt-2 flex items-start gap-1.5 text-xs text-amber-600 bg-amber-50 p-2 rounded-lg border border-amber-200">
                   <AlertCircle size={14} className="mt-0.5 shrink-0" />
                   <span>Số tiền này có vẻ rất cao. Bạn kiểm tra có nhập dư số 0 không?</span>

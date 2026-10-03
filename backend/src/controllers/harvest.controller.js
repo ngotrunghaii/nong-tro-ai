@@ -1,5 +1,7 @@
 import Harvest from '../models/Harvest.js';
 import CultivationArea from '../models/CultivationArea.js';
+import { parseMoneyValue } from '../utils/moneyValidation.js';
+import { calculateHarvestRevenue, parseHarvestQuantityValue } from '../utils/harvestValidation.js';
 
 /**
  * @desc    Create a new harvest for a specific cultivation area
@@ -49,20 +51,19 @@ export const createHarvest = async (req, res, next) => {
       seasonId,
     } = req.body;
 
-    if (quantity === undefined || quantity === null || quantity === '') {
-      return res.status(400).json({ success: false, message: 'Sản lượng phải lớn hơn 0' });
-    }
-    const quantityNum = Number(quantity);
-    if (isNaN(quantityNum) || quantityNum <= 0) {
-      return res.status(400).json({ success: false, message: 'Sản lượng phải lớn hơn 0' });
+    const parsedQuantity = parseHarvestQuantityValue(quantity);
+    if (parsedQuantity.error) {
+      return res.status(400).json({ success: false, message: parsedQuantity.error });
     }
 
-    let unitPriceNum = 0;
-    if (unitPrice !== undefined && unitPrice !== null && unitPrice !== '') {
-      unitPriceNum = Number(unitPrice);
-      if (isNaN(unitPriceNum) || unitPriceNum < 0) {
-        return res.status(400).json({ success: false, message: 'Đơn giá không được âm' });
-      }
+    const parsedPrice = parseMoneyValue(unitPrice, { allowEmpty: true, allowZero: true, label: 'Đơn giá' });
+    if (parsedPrice.error) {
+      return res.status(400).json({ success: false, message: parsedPrice.error });
+    }
+
+    const parsedRevenue = calculateHarvestRevenue(parsedQuantity.value, parsedPrice.value);
+    if (parsedRevenue.error) {
+      return res.status(400).json({ success: false, message: parsedRevenue.error });
     }
 
     // 3. Create harvest
@@ -72,16 +73,16 @@ export const createHarvest = async (req, res, next) => {
       season: season || seasonId || null,
       title,
       harvestDate,
-      quantity: quantityNum,
+      quantity: parsedQuantity.value,
       unit: unit || 'kg',
-      unitPrice: unitPriceNum,
+      unitPrice: parsedPrice.value,
       buyer: buyer || '',
       quality: quality || 'unknown',
       paymentStatus: paymentStatus || 'paid',
       note: note || '',
     });
 
-    harvest.totalRevenue = harvest.quantity * harvest.unitPrice;
+    harvest.totalRevenue = parsedRevenue.value;
 
     await harvest.save();
 
@@ -299,19 +300,19 @@ export const updateHarvest = async (req, res, next) => {
     }
 
     if (quantity !== undefined) {
-      const quantityNum = Number(quantity);
-      if (isNaN(quantityNum) || quantityNum <= 0) {
-        return res.status(400).json({ success: false, message: 'Sản lượng phải lớn hơn 0' });
+      const parsedQuantity = parseHarvestQuantityValue(quantity);
+      if (parsedQuantity.error) {
+        return res.status(400).json({ success: false, message: parsedQuantity.error });
       }
-      harvest.quantity = quantityNum;
+      harvest.quantity = parsedQuantity.value;
     }
 
     if (unitPrice !== undefined) {
-      const unitPriceNum = Number(unitPrice);
-      if (isNaN(unitPriceNum) || unitPriceNum < 0) {
-        return res.status(400).json({ success: false, message: 'Đơn giá không được âm' });
+      const parsedPrice = parseMoneyValue(unitPrice, { allowEmpty: true, allowZero: true, label: 'Đơn giá' });
+      if (parsedPrice.error) {
+        return res.status(400).json({ success: false, message: parsedPrice.error });
       }
-      harvest.unitPrice = unitPriceNum;
+      harvest.unitPrice = parsedPrice.value;
     }
 
     if (unit !== undefined) harvest.unit = unit;
@@ -322,7 +323,11 @@ export const updateHarvest = async (req, res, next) => {
     if (req.body.season !== undefined) harvest.season = req.body.season || null;
     if (req.body.seasonId !== undefined) harvest.season = req.body.seasonId || null;
 
-    harvest.totalRevenue = harvest.quantity * harvest.unitPrice;
+    const parsedRevenue = calculateHarvestRevenue(harvest.quantity, harvest.unitPrice);
+    if (parsedRevenue.error) {
+      return res.status(400).json({ success: false, message: parsedRevenue.error });
+    }
+    harvest.totalRevenue = parsedRevenue.value;
 
     await harvest.save();
 
