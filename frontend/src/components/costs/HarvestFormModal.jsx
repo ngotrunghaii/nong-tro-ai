@@ -1,3 +1,5 @@
+import DateInput from '../ui/DateInput';
+import { todayDateOnly } from '../../utils/dateInput';
 import React, { useState, useEffect, useRef } from 'react';
 import { X, Wheat, AlertCircle, Loader2, WifiOff, Save, RefreshCw } from 'lucide-react';
 import apiClient from '../../services/apiClient';
@@ -31,7 +33,7 @@ const PAYMENT_STATUS_OPTIONS = [
   { value: 'pending', label: 'Chưa thanh toán' },
 ];
 
-const todayStr = () => new Date().toISOString().slice(0, 10);
+const todayStr = () => todayDateOnly();
 
 const INITIAL_FORM = {
   cultivationAreaId: '',
@@ -449,8 +451,8 @@ export default function HarvestFormModal({ isOpen, onClose, areas, defaultAreaId
             <label className="block text-sm font-bold text-slate-700 mb-1.5">
               Ngày thu hoạch <span className="text-red-500">*</span>
             </label>
-            <input
-              type="date"
+            <DateInput
+              required
               value={form.harvestDate}
               onChange={set('harvestDate')}
               disabled={isSaving}

@@ -1,4 +1,6 @@
-import { useState, useEffect } from 'react';
+import DateInput from '../components/ui/DateInput';
+import { reportDateInputValidity } from '../utils/dateInput';
+import { useState, useEffect, useRef } from 'react';
 import {
   Filter,
   TrendingUp,
@@ -30,6 +32,7 @@ import { reportService } from '../services/reportService';
 const COLORS = ['#10b981', '#3b82f6', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#14b8a6', '#f97316', '#64748b', '#0ea5e9'];
 
 export default function ReportsPage() {
+  const dateFiltersRef = useRef(null);
   const [filterArea, setFilterArea] = useState('all');
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
@@ -57,6 +60,7 @@ export default function ReportsPage() {
   }, []);
 
   const fetchReport = async () => {
+    if (!reportDateInputValidity(dateFiltersRef.current)) return;
     setLoading(true);
     setError(null);
     try {
@@ -167,6 +171,7 @@ export default function ReportsPage() {
   };
 
   const handleExportPdf = async () => {
+    if (!reportDateInputValidity(dateFiltersRef.current)) return;
     setExportingPdf(true);
     try {
       const exportData = await prepareExportData();
@@ -181,6 +186,7 @@ export default function ReportsPage() {
   };
 
   const handleExportExcel = async () => {
+    if (!reportDateInputValidity(dateFiltersRef.current)) return;
     setExportingExcel(true);
     try {
       const exportData = await prepareExportData();
@@ -263,7 +269,7 @@ export default function ReportsPage() {
           <Filter size={15} className="text-slate-400" />
           Lọc dữ liệu báo cáo
         </h2>
-        <form onSubmit={handleFilterSubmit} className="flex flex-col md:flex-row items-stretch md:items-end gap-3">
+        <form ref={dateFiltersRef} onSubmit={handleFilterSubmit} className="flex flex-col md:flex-row items-stretch md:items-end gap-3">
           <div className="flex-1">
             <label className="block text-xs font-semibold text-slate-500 mb-1">Khu canh tác</label>
             <select
@@ -279,8 +285,7 @@ export default function ReportsPage() {
           </div>
           <div className="flex-1">
             <label className="block text-xs font-semibold text-slate-500 mb-1">Từ ngày</label>
-            <input
-              type="date"
+            <DateInput
               value={dateFrom}
               onChange={(e) => setDateFrom(e.target.value)}
               className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-base sm:text-sm text-slate-700 focus:outline-none focus:border-emerald-500 min-h-[44px]"
@@ -288,8 +293,7 @@ export default function ReportsPage() {
           </div>
           <div className="flex-1">
             <label className="block text-xs font-semibold text-slate-500 mb-1">Đến ngày</label>
-            <input
-              type="date"
+            <DateInput
               value={dateTo}
               onChange={(e) => setDateTo(e.target.value)}
               className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-base sm:text-sm text-slate-700 focus:outline-none focus:border-emerald-500 min-h-[44px]"

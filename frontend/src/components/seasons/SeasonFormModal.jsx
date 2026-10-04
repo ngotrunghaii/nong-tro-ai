@@ -1,3 +1,5 @@
+import DateInput from '../ui/DateInput';
+import { todayDateOnly, toDateOnly } from '../../utils/dateInput';
 import React, { useState, useEffect } from 'react';
 import { X, Sprout, Calendar, DollarSign, TrendingUp, AlertCircle, Loader2 } from 'lucide-react';
 import apiClient from '../../services/apiClient';
@@ -21,7 +23,7 @@ const STATUS_OPTIONS = [
   { value: 'cancelled', label: 'Đã hủy' },
 ];
 
-const todayStr = () => new Date().toISOString().slice(0, 10);
+const todayStr = () => todayDateOnly();
 
 const INITIAL_FORM = {
   name: '',
@@ -59,9 +61,9 @@ export default function SeasonFormModal({
           name: editingSeason.name || '',
           cropType: editingSeason.cropType || defaultCropType || 'rice',
           seasonCode: editingSeason.seasonCode || '',
-          startDate: editingSeason.startDate ? new Date(editingSeason.startDate).toISOString().slice(0, 10) : todayStr(),
-          expectedEndDate: editingSeason.expectedEndDate ? new Date(editingSeason.expectedEndDate).toISOString().slice(0, 10) : '',
-          actualEndDate: editingSeason.actualEndDate ? new Date(editingSeason.actualEndDate).toISOString().slice(0, 10) : '',
+          startDate: editingSeason.startDate ? toDateOnly(editingSeason.startDate) : todayStr(),
+          expectedEndDate: editingSeason.expectedEndDate ? toDateOnly(editingSeason.expectedEndDate) : '',
+          actualEndDate: editingSeason.actualEndDate ? toDateOnly(editingSeason.actualEndDate) : '',
           status: editingSeason.status || 'active',
           expectedYield: editingSeason.expectedYield !== null && editingSeason.expectedYield !== undefined ? String(editingSeason.expectedYield) : '',
           yieldUnit: editingSeason.yieldUnit || 'kg',
@@ -255,8 +257,8 @@ export default function SeasonFormModal({
               <label className="block text-xs font-bold text-slate-700 mb-1">
                 Ngày bắt đầu <span className="text-red-500">*</span>
               </label>
-              <input
-                type="date"
+              <DateInput
+                required
                 value={form.startDate}
                 onChange={handleChange('startDate')}
                 disabled={isSaving}
@@ -268,8 +270,8 @@ export default function SeasonFormModal({
               <label className="block text-xs font-bold text-slate-700 mb-1">
                 Dự kiến kết thúc <span className="text-red-500">*</span>
               </label>
-              <input
-                type="date"
+              <DateInput
+                required
                 value={form.expectedEndDate}
                 onChange={handleChange('expectedEndDate')}
                 disabled={isSaving}

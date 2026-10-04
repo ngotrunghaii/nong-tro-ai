@@ -1,3 +1,5 @@
+import DateInput from '../components/ui/DateInput';
+import { reportDateInputValidity } from '../utils/dateInput';
 import React, { useState, useEffect, useCallback } from 'react';
 import { BookOpen, Plus, Filter, ChevronDown, AlertCircle, Loader2 } from 'lucide-react';
 import FarmingLogTable from '../components/farming-logs/FarmingLogTable';
@@ -196,7 +198,8 @@ export default function FarmingLogsPage() {
   }, [selectedAreaId, filterType, filterFrom, filterTo]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Apply filter on button click ──────────────────────────────────────────
-  const handleApplyFilter = () => {
+  const handleApplyFilter = (event) => {
+    if (!reportDateInputValidity(event.currentTarget.closest('[data-date-filters]'))) return;
     setSelectedAreaId(pendingAreaId);
     setFilterType(pendingType);
     setFilterFrom(pendingFrom);
@@ -308,7 +311,7 @@ export default function FarmingLogsPage() {
         <div className="flex-1 min-w-0 w-full space-y-4">
 
           {/* Filter bar */}
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-4">
+          <div data-date-filters className="bg-white rounded-2xl border border-slate-200 shadow-sm p-4">
             <div className="flex flex-col sm:flex-row sm:flex-wrap gap-3 items-end">
 
               {/* Khu canh tác */}
@@ -357,9 +360,8 @@ export default function FarmingLogsPage() {
               {/* Từ ngày */}
               <div className="flex flex-col gap-1 w-full sm:w-auto">
                 <label className="text-xs font-bold text-slate-500 uppercase tracking-wide">Từ ngày</label>
-                <input
+                <DateInput
                   id="filter-from"
-                  type="date"
                   value={pendingFrom}
                   onChange={(e) => setPendingFrom(e.target.value)}
                   className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-500 min-h-[44px]"
@@ -369,9 +371,8 @@ export default function FarmingLogsPage() {
               {/* Đến ngày */}
               <div className="flex flex-col gap-1 w-full sm:w-auto">
                 <label className="text-xs font-bold text-slate-500 uppercase tracking-wide">Đến ngày</label>
-                <input
+                <DateInput
                   id="filter-to"
-                  type="date"
                   value={pendingTo}
                   onChange={(e) => setPendingTo(e.target.value)}
                   className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-emerald-500 min-h-[44px]"

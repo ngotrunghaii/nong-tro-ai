@@ -1,3 +1,5 @@
+import DateInput from '../ui/DateInput';
+import { todayDateOnly, toDateOnly } from '../../utils/dateInput';
 import React, { useState, useRef, useEffect } from 'react';
 import { Upload, ChevronDown, Loader2, X, ImageIcon, WifiOff, Save, RefreshCw } from 'lucide-react';
 import apiClient from '../../services/apiClient';
@@ -72,7 +74,7 @@ const buildDefault = (areas, defaultAreaId) => ({
   areaId:       defaultAreaId || (areas.length > 0 ? (areas[0].id || areas[0]._id) : ''),
   seasonId:     '',
   activityType: '',
-  date:         new Date().toISOString().split('T')[0],
+  date:         todayDateOnly(),
   content:      '',
   performer:    '',
   note:         '',
@@ -146,7 +148,7 @@ export default function FarmingLogForm({ areas = [], defaultAreaId = '', editing
           areaId:       editingLog.cultivationArea || defaultAreaId,
           seasonId:     editingLog.season?._id || editingLog.season?.id || (typeof editingLog.season === 'string' ? editingLog.season : ''),
           activityType: ENUM_TO_LABEL[editingLog.activityType] || '',
-          date:         editingLog.activityDate ? new Date(editingLog.activityDate).toISOString().split('T')[0] : '',
+          date:         editingLog.activityDate ? toDateOnly(editingLog.activityDate) : '',
           content:      editingLog.content || '',
           performer:    editingLog.performer || '',
           note:         editingLog.note || '',
@@ -479,9 +481,9 @@ export default function FarmingLogForm({ areas = [], defaultAreaId = '', editing
 
           {/* Ngày thực hiện */}
           <Field label="Ngày thực hiện" required error={errors.date}>
-            <input
+            <DateInput
               id="farminglog-date"
-              type="date"
+              required
               value={form.date}
               onChange={(e) => handleChange('date', e.target.value)}
               disabled={isSubmitting}

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import DateInput from '../ui/DateInput';
 import {
   MapPin,
   LocateFixed,
@@ -29,8 +30,9 @@ function ErrorMsg({ msg }) {
 }
 
 function FormInput({ id, value, onChange, placeholder, type = 'text', ...rest }) {
+  const Input = type === 'date' ? DateInput : 'input';
   return (
-    <input
+    <Input
       id={id}
       type={type}
       value={value ?? ''}

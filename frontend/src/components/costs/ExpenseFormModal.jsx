@@ -1,3 +1,5 @@
+import DateInput from '../ui/DateInput';
+import { todayDateOnly, toDateOnly } from '../../utils/dateInput';
 import React, { useState, useEffect, useRef } from 'react';
 import { X, Wallet, AlertCircle, Loader2, Plus, ChevronUp, MapPin, WifiOff, Save, RefreshCw, Trash2 } from 'lucide-react';
 import apiClient from '../../services/apiClient';
@@ -45,13 +47,10 @@ const CROP_TYPE_OPTIONS = [
   { value: 'other',     label: 'Khác' },
 ];
 
-const todayStr = () => new Date().toISOString().slice(0, 10);
+const todayStr = () => todayDateOnly();
 
-// Convert a Date/ISO string to YYYY-MM-DD for <input type="date">
-const toDateInput = (val) => {
-  if (!val) return todayStr();
-  try { return new Date(val).toISOString().slice(0, 10); } catch { return todayStr(); }
-};
+// Preserve the calendar date stored by the API.
+const toDateInput = (val) => toDateOnly(val) || todayStr();
 
 const INITIAL_EXPENSE_FORM = {
   cultivationAreaId: '',
@@ -644,7 +643,7 @@ export default function ExpenseFormModal({
               <label className="block text-sm font-bold text-slate-700 mb-1.5">
                 Ngày chi <span className="text-red-500">*</span>
               </label>
-              <input type="date" value={form.expenseDate} onChange={setExpense('expenseDate')}
+              <DateInput required value={form.expenseDate} onChange={setExpense('expenseDate')}
                 disabled={isSaving} className={fieldCls(errors.expenseDate)} />
               {errors.expenseDate && <FieldError msg={errors.expenseDate} />}
             </div>

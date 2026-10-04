@@ -1,3 +1,4 @@
+import { reportDateInputValidity } from '../utils/dateInput';
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
@@ -155,6 +156,7 @@ export default function CultivationAreaEditPage() {
   /* ── Submit ── */
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (!reportDateInputValidity(e.currentTarget)) return;
     setApiError(null);
     const errs = validate(formData);
     if (Object.keys(errs).length > 0) {
