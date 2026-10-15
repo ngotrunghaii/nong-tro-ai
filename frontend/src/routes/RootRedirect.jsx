@@ -1,25 +1,22 @@
+import SessionStatus from '../components/auth/SessionStatus';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 
 /**
  * RootRedirect — xử lý route "/":
  * - Đang tải auth state → hiện spinner
- * - Đã đăng nhập → chuyển sang /overview (dashboard)
+ * - Phiên đã xác minh → admin tới /admin, farmer tới /overview
  * - Chưa đăng nhập → chuyển sang /login
  */
 export default function RootRedirect() {
-  const { token, isLoading } = useAuth();
+  const { token, user, isLoading, verificationError } = useAuth();
 
-  if (isLoading) {
-    return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-slate-50 text-slate-500">
-        <div className="w-8 h-8 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin mb-4"></div>
-        <p className="text-sm font-medium">Đang tải...</p>
-      </div>
-    );
-  }
+  if (isLoading || verificationError) return <SessionStatus />;
 
   if (token) {
+    if (user?.role === 'admin') {
+      return <Navigate to="/admin" replace />;
+    }
     return <Navigate to="/overview" replace />;
   }
 

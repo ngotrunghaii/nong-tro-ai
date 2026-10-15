@@ -7,7 +7,7 @@ import { useAuth } from '../contexts/AuthContext';
 export default function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { login } = useAuth();
+  const { login, sessionNotice } = useAuth();
   
   const [formData, setFormData] = useState({
     email: location.state?.email || '',
@@ -85,6 +85,11 @@ export default function LoginPage() {
         </div>
 
         {/* Notifications */}
+        {sessionNotice && (
+          <div role="alert" className="mb-6 p-3 rounded-md bg-red-50 text-red-600 border border-red-100">
+            <p className="text-sm font-medium">{sessionNotice}</p>
+          </div>
+        )}
         {status === 'error' && (
           <div className="mb-6 flex p-3 rounded-md bg-red-50 text-red-600 border border-red-100 items-start">
             <AlertCircle size={20} className="mr-3 shrink-0 mt-0.5" />

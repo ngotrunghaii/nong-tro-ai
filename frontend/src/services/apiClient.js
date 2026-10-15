@@ -1,5 +1,12 @@
+import { AUTH_ERROR_CODES } from '../utils/authErrorCodes';
 import axios from 'axios';
 import { authStorage } from '../utils/authStorage';
+
+const sessionInvalidationListeners = new Set();
+export const subscribeSessionInvalidation = (listener) => {
+  sessionInvalidationListeners.add(listener);
+  return () => sessionInvalidationListeners.delete(listener);
+};
 
 const configuredBaseUrl = import.meta.env.VITE_API_BASE_URL;
 
@@ -21,6 +28,8 @@ const apiClient = axios.create({
 apiClient.interceptors.request.use(
   (config) => {
     const token = authStorage.getToken();
+    config.sessionToken = token;
+    config.sessionRevision = authStorage.getRevision();
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
@@ -31,16 +40,18 @@ apiClient.interceptors.request.use(
   }
 );
 
-// Bắt lỗi 401 (Hết hạn hoặc token không hợp lệ)
+// Notify Context; stale requests cannot invalidate a newer session.
 apiClient.interceptors.response.use(
-  (response) => {
-    return response;
-  },
+  (response) => response,
   (error) => {
-    if (error.response && error.response.status === 401 && !error.config?.skipAuthRedirect) {
-      // Token không hợp lệ -> xóa local storage và quay về login
-      authStorage.clearAll();
-      window.location.href = '/login';
+    const code = error.response?.data?.code;
+    const config = error.config;
+    const invalidSession = error.response?.status === 401 ||
+      code === AUTH_ERROR_CODES.ACCOUNT_LOCKED;
+    if (invalidSession && !config?.skipAuthRedirect && config?.sessionToken &&
+        config.sessionToken === authStorage.getToken() &&
+        config.sessionRevision === authStorage.getRevision()) {
+      for (const listener of sessionInvalidationListeners) listener(code === AUTH_ERROR_CODES.ACCOUNT_LOCKED ? code : AUTH_ERROR_CODES.SESSION_INVALID);
     }
     return Promise.reject(error);
   }
