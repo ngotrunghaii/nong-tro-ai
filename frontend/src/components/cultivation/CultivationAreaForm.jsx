@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import DateInput from '../ui/DateInput';
+import { CROP_SUGGESTIONS, cropCodeToLabel } from '../../utils/cropTypes';
 import {
   MapPin,
   LocateFixed,
@@ -60,28 +61,10 @@ function FormSelect({ id, value, onChange, children }) {
 
 /* ── Crop Type Combobox ──────────────────────────────────────────────── */
 
-const CROP_SUGGESTIONS = [
-  'Sầu riêng',
-  'Lúa',
-  'Mì / Sắn',
-  'Bắp',
-  'Cà phê',
-  'Hồ tiêu',
-  'Rau màu',
-  'Xoài',
-  'Thanh long',
-  'Dừa',
-  'Chanh dây',
-  'Bưởi',
-  'Mít',
-  'Chuối',
-  'Điều',
-  'Cao su',
-];
-
 function CropTypeCombobox({ id, value, onChange }) {
   const [open, setOpen] = React.useState(false);
   const [search, setSearch] = React.useState('');
+  const [isTyping, setIsTyping] = React.useState(false);
   const wrapperRef = React.useRef(null);
 
   // Close dropdown on outside click
@@ -89,38 +72,55 @@ function CropTypeCombobox({ id, value, onChange }) {
     const handleClickOutside = (e) => {
       if (wrapperRef.current && !wrapperRef.current.contains(e.target)) {
         setOpen(false);
+        setIsTyping(false);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  const inputValue = open ? search : (value || '');
+  const displayVal = cropCodeToLabel(value);
+  const inputValue = isTyping ? search : (displayVal || '');
 
+  const filterQuery = isTyping ? search : '';
   const filtered = CROP_SUGGESTIONS.filter((s) =>
-    s.toLowerCase().includes((open ? search : '').toLowerCase())
+    s.toLowerCase().includes(filterQuery.toLowerCase())
   );
 
   const handleInputChange = (e) => {
     const val = e.target.value;
+    setIsTyping(true);
     setSearch(val);
     onChange(val);
     if (!open) setOpen(true);
   };
 
   const handleFocus = () => {
-    setSearch(value || '');
+    setIsTyping(false);
+    setSearch('');
     setOpen(true);
+  };
+
+  const handleClick = () => {
+    if (!open) {
+      setIsTyping(false);
+      setSearch('');
+      setOpen(true);
+    }
   };
 
   const handleBlur = () => {
     // Delay to allow click on suggestion to fire first
-    setTimeout(() => setOpen(false), 150);
+    setTimeout(() => {
+      setOpen(false);
+      setIsTyping(false);
+    }, 150);
   };
 
   const handleSelect = (suggestion) => {
     onChange(suggestion);
-    setSearch(suggestion);
+    setIsTyping(false);
+    setSearch('');
     setOpen(false);
   };
 
@@ -131,6 +131,7 @@ function CropTypeCombobox({ id, value, onChange }) {
         type="text"
         autoComplete="off"
         value={inputValue}
+        onClick={handleClick}
         onChange={handleInputChange}
         onFocus={handleFocus}
         onBlur={handleBlur}
@@ -144,7 +145,7 @@ function CropTypeCombobox({ id, value, onChange }) {
               key={s}
               onMouseDown={() => handleSelect(s)}
               className={`px-3 py-2 text-sm cursor-pointer transition-colors ${
-                value === s
+                displayVal === s
                   ? 'bg-emerald-50 text-emerald-700 font-semibold'
                   : 'text-slate-700 hover:bg-slate-50'
               }`}

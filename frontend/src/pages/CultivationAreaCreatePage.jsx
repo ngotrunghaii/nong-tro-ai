@@ -1,5 +1,5 @@
 import { reportDateInputValidity } from '../utils/dateInput';
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -13,6 +13,9 @@ import CultivationAreaForm from '../components/cultivation/CultivationAreaForm';
 import CultivationImageUpload from '../components/cultivation/CultivationImageUpload';
 import CultivationFormSummary from '../components/cultivation/CultivationFormSummary';
 import apiClient from '../services/apiClient';
+import { useAuth } from '../contexts/AuthContext';
+import { authStorage } from '../utils/authStorage';
+import { cropLabelToCode } from '../utils/cropTypes';
 
 /* ── Initial state ── */
 const INITIAL_FORM = {
@@ -33,14 +36,15 @@ const INITIAL_FORM = {
   longitude: '',
 };
 
-/* ── Validation ── */
-// Danh sách cropType có sẵn (preset)
-const PRESET_CROP_TYPES = ['durian', 'rice', 'cassava', 'corn', 'coffee', 'pepper', 'vegetable', 'fruit', 'other'];
-
 function validate(data) {
   const errs = {};
   if (!data.name.trim())         errs.name         = 'Tên khu canh tác là bắt buộc';
-  if (!data.cropType.trim())     errs.cropType      = 'Loại cây trồng là bắt buộc';
+  if (!data.cropType.trim()) {
+    errs.cropType = 'Loại cây trồng là bắt buộc';
+  } else if (!cropLabelToCode(data.cropType)) {
+    errs.cropType = 'Loại cây trồng chưa được hỗ trợ (vui lòng chọn từ danh sách)';
+  }
+
   if (!data.areaSize) {
     errs.areaSize = 'Diện tích là bắt buộc';
   } else if (isNaN(Number(data.areaSize)) || Number(data.areaSize) <= 0) {
@@ -77,11 +81,18 @@ function validate(data) {
       errs.expectedHarvestDate = 'Ngày dự kiến thu hoạch không được nhỏ hơn ngày bắt đầu';
     }
   }
-  if (data.latitude !== '' && data.latitude !== null && data.latitude !== undefined) {
+
+  const hasLat = data.latitude !== '' && data.latitude !== null && data.latitude !== undefined;
+  const hasLng = data.longitude !== '' && data.longitude !== null && data.longitude !== undefined;
+  if ((hasLat && !hasLng) || (!hasLat && hasLng)) {
+    if (!hasLat) errs.latitude = 'Tọa độ vĩ độ và kinh độ phải được cung cấp cùng nhau';
+    if (!hasLng) errs.longitude = 'Tọa độ vĩ độ và kinh độ phải được cung cấp cùng nhau';
+  }
+  if (hasLat) {
     const lat = Number(data.latitude);
     if (isNaN(lat) || lat < -90 || lat > 90) errs.latitude = 'Vĩ độ phải từ -90 đến 90';
   }
-  if (data.longitude !== '' && data.longitude !== null && data.longitude !== undefined) {
+  if (hasLng) {
     const lng = Number(data.longitude);
     if (isNaN(lng) || lng < -180 || lng > 180) errs.longitude = 'Kinh độ phải từ -180 đến 180';
   }
@@ -99,11 +110,32 @@ const TIPS = [
 
 export default function CultivationAreaCreatePage() {
   const navigate = useNavigate();
+  const { user, token, sessionRevision } = useAuth();
+  const currentUserId = user?._id || user?.id;
+
+  const submittingRef = useRef(false);
+  const submitSeqRef = useRef(0);
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   const [formData, setFormData] = useState(INITIAL_FORM);
   const [errors, setErrors] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [apiError, setApiError] = useState(null);
+
+  // When session/user changes, invalidate in-flight requests and unlock submitting state
+  useEffect(() => {
+    submitSeqRef.current++;
+    submittingRef.current = false;
+    setIsSubmitting(false);
+    setApiError(null);
+  }, [sessionRevision, token, currentUserId]);
 
   /* ── Field change handler ── */
   const handleChange = (field, value) => {
@@ -117,6 +149,7 @@ export default function CultivationAreaCreatePage() {
   /* ── Submit ── */
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submittingRef.current) return;
     if (!reportDateInputValidity(e.currentTarget)) return;
     setApiError(null);
     const errs = validate(formData);
@@ -128,12 +161,29 @@ export default function CultivationAreaCreatePage() {
       return;
     }
 
+    submittingRef.current = true;
     setIsSubmitting(true);
+    const seq = ++submitSeqRef.current;
+    const reqToken = authStorage.getToken();
+    const reqRev = authStorage.getRevision();
+    const reqUser = authStorage.getUser();
+    const reqUserId = reqUser?._id || reqUser?.id;
+
+    const isCurrentSubmit = () => {
+      if (!isMountedRef.current) return false;
+      if (seq !== submitSeqRef.current) return false;
+      const curToken = authStorage.getToken();
+      const curRev = authStorage.getRevision();
+      const curUser = authStorage.getUser();
+      const curUserId = curUser?._id || curUser?.id;
+      return (curToken === reqToken && curRev === reqRev && curUserId === reqUserId);
+    };
 
     try {
       const formPayload = new FormData();
       formPayload.append('name', formData.name);
-      formPayload.append('cropType', formData.cropType.trim());
+      const cropCode = cropLabelToCode(formData.cropType) || formData.cropType.trim();
+      formPayload.append('cropType', cropCode);
       formPayload.append('areaSize', formData.areaSize);
       if (formData.areaUnit) formPayload.append('areaUnit', formData.areaUnit);
       if (formData.plantCount) formPayload.append('plantCount', formData.plantCount);
@@ -167,9 +217,18 @@ export default function CultivationAreaCreatePage() {
 
       await apiClient.post('/cultivation-areas', formPayload);
 
+      if (!isCurrentSubmit()) return;
+
+      submittingRef.current = false;
+      setIsSubmitting(false);
+
       alert('Tạo khu canh tác thành công.');
       navigate('/cultivation-areas');
     } catch (error) {
+      if (!isCurrentSubmit()) return;
+
+      submittingRef.current = false;
+      setIsSubmitting(false);
       console.error(error);
       if (error.response?.status === 401) {
         setApiError('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
@@ -178,8 +237,6 @@ export default function CultivationAreaCreatePage() {
       } else {
         setApiError(error.response?.data?.message || 'Không thể kết nối máy chủ. Vui lòng thử lại.');
       }
-    } finally {
-      setIsSubmitting(false);
     }
   };
 

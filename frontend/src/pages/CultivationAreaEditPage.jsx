@@ -1,5 +1,5 @@
 import { reportDateInputValidity } from '../utils/dateInput';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -13,15 +13,19 @@ import CultivationAreaForm from '../components/cultivation/CultivationAreaForm';
 import CultivationImageUpload from '../components/cultivation/CultivationImageUpload';
 import CultivationFormSummary from '../components/cultivation/CultivationFormSummary';
 import apiClient from '../services/apiClient';
-
-/* ── Validation ── */
-// Danh sách cropType có sẵn (preset)
-const PRESET_CROP_TYPES = ['durian', 'rice', 'cassava', 'corn', 'coffee', 'pepper', 'vegetable', 'fruit', 'other'];
+import { useAuth } from '../contexts/AuthContext';
+import { authStorage } from '../utils/authStorage';
+import { cropCodeToLabel, cropLabelToCode } from '../utils/cropTypes';
 
 function validate(data) {
   const errs = {};
   if (!data.name || !String(data.name).trim()) errs.name = 'Tên khu canh tác là bắt buộc';
-  if (!data.cropType || !String(data.cropType).trim()) errs.cropType = 'Loại cây trồng là bắt buộc';
+  if (!data.cropType || !String(data.cropType).trim()) {
+    errs.cropType = 'Loại cây trồng là bắt buộc';
+  } else if (!cropLabelToCode(data.cropType)) {
+    errs.cropType = 'Loại cây trồng chưa được hỗ trợ (vui lòng chọn từ danh sách)';
+  }
+
   if (!data.areaSize || Number(data.areaSize) <= 0) errs.areaSize = 'Diện tích phải lớn hơn 0';
   const hasGPS = data.latitude !== '' && data.latitude !== null && data.latitude !== undefined && 
                  data.longitude !== '' && data.longitude !== null && data.longitude !== undefined;
@@ -54,11 +58,18 @@ function validate(data) {
       errs.expectedHarvestDate = 'Ngày dự kiến thu hoạch không được nhỏ hơn ngày bắt đầu';
     }
   }
-  if (data.latitude !== '' && data.latitude !== null && data.latitude !== undefined) {
+
+  const hasLat = data.latitude !== '' && data.latitude !== null && data.latitude !== undefined;
+  const hasLng = data.longitude !== '' && data.longitude !== null && data.longitude !== undefined;
+  if ((hasLat && !hasLng) || (!hasLat && hasLng)) {
+    if (!hasLat) errs.latitude = 'Tọa độ vĩ độ và kinh độ phải được cung cấp cùng nhau';
+    if (!hasLng) errs.longitude = 'Tọa độ vĩ độ và kinh độ phải được cung cấp cùng nhau';
+  }
+  if (hasLat) {
     const lat = Number(data.latitude);
     if (isNaN(lat) || lat < -90 || lat > 90) errs.latitude = 'Vĩ độ phải từ -90 đến 90';
   }
-  if (data.longitude !== '' && data.longitude !== null && data.longitude !== undefined) {
+  if (hasLng) {
     const lng = Number(data.longitude);
     if (isNaN(lng) || lng < -180 || lng > 180) errs.longitude = 'Kinh độ phải từ -180 đến 180';
   }
@@ -77,6 +88,20 @@ const TIPS = [
 export default function CultivationAreaEditPage() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { user, token, sessionRevision } = useAuth();
+  const currentUserId = user?._id || user?.id;
+
+  const submittingRef = useRef(false);
+  const submitSeqRef = useRef(0);
+  const fetchDetailSeqRef = useRef(0);
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   const [formData, setFormData] = useState(null);
   const [existingImageUrl, setExistingImageUrl] = useState(null);
@@ -86,15 +111,43 @@ export default function CultivationAreaEditPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [apiError, setApiError] = useState(null);
 
+  // When session/user changes, invalidate pending requests and reset submitting lock
+  useEffect(() => {
+    submitSeqRef.current++;
+    submittingRef.current = false;
+    setIsSubmitting(false);
+    setApiError(null);
+  }, [sessionRevision, token, currentUserId]);
+
   /* ── Fetch Data ── */
   useEffect(() => {
     if (!id) return;
+    const expectedId = String(id);
+    const seq = ++fetchDetailSeqRef.current;
+    const reqToken = authStorage.getToken();
+    const reqRev = authStorage.getRevision();
+    const reqUser = authStorage.getUser();
+    const reqUserId = reqUser?._id || reqUser?.id;
+
+    const isCurrentDetailFetch = () => {
+      if (!isMountedRef.current) return false;
+      if (seq !== fetchDetailSeqRef.current) return false;
+      if (String(id) !== expectedId) return false;
+      const curToken = authStorage.getToken();
+      const curRev = authStorage.getRevision();
+      const curUser = authStorage.getUser();
+      const curUserId = curUser?._id || curUser?.id;
+      return (curToken === reqToken && curRev === reqRev && curUserId === reqUserId);
+    };
+
     const fetchData = async () => {
       setIsLoading(true);
       setApiError(null);
       try {
         const response = await apiClient.get(`/cultivation-areas/${id}`);
-        const area = response.data.data;
+        if (!isCurrentDetailFetch()) return;
+        const area = response.data?.data;
+        if (!area) return;
         
         let lat = '';
         let lng = '';
@@ -106,7 +159,7 @@ export default function CultivationAreaEditPage() {
 
         setFormData({
           name: area.name || '',
-          cropType: area.cropType || '',
+          cropType: cropCodeToLabel(area.cropType) || '',
           areaSize: area.areaSize || '',
           areaUnit: area.areaUnit || 'ha',
           plantCount: area.plantCount || '',
@@ -124,9 +177,12 @@ export default function CultivationAreaEditPage() {
 
         if (area.image?.secureUrl) {
           setExistingImageUrl(area.image.secureUrl);
+        } else {
+          setExistingImageUrl(null);
         }
 
       } catch (error) {
+        if (!isCurrentDetailFetch()) return;
         if (error.response?.status === 401) {
           setApiError('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
         } else if (error.response?.status === 404) {
@@ -135,11 +191,13 @@ export default function CultivationAreaEditPage() {
           setApiError('Không thể tải chi tiết khu canh tác. Vui lòng thử lại.');
         }
       } finally {
-        setIsLoading(false);
+        if (isCurrentDetailFetch()) {
+          setIsLoading(false);
+        }
       }
     };
     fetchData();
-  }, [id]);
+  }, [id, sessionRevision, token, currentUserId]);
 
   /* ── Field change handler ── */
   const handleChange = (field, value) => {
@@ -148,14 +206,12 @@ export default function CultivationAreaEditPage() {
     if (errors[field]) {
       setErrors((prev) => ({ ...prev, [field]: undefined }));
     }
-    
-    // Nếu ảnh mới bị xóa (null) và có ảnh cũ, không làm gì để UI hiển thị lại ảnh cũ
-    // Logic trong CultivationImageUpload sẽ hiện ảnh cũ nếu imageFile null
   };
 
   /* ── Submit ── */
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submittingRef.current) return;
     if (!reportDateInputValidity(e.currentTarget)) return;
     setApiError(null);
     const errs = validate(formData);
@@ -167,13 +223,26 @@ export default function CultivationAreaEditPage() {
       return;
     }
 
+    submittingRef.current = true;
     setIsSubmitting(true);
-    console.log('Sending PUT request for ID:', id);
+    const seq = ++submitSeqRef.current;
+    const reqToken = authStorage.getToken();
+    const reqRev = authStorage.getRevision();
+    const reqUser = authStorage.getUser();
+    const reqUserId = reqUser?._id || reqUser?.id;
+    const isCurrentSubmit = () => {
+      if (!isMountedRef.current || seq !== submitSeqRef.current) return false;
+      const currentUser = authStorage.getUser();
+      return authStorage.getToken() === reqToken
+        && authStorage.getRevision() === reqRev
+        && (currentUser?._id || currentUser?.id) === reqUserId;
+    };
 
     try {
       const formPayload = new FormData();
       formPayload.append('name', formData.name);
-      formPayload.append('cropType', formData.cropType.trim());
+      const cropCode = cropLabelToCode(formData.cropType) || formData.cropType.trim();
+      formPayload.append('cropType', cropCode);
       formPayload.append('areaSize', formData.areaSize);
       if (formData.areaUnit) formPayload.append('areaUnit', formData.areaUnit);
       
@@ -217,9 +286,18 @@ export default function CultivationAreaEditPage() {
 
       await apiClient.put(`/cultivation-areas/${id}`, formPayload);
 
+      if (!isCurrentSubmit()) return;
+
+      submittingRef.current = false;
+      setIsSubmitting(false);
+
       alert('Cập nhật khu canh tác thành công.');
       navigate(`/cultivation-areas/${id}`);
     } catch (error) {
+      if (!isCurrentSubmit()) return;
+
+      submittingRef.current = false;
+      setIsSubmitting(false);
       console.error(error);
       if (error.response?.status === 401) {
         setApiError('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
@@ -229,7 +307,10 @@ export default function CultivationAreaEditPage() {
         setApiError(error.response?.data?.message || 'Không thể cập nhật khu canh tác. Vui lòng thử lại.');
       }
     } finally {
-      setIsSubmitting(false);
+      if (isCurrentSubmit()) {
+        submittingRef.current = false;
+        setIsSubmitting(false);
+      }
     }
   };
 

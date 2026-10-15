@@ -1,7 +1,10 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Plus, FolderOpen, AlertCircle } from 'lucide-react';
 import apiClient from '../services/apiClient';
+import { useAuth } from '../contexts/AuthContext';
+import { authStorage } from '../utils/authStorage';
+import { cropCodeToLabel, cropLabelToCode } from '../utils/cropTypes';
 
 import CultivationHero from '../components/cultivation/CultivationHero';
 import CultivationFilterBar from '../components/cultivation/CultivationFilterBar';
@@ -48,6 +51,9 @@ const getFallbackImage = (cropType) => {
 
 export default function CultivationAreaListPage() {
   const navigate = useNavigate();
+  const { user, token, sessionRevision } = useAuth();
+  const currentUserId = user?._id || user?.id;
+
   const [areas, setAreas] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [apiError, setApiError] = useState(null);
@@ -66,6 +72,49 @@ export default function CultivationAreaListPage() {
   // Hero stats – computed from ALL non-archived areas (independent of current filters/page)
   const [heroStats, setHeroStats] = useState(null);
 
+  const archiveSeqRef = useRef(0);
+  const statsReqSeqRef = useRef(0);
+  const fetchReqSeqRef = useRef(0);
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
+  // When session/user changes, invalidate pending requests
+  useEffect(() => {
+    archiveSeqRef.current++;
+    statsReqSeqRef.current++;
+    fetchReqSeqRef.current++;
+  }, [sessionRevision, token, currentUserId]);
+
+  const fetchHeroStats = async () => {
+    const seq = ++statsReqSeqRef.current;
+    const reqToken = authStorage.getToken();
+    const reqRev = authStorage.getRevision();
+    try {
+      const response = await apiClient.get('/cultivation-areas/stats');
+      if (!isMountedRef.current) return;
+      if (seq !== statsReqSeqRef.current) return;
+      if (authStorage.getToken() !== reqToken || authStorage.getRevision() !== reqRev) return;
+
+      const d = response.data?.data;
+      if (d) {
+        setHeroStats({
+          totalAreas: d.totalAreas ?? 0,
+          totalArea: d.totalAreaHa ?? 0,
+          uniqueCropTypes: d.uniqueCropTypes ?? 0,
+          alerts: 0,
+        });
+      }
+    } catch {
+      // Keep heroStats null – hero will show '–'
+    }
+  };
+
   useEffect(() => {
     const handler = setTimeout(() => {
       setDebouncedSearch(search);
@@ -73,90 +122,84 @@ export default function CultivationAreaListPage() {
     return () => clearTimeout(handler);
   }, [search]);
 
-  const getCropCode = (vietnameseName) => {
-    const entry = Object.entries(CROP_LABELS).find(([, val]) => val === vietnameseName);
-    return entry ? entry[0] : vietnameseName;
-  };
+  const fetchAreas = useCallback(async () => {
+    const seq = ++fetchReqSeqRef.current;
+    const reqToken = authStorage.getToken();
+    const reqRev = authStorage.getRevision();
+    setIsLoading(true);
+    setApiError(null);
+    try {
+      const params = new URLSearchParams();
+      if (debouncedSearch) params.append('search', debouncedSearch);
+      if (statusFilter !== 'all') params.append('status', statusFilter);
+      if (cropFilter !== 'all') params.append('cropType', cropLabelToCode(cropFilter) || cropFilter);
+      
+      let apiSortBy = 'newest';
+      if (sortBy === 'name') apiSortBy = 'name_asc';
+      else if (sortBy === 'area') apiSortBy = 'area_desc';
+      params.append('sort', apiSortBy);
+      
+      params.append('page', page);
+      params.append('limit', 10);
 
-  useEffect(() => {
-    async function fetchAreas() {
-      setIsLoading(true);
-      setApiError(null);
-      try {
-        const params = new URLSearchParams();
-        if (debouncedSearch) params.append('search', debouncedSearch);
-        if (statusFilter !== 'all') params.append('status', statusFilter);
-        if (cropFilter !== 'all') params.append('cropType', getCropCode(cropFilter));
-        
-        let apiSortBy = 'newest';
-        if (sortBy === 'name') apiSortBy = 'name_asc';
-        else if (sortBy === 'area') apiSortBy = 'area_desc';
-        params.append('sort', apiSortBy);
-        
-        params.append('page', page);
-        params.append('limit', 10);
+      const response = await apiClient.get(`/cultivation-areas?${params.toString()}`);
+      if (!isMountedRef.current) return;
+      if (seq !== fetchReqSeqRef.current) return;
+      if (authStorage.getToken() !== reqToken || authStorage.getRevision() !== reqRev) return;
 
-        const response = await apiClient.get(`/cultivation-areas?${params.toString()}`);
-        const items = response.data.data.items || [];
-        setTotalItems(response.data.data.pagination?.totalItems || 0);
-        setTotalPages(response.data.data.pagination?.totalPages || 1);
-        
-        const mapped = items.map(item => ({
-          ...item,
-          id: item.id,
-          name: item.name || 'Chưa nhập',
-          location: item.location || 'Chưa nhập',
-          area: item.areaSize ? `${item.areaSize} ${item.areaUnit || 'ha'}` : '0 ha',
-          cropType: CROP_LABELS[item.cropType] || item.cropType,
-          cropTypeCode: item.cropType,
-          currentStage: STAGE_LABELS[item.currentStage] || item.currentStage,
-          createdDate: new Date(item.createdAt).toLocaleDateString('vi-VN'),
-          startDateRaw: item.startDate,
-          startDate: item.startDate ? new Date(item.startDate).toLocaleDateString('vi-VN') : null,
-          expectedHarvestDateRaw: item.expectedHarvestDate,
-          expectedHarvestDate: item.expectedHarvestDate ? new Date(item.expectedHarvestDate).toLocaleDateString('vi-VN') : null,
-          plantCount: item.plantCount,
-          image: item.image?.secureUrl || getFallbackImage(item.cropType),
-          status: STATUS_LABELS[item.status] || item.status,
-          statusCode: item.status,
-        }));
-        
-        setAreas(mapped);
-      } catch (error) {
-        if (error.response?.status === 401) {
-          setApiError('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
-        } else {
-          setApiError('Không thể tải danh sách khu canh tác. Vui lòng thử lại.');
-        }
-      } finally {
+      const items = response.data?.data?.items || [];
+      setTotalItems(response.data?.data?.pagination?.totalItems || 0);
+      setTotalPages(response.data?.data?.pagination?.totalPages || 1);
+      
+      const mapped = items.map(item => ({
+        ...item,
+        id: item.id || item._id,
+        name: item.name || 'Chưa nhập',
+        location: item.location || 'Chưa nhập',
+        area: item.areaSize ? `${item.areaSize} ${item.areaUnit || 'ha'}` : '0 ha',
+        cropType: cropCodeToLabel(item.cropType),
+        cropTypeCode: item.cropType,
+        currentStage: STAGE_LABELS[item.currentStage] || item.currentStage,
+        createdDate: new Date(item.createdAt).toLocaleDateString('vi-VN'),
+        startDateRaw: item.startDate,
+        startDate: item.startDate ? new Date(item.startDate).toLocaleDateString('vi-VN') : null,
+        expectedHarvestDateRaw: item.expectedHarvestDate,
+        expectedHarvestDate: item.expectedHarvestDate ? new Date(item.expectedHarvestDate).toLocaleDateString('vi-VN') : null,
+        plantCount: item.plantCount,
+        image: item.image?.secureUrl || getFallbackImage(item.cropType),
+        status: STATUS_LABELS[item.status] || item.status,
+        statusCode: item.status,
+      }));
+      
+      setAreas(mapped);
+    } catch (error) {
+      if (!isMountedRef.current) return;
+      if (seq !== fetchReqSeqRef.current) return;
+      if (authStorage.getToken() !== reqToken || authStorage.getRevision() !== reqRev) return;
+      if (error.response?.status === 401) {
+        setApiError('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
+      } else {
+        setApiError('Không thể tải danh sách khu canh tác. Vui lòng thử lại.');
+      }
+    } finally {
+      if (isMountedRef.current && seq === fetchReqSeqRef.current) {
         setIsLoading(false);
       }
-    };
-    fetchAreas();
+    }
   }, [debouncedSearch, statusFilter, cropFilter, sortBy, page]);
 
-  // Fetch summary stats independently (all non-archived areas, no filter)
   useEffect(() => {
-    async function fetchHeroStats() {
-      try {
-        const response = await apiClient.get('/cultivation-areas?limit=200');
-        const items = response.data.data.items || [];
-        const totalAreas = response.data.data.pagination?.totalItems ?? items.length;
-        const totalArea = parseFloat(
-          items.reduce((sum, item) => sum + (Number(item.areaSize) || 0), 0).toFixed(2)
-        );
-        const uniqueCropTypes = new Set(items.map((item) => item.cropType).filter(Boolean)).size;
-        setHeroStats({ totalAreas, totalArea, uniqueCropTypes, alerts: 0 });
-      } catch {
-        // Keep heroStats null – hero will show '–'
-      }
-    }
+    fetchAreas();
+  }, [fetchAreas]);
+
+  // Fetch summary stats independently from /api/cultivation-areas/stats
+  useEffect(() => {
     fetchHeroStats();
   }, []);
 
-  // ── Handlers (UI only, no API yet) ───────────────────────────────
+  // ── Handlers ─────────────────────────────────────────────────────
   const handleAddNew  = () => navigate('/cultivation-areas/create');
-  const handleView    = (area) => navigate(`/cultivation-areas/${area.id}`);
+  const handleView    = (area) => navigate(`/cultivation-areas/${area.id || area._id}`);
   
   const handleEdit    = (area) => {
     navigate(`/cultivation-areas/${area.id || area._id}/edit`);
@@ -164,11 +207,40 @@ export default function CultivationAreaListPage() {
 
   const handleDelete  = async (area) => {
     if (window.confirm('Bạn có chắc muốn xóa khu canh tác này không? Dữ liệu sẽ được lưu trữ và không hiển thị trong danh sách.')) {
+      const seq = ++archiveSeqRef.current;
+      const reqToken = authStorage.getToken();
+      const reqRev = authStorage.getRevision();
+      const reqUser = authStorage.getUser();
+      const reqUserId = reqUser?._id || reqUser?.id;
+
+      const isCurrentArchive = () => {
+        if (!isMountedRef.current) return false;
+        if (seq !== archiveSeqRef.current) return false;
+        const curToken = authStorage.getToken();
+        const curRev = authStorage.getRevision();
+        const curUser = authStorage.getUser();
+        const curUserId = curUser?._id || curUser?.id;
+        return (curToken === reqToken && curRev === reqRev && curUserId === reqUserId);
+      };
+
       try {
-        await apiClient.patch(`/cultivation-areas/${area.id || area._id}/archive`);
+        const targetId = String(area.id || area._id || '');
+        await apiClient.patch(`/cultivation-areas/${targetId}/archive`);
+
+        if (!isCurrentArchive()) return;
+
         alert('Đã xóa khu canh tác.');
-        setAreas((prev) => prev.filter((a) => a.id !== area.id && a._id !== area._id));
+
+        setAreas((prev) => prev.filter((a) => String(a.id || a._id) !== targetId));
+        
+        if (areas.length <= 1 && page > 1) {
+          setPage((prev) => Math.max(1, prev - 1));
+        } else {
+          fetchAreas();
+        }
+        await fetchHeroStats();
       } catch (error) {
+        if (!isCurrentArchive()) return;
         if (error.response?.status === 401) {
           alert('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
         } else if (error.response?.status === 404) {

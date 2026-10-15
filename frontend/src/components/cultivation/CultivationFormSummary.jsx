@@ -1,17 +1,6 @@
 import React from 'react';
 import { MapPin, Sprout, Ruler, TreeDeciduous, Info, LocateFixed } from 'lucide-react';
-
-const cropTypeOptions = [
-  { label: "Sầu riêng", value: "durian" },
-  { label: "Lúa", value: "rice" },
-  { label: "Mì / sắn", value: "cassava" },
-  { label: "Bắp", value: "corn" },
-  { label: "Cà phê", value: "coffee" },
-  { label: "Hồ tiêu", value: "pepper" },
-  { label: "Rau màu", value: "vegetable" },
-  { label: "Cây ăn trái khác", value: "fruit" },
-  { label: "Cây trồng khác", value: "other" }
-];
+import { cropCodeToLabel } from '../../utils/cropTypes';
 
 const stageOptions = [
   { label: "Chuẩn bị", value: "planning" },
@@ -36,7 +25,7 @@ export default function CultivationFormSummary({ formData }) {
   const { name, cropType, areaSize, areaUnit, currentStage, location, latitude, longitude } = formData;
 
   const displayName = name?.trim() || null;
-  const displayCrop = getOptionLabel(cropTypeOptions, cropType, null);
+  const displayCrop = cropType ? cropCodeToLabel(cropType) : null;
   const displayArea = areaSize ? `${areaSize} ${areaUnit === 'm2' ? 'm²' : 'ha'}` : null;
   const displayStage = getOptionLabel(stageOptions, currentStage, null);
   const displayLocation = location?.trim() || null;
