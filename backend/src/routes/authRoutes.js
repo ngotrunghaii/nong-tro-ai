@@ -13,8 +13,14 @@ const authLimiter = rateLimit({
   message: { success: false, message: 'Bạn đã thực hiện quá nhiều yêu cầu, vui lòng thử lại sau.' },
 });
 
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 10, // Limit each IP to 10 requests per windowMs
+  message: { success: false, message: 'Bạn đã thử đăng nhập quá nhiều lần, vui lòng thử lại sau.' },
+});
+
 router.post('/register', registerUser);
-router.post('/login', loginUser);
+router.post('/login', loginLimiter, loginUser);
 router.get('/me', protect, getUserProfile);
 router.patch('/profile', protect, upload.single('avatar'), updateUserProfile);
 router.patch('/change-password', protect, authLimiter, changePassword);

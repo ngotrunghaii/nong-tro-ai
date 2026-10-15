@@ -35,6 +35,9 @@ export const protect = async (req, res, next) => {
 
       next();
     } catch (error) {
+      if (!['JsonWebTokenError', 'TokenExpiredError', 'NotBeforeError', 'CastError'].includes(error.name)) {
+        return next(error);
+      }
       return errorResponse(res, 'Không có quyền truy cập, token không hợp lệ.', [], 401, AUTH_ERROR_CODES.SESSION_INVALID);
     }
   }

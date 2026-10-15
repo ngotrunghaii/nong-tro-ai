@@ -66,34 +66,42 @@ export const registerUser = async (req, res, next) => {
   }
 };
 
+const LOGIN_FAILURE_MESSAGE = 'Không thể đăng nhập. Vui lòng kiểm tra thông tin hoặc liên hệ hỗ trợ.';
 export const loginUser = async (req, res, next) => {
   try {
+    if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) {
+      return errorResponse(res, 'Dữ liệu đăng nhập không hợp lệ.', [], 400);
+    }
     const { email, password } = req.body;
 
-    // Validate request
-    if (!email || !password) {
+    // Validate types before any query or password comparison.
+    if (typeof email !== 'string' || typeof password !== 'string' || !email || !password) {
       return errorResponse(res, 'Vui lòng nhập email và mật khẩu.', [
         { field: 'all', message: 'Email and password are required' }
       ], 400);
+    }
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return errorResponse(res, 'Email không đúng định dạng.', [], 400);
     }
 
     // Find user by email
     const user = await User.findOne({ email });
 
     if (!user) {
-      return errorResponse(res, 'Email hoặc mật khẩu không đúng.', [], 401);
+      return errorResponse(res, LOGIN_FAILURE_MESSAGE, [], 401);
     }
 
     // Check if account is active
     if (user.isActive === false) {
-      return errorResponse(res, 'Tài khoản của bạn đã bị khóa.', [], 403);
+      return errorResponse(res, LOGIN_FAILURE_MESSAGE, [], 401);
     }
 
     // Compare password
     const isMatch = await user.matchPassword(password);
 
     if (!isMatch) {
-      return errorResponse(res, 'Email hoặc mật khẩu không đúng.', [], 401);
+      return errorResponse(res, LOGIN_FAILURE_MESSAGE, [], 401);
     }
 
     // Generate token

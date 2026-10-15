@@ -13,11 +13,11 @@ module.exports=async function startBackend(){
  const dbPath=s.path.join(s.work,'runtime/mongo-'+s.realNow());s.fs.mkdirSync(dbPath,{recursive:true});
  s.mongo=await MongoMemoryServer.create({
   binary:{systemBinary:process.env.MONGOMS_SYSTEM_BINARY},
-  instance:{ip:'127.0.0.1',port:mongoPort,dbName:'codex_login_qa',dbPath,launchTimeout:30000}});
+  instance:{ip:'127.0.0.1',port:mongoPort,dbName:'codex_login_qa',dbPath,launchTimeout:30000,args:['--setParameter','enableTestCommands=1']}});
  const uri=s.mongo.getUri('codex_login_qa'),u=new URL(uri);
  s.assert.equal(u.hostname,'127.0.0.1');s.assert.equal(Number(u.port),mongoPort);
  process.env.MONGODB_URI=uri;
- await s.mongoose.connect(uri);
+ await s.mongoose.connect(uri,{monitorCommands:true});
  s.mongoose.set('debug',(collection,method)=>{if(collection==='users'&&method==='findOne')s.queryCount++;});
  s.assert.equal(s.mongoose.connection.host,'127.0.0.1');
  s.assert.equal(s.mongoose.connection.port,mongoPort);
