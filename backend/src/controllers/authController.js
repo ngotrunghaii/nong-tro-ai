@@ -6,18 +6,35 @@ import sendEmail from '../services/emailService.js';
 import { sendSms, normalizeVietnamPhone } from '../services/smsService.js';
 export const registerUser = async (req, res, next) => {
   try {
+    if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) {
+      return errorResponse(res, 'Dữ liệu đăng ký không hợp lệ.', [], 400);
+    }
     const { fullName, email, phone, password } = req.body;
 
     // Basic validation
-    if (!fullName || !email || !password) {
+    if (typeof fullName !== 'string' || typeof email !== 'string' ||
+        typeof password !== 'string' || !fullName.trim() || !email || !password) {
       return errorResponse(res, 'Vui lòng điền đầy đủ các thông tin bắt buộc.', [
         { field: 'all', message: 'fullName, email, and password are required.' }
+      ], 400);
+    }
+
+    if (phone !== undefined && phone !== null && typeof phone !== 'string') {
+      return errorResponse(res, 'Số điện thoại phải là chuỗi ký tự.', [
+        { field: 'phone', message: 'Invalid phone type' }
       ], 400);
     }
 
     if (password.length < 6) {
       return errorResponse(res, 'Mật khẩu phải có ít nhất 6 ký tự.', [
         { field: 'password', message: 'Password too short' }
+      ], 400);
+    }
+
+    // Registration policy only: leave login and existing bcrypt hashes compatible.
+    if (Buffer.byteLength(password, 'utf8') > 72) {
+      return errorResponse(res, 'Mật khẩu không được vượt quá 72 byte UTF-8.', [
+        { field: 'password', message: 'Password exceeds 72 UTF-8 bytes' }
       ], 400);
     }
 
@@ -62,6 +79,13 @@ export const registerUser = async (req, res, next) => {
       return errorResponse(res, 'Dữ liệu không hợp lệ.', [], 400);
     }
   } catch (error) {
+    // The unique email index is authoritative when concurrent prechecks both pass.
+    if (error.code === 11000 && error.keyPattern?.email === 1 &&
+        Object.keys(error.keyPattern).length === 1) {
+      return errorResponse(res, 'Email này đã được đăng ký.', [
+        { field: 'email', message: 'Email already exists' }
+      ], 409);
+    }
     next(error);
   }
 };

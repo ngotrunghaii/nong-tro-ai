@@ -6,6 +6,9 @@ import { useNavigate } from 'react-router-dom';
 export default function RegisterPage() {
   const navigate = useNavigate();
   const timeoutRef = useRef(null);
+  const mountedRef = useRef(false);
+  const submitGenerationRef = useRef(0);
+  const submitStateRef = useRef('idle');
 
   const [formData, setFormData] = useState({
     fullName: '',
@@ -19,7 +22,10 @@ export default function RegisterPage() {
   const [successMsg, setSuccessMsg] = useState('');
 
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
+      mountedRef.current = false;
+      submitGenerationRef.current++;
       if (timeoutRef.current) {
         clearTimeout(timeoutRef.current);
       }
@@ -33,11 +39,14 @@ export default function RegisterPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    // Lock synchronously as well as in React state, before clearing feedback.
+    if (status === 'loading' || status === 'success' ||
+        submitStateRef.current === 'loading' || submitStateRef.current === 'success') return;
     setErrorMsg('');
     setSuccessMsg('');
 
     // Basic frontend validation
-    if (!formData.fullName || !formData.email || !formData.password) {
+    if (!formData.fullName.trim() || !formData.email || !formData.password) {
       setStatus('error');
       setErrorMsg('Vui lòng điền đầy đủ họ tên, email và mật khẩu.');
       return;
@@ -48,20 +57,29 @@ export default function RegisterPage() {
       return;
     }
 
-    if (status === 'success') return; // Prevent multiple submissions
-    if (status === 'loading') return;
+    if (new TextEncoder().encode(formData.password).byteLength > 72) {
+      setStatus('error');
+      setErrorMsg('Mật khẩu không được vượt quá 72 byte UTF-8.');
+      return;
+    }
 
+    const generation = ++submitGenerationRef.current;
+    const isCurrent = () => mountedRef.current && generation === submitGenerationRef.current;
+    submitStateRef.current = 'loading';
     setStatus('loading');
     try {
       const result = await authService.register(formData);
+      if (!isCurrent()) return;
       if (result.success) {
+        submitStateRef.current = 'success';
         setStatus('success');
-        setSuccessMsg(result.message || 'Đăng ký tài khoản thành công!');
+        setSuccessMsg('Đăng ký thành công. Vui lòng đăng nhập để sử dụng hệ thống.');
         // Keep name, email, phone, but clear password
         setFormData(prev => ({ ...prev, password: '' }));
 
         // Navigate to login after 1.5 seconds
         timeoutRef.current = setTimeout(() => {
+          if (!isCurrent()) return;
           navigate('/login', {
             replace: true,
             state: {
@@ -72,10 +90,13 @@ export default function RegisterPage() {
         }, 1500);
 
       } else {
+        submitStateRef.current = 'idle';
         setStatus('error');
         setErrorMsg('Phản hồi từ server không hợp lệ.');
       }
     } catch (error) {
+      if (!isCurrent()) return;
+      submitStateRef.current = 'idle';
       setStatus('error');
       setErrorMsg(error.message);
     }
@@ -97,18 +118,17 @@ export default function RegisterPage() {
 
         {/* Notifications */}
         {status === 'error' && (
-          <div className="mb-6 flex p-3 rounded-md bg-red-50 text-red-600 border border-red-100 items-start">
+          <div role="alert" className="mb-6 flex p-3 rounded-md bg-red-50 text-red-600 border border-red-100 items-start">
             <AlertCircle size={20} className="mr-3 shrink-0 mt-0.5" />
             <p className="text-sm font-medium">{errorMsg}</p>
           </div>
         )}
 
         {status === 'success' && (
-          <div className="mb-6 flex p-3 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-100 items-start">
+          <div role="status" className="mb-6 flex p-3 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-100 items-start">
             <CheckCircle size={20} className="mr-3 shrink-0 mt-0.5" />
             <div className="flex flex-col">
               <p className="text-sm font-medium">{successMsg}</p>
-              <p className="text-xs text-emerald-600 mt-1">Bạn đã có thể sử dụng tài khoản này. Chức năng đăng nhập sẽ sớm ra mắt.</p>
             </div>
           </div>
         )}
@@ -116,11 +136,12 @@ export default function RegisterPage() {
         {/* Form */}
         <form onSubmit={handleSubmit} className="flex flex-col gap-5">
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">
+            <label htmlFor="register-fullName" className="block text-sm font-medium text-slate-700 mb-1">
               Họ và tên <span className="text-red-500">*</span>
             </label>
             <input
               type="text"
+              id="register-fullName"
               name="fullName"
               value={formData.fullName}
               onChange={handleChange}
@@ -131,11 +152,12 @@ export default function RegisterPage() {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">
+            <label htmlFor="register-email" className="block text-sm font-medium text-slate-700 mb-1">
               Email <span className="text-red-500">*</span>
             </label>
             <input
               type="email"
+              id="register-email"
               name="email"
               value={formData.email}
               onChange={handleChange}
@@ -146,11 +168,12 @@ export default function RegisterPage() {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">
+            <label htmlFor="register-phone" className="block text-sm font-medium text-slate-700 mb-1">
               Số điện thoại
             </label>
             <input
               type="tel"
+              id="register-phone"
               name="phone"
               value={formData.phone}
               onChange={handleChange}
@@ -161,11 +184,12 @@ export default function RegisterPage() {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">
+            <label htmlFor="register-password" className="block text-sm font-medium text-slate-700 mb-1">
               Mật khẩu <span className="text-red-500">*</span>
             </label>
             <input
               type="password"
+              id="register-password"
               name="password"
               value={formData.password}
               onChange={handleChange}
@@ -177,7 +201,7 @@ export default function RegisterPage() {
 
           <button
             type="submit"
-            disabled={status === 'loading'}
+            disabled={status === 'loading' || status === 'success'}
             className="w-full mt-2 bg-emerald-600 hover:bg-emerald-700 text-white font-medium py-3 px-4 rounded-lg transition-colors flex items-center justify-center disabled:opacity-70 disabled:cursor-not-allowed min-h-[48px]"
           >
             {status === 'loading' ? (
