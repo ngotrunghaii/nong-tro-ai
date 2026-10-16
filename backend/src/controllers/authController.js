@@ -1,5 +1,6 @@
 import User from '../models/User.js';
 import generateToken from '../utils/generateToken.js';
+import { AUTH_ERROR_CODES } from '../utils/authErrorCodes.js';
 import { successResponse, errorResponse } from '../utils/apiResponse.js';
 import crypto from 'crypto';
 import sendEmail from '../services/emailService.js';
@@ -63,7 +64,7 @@ export const registerUser = async (req, res, next) => {
     });
 
     if (user) {
-      const token = generateToken(user._id, user.role);
+      const token = generateToken(user._id, user.role, user.authVersion ?? 0);
 
       // Respond following API_SPEC
       return successResponse(
@@ -129,7 +130,7 @@ export const loginUser = async (req, res, next) => {
     }
 
     // Generate token
-    const token = generateToken(user._id, user.role);
+    const token = generateToken(user._id, user.role, user.authVersion ?? 0);
 
     return successResponse(
       res,
@@ -193,9 +194,13 @@ export const updateUserProfile = async (req, res, next) => {
 
 export const changePassword = async (req, res, next) => {
   try {
+    if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) {
+      return errorResponse(res, 'Dữ liệu đổi mật khẩu không hợp lệ.', [], 400);
+    }
     const { currentPassword, newPassword, confirmPassword } = req.body;
 
-    if (!currentPassword || !newPassword || !confirmPassword) {
+    if (typeof currentPassword !== 'string' || typeof newPassword !== 'string' ||
+        typeof confirmPassword !== 'string' || !currentPassword || !newPassword || !confirmPassword) {
       return errorResponse(res, 'Vui lòng điền đầy đủ thông tin mật khẩu.', [], 400);
     }
 
@@ -207,6 +212,10 @@ export const changePassword = async (req, res, next) => {
       return errorResponse(res, 'Mật khẩu mới phải có ít nhất 6 ký tự.', [], 400);
     }
 
+    if (Buffer.byteLength(newPassword, 'utf8') > 72) {
+      return errorResponse(res, 'Mật khẩu mới không được vượt quá 72 byte UTF-8.', [], 400);
+    }
+
     const user = await User.findById(req.user._id);
     if (!user) {
       return errorResponse(res, 'Không tìm thấy người dùng.', [], 404);
@@ -214,7 +223,7 @@ export const changePassword = async (req, res, next) => {
 
     const isMatch = await user.matchPassword(currentPassword);
     if (!isMatch) {
-      return errorResponse(res, 'Mật khẩu hiện tại không đúng.', [], 401);
+      return errorResponse(res, 'Mật khẩu hiện tại không đúng.', [], 401, AUTH_ERROR_CODES.CURRENT_PASSWORD_INVALID);
     }
 
     const isSamePassword = await user.matchPassword(newPassword);
@@ -224,10 +233,14 @@ export const changePassword = async (req, res, next) => {
 
     user.password = newPassword;
     user.passwordChangedAt = Date.now();
+    user.authVersion = (user.authVersion ?? 0) + 1;
     await user.save();
 
     return successResponse(res, 'Đổi mật khẩu thành công. Vui lòng đăng nhập lại.', {}, 200);
   } catch (error) {
+    if (error.name === 'VersionError') {
+      return errorResponse(res, 'Mật khẩu đã được thay đổi bởi một yêu cầu khác. Vui lòng đăng nhập lại.', [], 401, AUTH_ERROR_CODES.SESSION_INVALID);
+    }
     next(error);
   }
 };

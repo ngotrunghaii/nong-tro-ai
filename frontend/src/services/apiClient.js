@@ -46,7 +46,11 @@ apiClient.interceptors.response.use(
   (error) => {
     const code = error.response?.data?.code;
     const config = error.config;
-    const invalidSession = error.response?.status === 401 ||
+    // The change-password credential error is not a session failure.
+    const wrongCurrentPassword = error.response?.status === 401 &&
+      code === AUTH_ERROR_CODES.CURRENT_PASSWORD_INVALID &&
+      config?.url?.split('?')[0]?.endsWith('/auth/change-password');
+    const invalidSession = (error.response?.status === 401 && !wrongCurrentPassword) ||
       code === AUTH_ERROR_CODES.ACCOUNT_LOCKED;
     if (invalidSession && !config?.skipAuthRedirect && config?.sessionToken &&
         config.sessionToken === authStorage.getToken() &&

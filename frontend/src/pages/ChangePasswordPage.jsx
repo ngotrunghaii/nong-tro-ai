@@ -1,13 +1,14 @@
-import React, { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import apiClient from '../services/apiClient';
+import { authStorage } from '../utils/authStorage';
 import toast from 'react-hot-toast';
 import { Lock, ArrowLeft, Eye, EyeOff, Loader2 } from 'lucide-react';
 
 export default function ChangePasswordPage() {
   const navigate = useNavigate();
-  const { logout } = useAuth();
+  const { logout, sessionRevision } = useAuth();
   
   const [formData, setFormData] = useState({
     currentPassword: '',
@@ -22,6 +23,39 @@ export default function ChangePasswordPage() {
   });
   
   const [loading, setLoading] = useState(false);
+  const mountedRef = useRef(false);
+  const submittingRef = useRef(false);
+  const completedRef = useRef(false);
+  const generationRef = useRef(0);
+  const attemptRef = useRef(null);
+  const timerRef = useRef(null);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    const generation = generationRef;
+    const timer = timerRef;
+    return () => {
+      mountedRef.current = false;
+      generation.current++;
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = null;
+    };
+  }, []);
+
+  // AuthContext.login also advances this revision when a token string is reused.
+  useEffect(() => {
+    const attempt = attemptRef.current;
+    if (attempt && (attempt.token !== authStorage.getToken() ||
+        attempt.revision !== authStorage.getRevision())) {
+      generationRef.current++;
+      attemptRef.current = null;
+      if (timerRef.current) clearTimeout(timerRef.current);
+      timerRef.current = null;
+      submittingRef.current = false;
+      completedRef.current = false;
+      setLoading(false);
+    }
+  }, [sessionRevision]);
 
   const handleChange = (e) => {
     setFormData(prev => ({ ...prev, [e.target.name]: e.target.value }));
@@ -33,14 +67,36 @@ export default function ChangePasswordPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submittingRef.current || completedRef.current) return;
+    submittingRef.current = true;
+
+    const attempt = {
+      token: authStorage.getToken(),
+      revision: authStorage.getRevision(),
+      generation: ++generationRef.current,
+    };
+    attemptRef.current = attempt;
+    const isCurrent = () => mountedRef.current && generationRef.current === attempt.generation &&
+      attempt.token === authStorage.getToken() &&
+      attempt.revision === authStorage.getRevision();
+    const rejectLocally = (message) => {
+      toast.error(message);
+      submittingRef.current = false;
+      attemptRef.current = null;
+    };
     
     if (formData.newPassword !== formData.confirmPassword) {
-      toast.error('Mật khẩu mới và xác nhận không khớp');
+      rejectLocally('Mật khẩu mới và xác nhận không khớp');
       return;
     }
 
-    if (formData.newPassword.length < 8) {
-      toast.error('Mật khẩu mới phải có ít nhất 8 ký tự');
+    if (formData.newPassword.length < 6) {
+      rejectLocally('Mật khẩu mới phải có ít nhất 6 ký tự');
+      return;
+    }
+
+    if (new TextEncoder().encode(formData.newPassword).length > 72) {
+      rejectLocally('Mật khẩu mới không được vượt quá 72 byte UTF-8');
       return;
     }
 
@@ -52,17 +108,29 @@ export default function ChangePasswordPage() {
         confirmPassword: formData.confirmPassword
       });
 
+      if (!isCurrent()) return;
       if (res.data.success) {
+        completedRef.current = true;
         toast.success('Đổi mật khẩu thành công. Vui lòng đăng nhập lại.');
-        setTimeout(() => {
+        timerRef.current = setTimeout(() => {
+          timerRef.current = null;
+          if (!isCurrent()) return;
           logout();
           navigate('/login');
         }, 2000);
+      } else {
+        toast.error('Đổi mật khẩu thất bại');
       }
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Đổi mật khẩu thất bại');
+      if (isCurrent()) toast.error(err.response?.data?.message || 'Đổi mật khẩu thất bại');
     } finally {
-      setLoading(false);
+      if (isCurrent()) {
+        if (!completedRef.current) {
+          submittingRef.current = false;
+          attemptRef.current = null;
+        }
+        if (!completedRef.current) setLoading(false);
+      }
     }
   };
 
@@ -88,9 +156,10 @@ export default function ChangePasswordPage() {
             
             {/* Current Password */}
             <div>
-              <label className="block text-sm font-medium text-slate-700">Mật khẩu hiện tại</label>
+              <label htmlFor="currentPassword" className="block text-sm font-medium text-slate-700">Mật khẩu hiện tại</label>
               <div className="mt-1 relative">
                 <input
+                  id="currentPassword"
                   name="currentPassword"
                   type={showPassword.current ? 'text' : 'password'}
                   required
@@ -101,6 +170,7 @@ export default function ChangePasswordPage() {
                 />
                 <button
                   type="button"
+                  aria-label={showPassword.current ? 'Ẩn mật khẩu hiện tại' : 'Hiện mật khẩu hiện tại'}
                   className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600"
                   onClick={() => toggleShowPassword('current')}
                 >
@@ -111,19 +181,21 @@ export default function ChangePasswordPage() {
 
             {/* New Password */}
             <div>
-              <label className="block text-sm font-medium text-slate-700">Mật khẩu mới</label>
+              <label htmlFor="newPassword" className="block text-sm font-medium text-slate-700">Mật khẩu mới</label>
               <div className="mt-1 relative">
                 <input
+                  id="newPassword"
                   name="newPassword"
                   type={showPassword.new ? 'text' : 'password'}
                   required
                   value={formData.newPassword}
                   onChange={handleChange}
                   className="appearance-none block w-full px-3 py-2.5 border border-slate-300 rounded-lg placeholder-slate-400 focus:outline-none focus:ring-emerald-500 focus:border-emerald-500 sm:text-sm"
-                  placeholder="Ít nhất 8 ký tự"
+                  placeholder="Ít nhất 6 ký tự, tối đa 72 byte UTF-8"
                 />
                 <button
                   type="button"
+                  aria-label={showPassword.new ? 'Ẩn mật khẩu mới' : 'Hiện mật khẩu mới'}
                   className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600"
                   onClick={() => toggleShowPassword('new')}
                 >
@@ -134,9 +206,10 @@ export default function ChangePasswordPage() {
 
             {/* Confirm Password */}
             <div>
-              <label className="block text-sm font-medium text-slate-700">Xác nhận mật khẩu mới</label>
+              <label htmlFor="confirmPassword" className="block text-sm font-medium text-slate-700">Xác nhận mật khẩu mới</label>
               <div className="mt-1 relative">
                 <input
+                  id="confirmPassword"
                   name="confirmPassword"
                   type={showPassword.confirm ? 'text' : 'password'}
                   required
@@ -147,6 +220,7 @@ export default function ChangePasswordPage() {
                 />
                 <button
                   type="button"
+                  aria-label={showPassword.confirm ? 'Ẩn xác nhận mật khẩu mới' : 'Hiện xác nhận mật khẩu mới'}
                   className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600"
                   onClick={() => toggleShowPassword('confirm')}
                 >

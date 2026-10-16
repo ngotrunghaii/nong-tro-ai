@@ -25,6 +25,15 @@ export const protect = async (req, res, next) => {
         return errorResponse(res, 'Tài khoản của bạn đã bị khóa. Vui lòng liên hệ quản trị viên.', [], 403, AUTH_ERROR_CODES.ACCOUNT_LOCKED);
       }
 
+      // Older tokens may omit this claim only while the account is still at version 0.
+      const version = req.user.authVersion ?? 0;
+      const hasVersionClaim = Object.prototype.hasOwnProperty.call(decoded, 'authVersion');
+      if (!Number.isSafeInteger(version) || version < 0 ||
+          (hasVersionClaim && (!Number.isSafeInteger(decoded.authVersion) || decoded.authVersion < 0)) ||
+          (hasVersionClaim ? decoded.authVersion !== version : version !== 0)) {
+        return errorResponse(res, 'Phiên đăng nhập không còn hợp lệ. Vui lòng đăng nhập lại.', [], 401, AUTH_ERROR_CODES.SESSION_INVALID);
+      }
+
       // Check if user changed password after the token was issued
       if (req.user.passwordChangedAt) {
         const changedTimestamp = parseInt(req.user.passwordChangedAt.getTime() / 1000, 10);

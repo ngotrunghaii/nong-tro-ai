@@ -39,6 +39,7 @@ const userSchema = new mongoose.Schema(
       default: '',
     },
     passwordChangedAt: Date,
+    authVersion: { type: Number, default: 0, min: 0, select: true },
     resetPasswordToken: String,
     resetPasswordExpire: Date,
     resetOtpHash: String,
@@ -51,6 +52,7 @@ const userSchema = new mongoose.Schema(
   },
   {
     timestamps: true,
+    optimisticConcurrency: ['password', 'passwordChangedAt', 'authVersion'],
   }
 );
 
@@ -80,6 +82,7 @@ userSchema.methods.createPasswordResetToken = function () {
 userSchema.methods.toJSON = function () {
   const obj = this.toObject();
   delete obj.password;
+  delete obj.authVersion;
   delete obj.resetPasswordToken;
   delete obj.resetPasswordExpire;
   delete obj.resetOtpHash;
