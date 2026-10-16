@@ -1,12 +1,15 @@
-import React, { useState } from 'react';
+import { useState, useRef, useEffect, useLayoutEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import apiClient from '../services/apiClient';
+import { useAuth } from '../contexts/AuthContext';
+import { authStorage } from '../utils/authStorage';
 import toast from 'react-hot-toast';
 import { KeyRound, Eye, EyeOff, Loader2, ArrowLeft } from 'lucide-react';
 
 export default function ResetPasswordPage() {
   const { token } = useParams();
   const navigate = useNavigate();
+  const { sessionRevision } = useAuth();
   
   const [formData, setFormData] = useState({
     newPassword: '',
@@ -20,6 +23,35 @@ export default function ResetPasswordPage() {
   
   const [loading, setLoading] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
+  const mountedRef = useRef(false);
+  const submittingRef = useRef(false);
+  const completedRef = useRef(false);
+  const generationRef = useRef(0);
+  const attemptRef = useRef(null);
+  const targetRef = useRef(token);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    const generation = generationRef;
+    return () => {
+      mountedRef.current = false;
+      generation.current++;
+    };
+  }, []);
+
+  useLayoutEffect(() => {
+    targetRef.current = token;
+    const attempt = attemptRef.current;
+    if (attempt && (attempt.sessionToken !== authStorage.getToken() ||
+        attempt.revision !== authStorage.getRevision() || attempt.target !== token)) {
+      generationRef.current++;
+      attemptRef.current = null;
+      submittingRef.current = false;
+      completedRef.current = false;
+      setIsSuccess(false);
+      setLoading(false);
+    }
+  }, [sessionRevision, token]);
 
   const handleChange = (e) => {
     setFormData(prev => ({ ...prev, [e.target.name]: e.target.value }));
@@ -31,32 +63,48 @@ export default function ResetPasswordPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    
+    if (submittingRef.current || completedRef.current) return;
+    submittingRef.current = true;
+    const attempt = { sessionToken: authStorage.getToken(), revision: authStorage.getRevision(), generation: ++generationRef.current, target: token };
+    attemptRef.current = attempt;
+    const isCurrent = () => mountedRef.current && generationRef.current === attempt.generation &&
+      attempt.sessionToken === authStorage.getToken() && attempt.revision === authStorage.getRevision() && attempt.target === targetRef.current;
+    const rejectLocally = (message) => {
+      toast.error(message);
+      submittingRef.current = false;
+      attemptRef.current = null;
+    };
     if (formData.newPassword !== formData.confirmPassword) {
-      toast.error('Mật khẩu mới và xác nhận không khớp');
+      rejectLocally('M\u1eadt kh\u1ea9u m\u1edbi v\u00e0 x\u00e1c nh\u1eadn kh\u00f4ng kh\u1edbp');
       return;
     }
-
-    if (formData.newPassword.length < 8) {
-      toast.error('Mật khẩu mới phải có ít nhất 8 ký tự');
+    if (formData.newPassword.length < 6) {
+      rejectLocally('M\u1eadt kh\u1ea9u m\u1edbi ph\u1ea3i c\u00f3 \u00edt nh\u1ea5t 6 k\u00fd t\u1ef1');
       return;
     }
-
+    if (new TextEncoder().encode(formData.newPassword).length > 72) {
+      rejectLocally('M\u1eadt kh\u1ea9u m\u1edbi kh\u00f4ng \u0111\u01b0\u1ee3c v\u01b0\u1ee3t qu\u00e1 72 byte UTF-8');
+      return;
+    }
     try {
       setLoading(true);
-      const res = await apiClient.post(`/auth/reset-password/${token}`, {
-        newPassword: formData.newPassword,
-        confirmPassword: formData.confirmPassword
-      });
-
+      const res = await apiClient.post('/auth/reset-password/' + token, { newPassword: formData.newPassword, confirmPassword: formData.confirmPassword });
+      if (!isCurrent()) return;
       if (res.data.success) {
+        completedRef.current = true;
         setIsSuccess(true);
-        toast.success('Đặt lại mật khẩu thành công!');
+        toast.success('\u0110\u1eb7t l\u1ea1i m\u1eadt kh\u1ea9u th\u00e0nh c\u00f4ng!');
       }
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Liên kết không hợp lệ hoặc đã hết hạn.');
+      if (isCurrent()) toast.error(err.response?.data?.message || 'Li\u00ean k\u1ebft kh\u00f4ng h\u1ee3p l\u1ec7 ho\u1eb7c \u0111\u00e3 h\u1ebft h\u1ea1n.');
     } finally {
-      setLoading(false);
+      if (isCurrent()) {
+        if (!completedRef.current) {
+          submittingRef.current = false;
+          attemptRef.current = null;
+        }
+        setLoading(false);
+      }
     }
   };
 
@@ -102,19 +150,21 @@ export default function ResetPasswordPage() {
             <form className="space-y-5" onSubmit={handleSubmit}>
               {/* New Password */}
               <div>
-                <label className="block text-sm font-medium text-slate-700">Mật khẩu mới</label>
+                <label htmlFor="newPassword" className="block text-sm font-medium text-slate-700">Mật khẩu mới</label>
                 <div className="mt-1 relative">
                   <input
+                    id="newPassword"
                     name="newPassword"
                     type={showPassword.new ? 'text' : 'password'}
                     required
                     value={formData.newPassword}
                     onChange={handleChange}
                     className="appearance-none block w-full px-3 py-2.5 border border-slate-300 rounded-lg placeholder-slate-400 focus:outline-none focus:ring-emerald-500 focus:border-emerald-500 sm:text-sm"
-                    placeholder="Ít nhất 8 ký tự"
+                    placeholder="Ít nhất 6 ký tự, tối đa 72 byte UTF-8"
                   />
                   <button
                     type="button"
+                    aria-label={showPassword.new ? 'Ẩn mật khẩu mới' : 'Hiện mật khẩu mới'}
                     className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600"
                     onClick={() => toggleShowPassword('new')}
                   >
@@ -125,9 +175,10 @@ export default function ResetPasswordPage() {
 
               {/* Confirm Password */}
               <div>
-                <label className="block text-sm font-medium text-slate-700">Xác nhận mật khẩu</label>
+                <label htmlFor="confirmPassword" className="block text-sm font-medium text-slate-700">Xác nhận mật khẩu</label>
                 <div className="mt-1 relative">
                   <input
+                    id="confirmPassword"
                     name="confirmPassword"
                     type={showPassword.confirm ? 'text' : 'password'}
                     required
@@ -138,6 +189,7 @@ export default function ResetPasswordPage() {
                   />
                   <button
                     type="button"
+                    aria-label={showPassword.confirm ? 'Ẩn xác nhận mật khẩu mới' : 'Hiện xác nhận mật khẩu mới'}
                     className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600"
                     onClick={() => toggleShowPassword('confirm')}
                   >

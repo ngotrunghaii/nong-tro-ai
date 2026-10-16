@@ -65,6 +65,27 @@ userSchema.pre('save', async function () {
   this.password = await bcrypt.hash(this.password, salt);
 });
 
+// Email reset: the same save() only matches while the request's token is still stored and unexpired.
+// Runs after hashing, so the expiry is checked when the update is sent; no match -> VersionError, nothing written.
+userSchema.pre('save', function () {
+  const tokenHash = this.$locals?.requiredResetTokenHash;
+  if (!tokenHash) {
+    return;
+  }
+  this.$where = {
+    isActive: true,
+    resetPasswordToken: tokenHash,
+    resetPasswordExpire: { $gt: new Date(Date.now()) },
+  };
+});
+
+userSchema.post('save', function () {
+  delete this.$where;
+  if (this.$locals) {
+    delete this.$locals.requiredResetTokenHash;
+  }
+});
+
 // Method to compare password
 userSchema.methods.matchPassword = async function (enteredPassword) {
   return await bcrypt.compare(enteredPassword, this.password);

@@ -1,12 +1,15 @@
-import React, { useState } from 'react';
+import { useState, useRef, useEffect, useLayoutEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import apiClient from '../services/apiClient';
+import { useAuth } from '../contexts/AuthContext';
+import { authStorage } from '../utils/authStorage';
 import { authService } from '../services/authService';
 import toast from 'react-hot-toast';
 import { Mail, ArrowLeft, Loader2, KeyRound, Phone } from 'lucide-react';
 
 export default function ForgotPasswordPage() {
   const navigate = useNavigate();
+  const { sessionRevision } = useAuth();
   const [method, setMethod] = useState('email'); // 'email' or 'phone'
   
   // Email state
@@ -21,25 +24,67 @@ export default function ForgotPasswordPage() {
   const [confirmPassword, setConfirmPassword] = useState('');
   
   const [loading, setLoading] = useState(false);
+  const mountedRef = useRef(false);
+  const emailSubmittingRef = useRef(false);
+  const emailSuccessRef = useRef(false);
+  const generationRef = useRef(0);
+  const attemptRef = useRef(null);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    const generation = generationRef;
+    return () => {
+      mountedRef.current = false;
+      generation.current++;
+    };
+  }, []);
+
+  useLayoutEffect(() => {
+    const attempt = attemptRef.current;
+    if (attempt && (attempt.sessionToken !== authStorage.getToken() ||
+        attempt.revision !== authStorage.getRevision())) {
+      generationRef.current++;
+      attemptRef.current = null;
+      emailSubmittingRef.current = false;
+      emailSuccessRef.current = false;
+      setIsEmailSent(false);
+      setLoading(false);
+    }
+  }, [sessionRevision]);
 
   const handleEmailSubmit = async (e) => {
     e.preventDefault();
-    if (!email) {
-      toast.error('Vui lòng nhập email');
+    if (emailSubmittingRef.current || emailSuccessRef.current) return;
+    emailSubmittingRef.current = true;
+    const attempt = { sessionToken: authStorage.getToken(), revision: authStorage.getRevision(), generation: ++generationRef.current };
+    attemptRef.current = attempt;
+    const isCurrent = () => mountedRef.current && generationRef.current === attempt.generation &&
+      attempt.sessionToken === authStorage.getToken() && attempt.revision === authStorage.getRevision();
+    if (!email || !email.trim()) {
+      toast.error('Vui l\u00f2ng nh\u1eadp email');
+      emailSubmittingRef.current = false;
+      attemptRef.current = null;
       return;
     }
-
     try {
       setLoading(true);
       const res = await apiClient.post('/auth/forgot-password', { email });
+      if (!isCurrent()) return;
       if (res.data.success) {
+        emailSuccessRef.current = true;
         setIsEmailSent(true);
-        toast.success('Đã gửi yêu cầu khôi phục mật khẩu');
+        toast.success('\u0110\u00e3 g\u1eedi y\u00eau c\u1ea7u kh\u00f4i ph\u1ee5c m\u1eadt kh\u1ea9u');
       }
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Có lỗi xảy ra. Vui lòng thử lại sau.');
+      if (isCurrent()) toast.error(err.response?.data?.message || 'C\u00f3 l\u1ed7i x\u1ea3y ra. Vui l\u00f2ng th\u1eed l\u1ea1i sau.');
     } finally {
-      setLoading(false);
+      if (isCurrent()) {
+        if (!emailSuccessRef.current) {
+          emailSubmittingRef.current = false;
+          attemptRef.current = null;
+        }
+        setLoading(false);
+      }
     }
   };
 

@@ -247,21 +247,26 @@ export const changePassword = async (req, res, next) => {
 
 export const forgotPassword = async (req, res, next) => {
   try {
+    if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) {
+      return errorResponse(res, 'Dữ liệu không hợp lệ.', [], 400);
+    }
+
     const { email } = req.body;
-    if (!email) {
+    if (typeof email !== 'string' || !email.trim()) {
       return errorResponse(res, 'Vui lòng cung cấp email.', [], 400);
     }
 
     const user = await User.findOne({ email, isActive: true });
     
     // Always return the same message to prevent email enumeration
-    const commonMessage = 'Nếu email tồn tại trong hệ thống, chúng tôi đã gửi hướng dẫn đặt lại mật khẩu.';
+    const commonMessage = 'Yêu cầu đã được tiếp nhận. Nếu email khớp với tài khoản đủ điều kiện, vui lòng kiểm tra hộp thư để nhận hướng dẫn đặt lại mật khẩu.';
 
     if (!user) {
       return successResponse(res, commonMessage, {}, 200);
     }
 
     const resetToken = user.createPasswordResetToken();
+    const tokenHash = user.resetPasswordToken;
     await user.save({ validateBeforeSave: false });
 
     try {
@@ -303,11 +308,17 @@ export const forgotPassword = async (req, res, next) => {
       return successResponse(res, commonMessage, {}, 200);
     } catch (err) {
       console.error('Lỗi khi gửi email đặt lại mật khẩu:', err.message || 'Unknown Error');
-      user.resetPasswordToken = undefined;
-      user.resetPasswordExpire = undefined;
-      await user.save({ validateBeforeSave: false });
+      try {
+        await User.updateOne(
+          { _id: user._id, resetPasswordToken: tokenHash },
+          { $unset: { resetPasswordToken: 1, resetPasswordExpire: 1 } }
+        );
+      } catch (cleanupErr) {
+        console.error('Lỗi khi thu hồi token sau sự cố gửi email:', cleanupErr.message || 'Unknown Error');
+        return next(cleanupErr);
+      }
       
-      return errorResponse(res, 'Không thể gửi email khôi phục mật khẩu. Vui lòng thử lại sau.', [], 500);
+      return successResponse(res, commonMessage, {}, 200);
     }
   } catch (error) {
     next(error);
@@ -316,10 +327,18 @@ export const forgotPassword = async (req, res, next) => {
 
 export const resetPassword = async (req, res, next) => {
   try {
+    if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) {
+      return errorResponse(res, 'Dữ liệu không hợp lệ.', [], 400);
+    }
+
     const { token } = req.params;
+    if (typeof token !== 'string' || !token.trim()) {
+      return errorResponse(res, 'Token không hợp lệ hoặc đã hết hạn.', [], 400, AUTH_ERROR_CODES.RESET_TOKEN_INVALID);
+    }
+
     const { newPassword, confirmPassword } = req.body;
 
-    if (!newPassword || !confirmPassword) {
+    if (typeof newPassword !== 'string' || typeof confirmPassword !== 'string' || !newPassword || !confirmPassword) {
       return errorResponse(res, 'Vui lòng nhập mật khẩu mới và xác nhận mật khẩu.', [], 400);
     }
 
@@ -331,28 +350,38 @@ export const resetPassword = async (req, res, next) => {
       return errorResponse(res, 'Mật khẩu mới phải có ít nhất 6 ký tự.', [], 400);
     }
 
+    if (Buffer.byteLength(newPassword, 'utf8') > 72) {
+      return errorResponse(res, 'Mật khẩu mới không được vượt quá 72 byte UTF-8.', [], 400);
+    }
+
     // Hash the token from URL to compare with DB
     const resetPasswordToken = crypto.createHash('sha256').update(token).digest('hex');
 
     const user = await User.findOne({
       resetPasswordToken,
+      isActive: true,
       resetPasswordExpire: { $gt: Date.now() },
     });
 
     if (!user) {
-      return errorResponse(res, 'Token không hợp lệ hoặc đã hết hạn.', [], 400);
+      return errorResponse(res, 'Token không hợp lệ hoặc đã hết hạn.', [], 400, AUTH_ERROR_CODES.RESET_TOKEN_INVALID);
     }
 
-    // Set new password
+    // Set new password, advance authVersion, and consume reset token in the same atomic save
     user.password = newPassword;
     user.resetPasswordToken = undefined;
     user.resetPasswordExpire = undefined;
     user.passwordChangedAt = Date.now();
-    
+    user.authVersion = (user.authVersion ?? 0) + 1;
+    user.$locals.requiredResetTokenHash = resetPasswordToken;
+
     await user.save();
 
     return successResponse(res, 'Đặt lại mật khẩu thành công. Bạn có thể đăng nhập bằng mật khẩu mới.', {}, 200);
   } catch (error) {
+    if (error.name === 'VersionError' || error.name === 'DocumentNotFoundError') {
+      return errorResponse(res, 'Token không hợp lệ hoặc đã hết hạn.', [], 400, AUTH_ERROR_CODES.RESET_TOKEN_INVALID);
+    }
     next(error);
   }
 };
