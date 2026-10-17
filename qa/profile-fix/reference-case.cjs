@@ -1,0 +1,5 @@
+﻿'use strict';
+const s=require('../independent-codex/session.cjs'),a=require('./additional.cjs').helpers;
+module.exports=()=>a.run('AVATAR-CLEANUP-LEGACY-TRANSFORMED-REFERENCE','A known asset still referenced by legacy B via transformed URL and another output format must not be deleted',async()=>{
+ const id='legacy/transformed-shared',u=await s.createTestUser({avatar:'https://res.cloudinary.com/synthetic/image/upload/v1/'+id+'.png',avatarPublicId:id}),b=await s.createTestUser({avatar:'https://res.cloudinary.com/synthetic/image/upload/c_fill,w_64/f_auto/v2/'+id+'.avif',avatarPublicId:''}),before=await a.state(b),start=s.cloudinaryDeleteCalls.length,f=new FormData();f.append('avatar',new Blob([a.png],{type:'image/png'}),'new.png');const r=await s.request('PATCH','/api/auth/profile',f,s.createToken(u),true),deleted=s.cloudinaryDeleteCalls.slice(start).map(x=>x.publicId);s.observe({status:r.status,knownId:id,otherAccount:before,otherStoredPublicId:(await s.User.findById(b._id)).avatarPublicId,deleted});s.assert.equal(r.status,200);s.assert.deepEqual(deleted,[]);s.assert.deepEqual(await a.state(b),before);
+});

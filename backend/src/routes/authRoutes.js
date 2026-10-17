@@ -3,9 +3,58 @@ import { registerUser, loginUser, getUserProfile, updateUserProfile, changePassw
 import { protect } from '../middleware/authMiddleware.js';
 import rateLimit from 'express-rate-limit';
 import multer from 'multer';
+import { MAX_AVATAR_BYTES, AVATAR_SIZE_MESSAGE } from '../utils/profileAvatar.js';
 
 const router = express.Router();
-const upload = multer({ storage: multer.memoryStorage() });
+
+const allowedMimes = ['image/jpeg', 'image/png', 'image/webp'];
+
+const profileUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: {
+    fileSize: MAX_AVATAR_BYTES + 1, // Multer flags the stream at >= limit; allow the inclusive 5 MiB boundary.
+    files: 1,
+  },
+  fileFilter: (req, file, cb) => {
+    if (!allowedMimes.includes(file.mimetype)) {
+      const err = new Error('Định dạng tệp không được hỗ trợ. Chỉ chấp nhận JPEG, PNG hoặc WebP.');
+      err.status = 400;
+      err.code = 'INVALID_FILE_TYPE';
+      return cb(err, false);
+    }
+    cb(null, true);
+  },
+});
+
+const handleProfileUpload = (req, res, next) => {
+  profileUpload.single('avatar')(req, res, (err) => {
+    if (err) {
+      if (err.code === 'LIMIT_FILE_SIZE') {
+        return res.status(400).json({
+          success: false,
+          message: AVATAR_SIZE_MESSAGE,
+          errors: null,
+        });
+      }
+      if (err.code === 'INVALID_FILE_TYPE' || err.status === 400) {
+        return res.status(400).json({
+          success: false,
+          message: err.message || 'Định dạng tệp không được hỗ trợ. Chỉ chấp nhận JPEG, PNG hoặc WebP.',
+          errors: null,
+        });
+      }
+      if (err instanceof multer.MulterError) {
+        return res.status(400).json({
+          success: false,
+          message: 'Lỗi tải lên tệp: ' + err.message,
+          errors: null,
+        });
+      }
+      return next(err);
+    }
+    next();
+  });
+};
 
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
@@ -22,7 +71,7 @@ const loginLimiter = rateLimit({
 router.post('/register', registerUser);
 router.post('/login', loginLimiter, loginUser);
 router.get('/me', protect, getUserProfile);
-router.patch('/profile', protect, upload.single('avatar'), updateUserProfile);
+router.patch('/profile', protect, handleProfileUpload, updateUserProfile);
 router.patch('/change-password', protect, authLimiter, changePassword);
 router.post('/forgot-password', authLimiter, forgotPassword);
 router.post('/reset-password/:token', authLimiter, resetPassword);

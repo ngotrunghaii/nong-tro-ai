@@ -1,17 +1,19 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useLayoutEffect } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { dashboardService } from '../services/dashboardService';
 import apiClient from '../services/apiClient';
+import { authStorage } from '../utils/authStorage';
 import { 
   User, Mail, Shield, AlertTriangle, Loader2, Map, Wallet, CalendarDays,
-  BookOpen, FileText, ChevronRight, Camera, Edit2, Lock
+  BookOpen, FileText, ChevronRight, Camera, Edit2, Lock, Phone
 } from 'lucide-react';
 import { formatMoney, formatQuantity } from '../utils/formatUtils';
 import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
 
 export default function ProfilePage() {
-  const { user, updateUser } = useAuth();
+  const { user, updateUser, sessionRevision } = useAuth();
+  const userId = user?._id || user?.id;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [dashboardData, setDashboardData] = useState(null);
@@ -22,27 +24,78 @@ export default function ProfilePage() {
     phone: user?.phone || '',
   });
   const [avatarFile, setAvatarFile] = useState(null);
-  const [avatarPreview, setAvatarPreview] = useState(user?.avatar || null);
+  const [avatarPreview, setAvatarPreview] = useState(null);
   const [isSaving, setIsSaving] = useState(false);
   const fileInputRef = useRef(null);
+  const isMountedRef = useRef(false);
+  const submittingRef = useRef(false);
+  const requestSequenceRef = useRef(0);
+  const readerSequenceRef = useRef(0);
+  const displayedSessionRef = useRef(null);
+  const statsSequenceRef = useRef(0);
+
+  useLayoutEffect(() => {
+    isMountedRef.current = true;
+    const requests = requestSequenceRef;
+    const readers = readerSequenceRef;
+    return () => {
+      isMountedRef.current = false;
+      requests.current++;
+      readers.current++;
+    };
+  }, []);
+
+  useLayoutEffect(() => {
+    const current = { id: userId, token: authStorage.getToken(), revision: authStorage.getRevision() };
+    const previous = displayedSessionRef.current;
+    if (previous && previous.id === current.id && previous.token === current.token && previous.revision === current.revision) return;
+    displayedSessionRef.current = current;
+    requestSequenceRef.current++;
+    readerSequenceRef.current++;
+    submittingRef.current = false;
+    setIsSaving(false);
+    setFormData({ fullName: user?.fullName || '', phone: user?.phone || '' });
+    setAvatarFile(null);
+    setAvatarPreview(null);
+    if (fileInputRef.current) fileInputRef.current.value = '';
+    setDashboardData(null);
+    setError(null);
+  }, [user, userId, sessionRevision]);
+
+  const startEdit = () => {
+    setFormData({
+      fullName: user?.fullName || '',
+      phone: user?.phone || '',
+    });
+    setAvatarPreview(null);
+    setAvatarFile(null);
+    setIsEditing(true);
+  };
 
   useEffect(() => {
+    const statsSequences = statsSequenceRef;
+    const sequence = ++statsSequences.current;
+    const token = authStorage.getToken();
+    const revision = authStorage.getRevision();
+    const isCurrent = () => isMountedRef.current && statsSequences.current === sequence &&
+      token === authStorage.getToken() && revision === authStorage.getRevision();
     const fetchStats = async () => {
       try {
         setLoading(true);
         const res = await dashboardService.getOverview();
-        if (res && res.success) {
-          setDashboardData(res.data);
-        }
+        if (isCurrent() && res?.success) setDashboardData(res.data);
       } catch (err) {
-        console.error("Lỗi tải thống kê cho hồ sơ:", err);
-        setError("Không thể tải thống kê canh tác.");
+        if (isCurrent()) {
+          console.error(err);
+          setError('Không thể tải thống kê canh tác.');
+        }
       } finally {
-        setLoading(false);
+        if (isCurrent()) setLoading(false);
       }
     };
     fetchStats();
-  }, []);
+    return () => { statsSequences.current++; };
+  }, [userId, sessionRevision]);
 
   const handleInputChange = (e) => {
     const { name, value } = e.target;
@@ -52,14 +105,22 @@ export default function ProfilePage() {
   const handleFileChange = (e) => {
     const file = e.target.files[0];
     if (file) {
+      const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
+      if (!allowedTypes.includes(file.type)) {
+        toast.error('Định dạng tệp không được hỗ trợ. Chỉ chấp nhận JPEG, PNG hoặc WebP.');
+        return;
+      }
       if (file.size > 5 * 1024 * 1024) {
-        toast.error('Ảnh không được vượt quá 5MB');
+        toast.error('Ảnh không được vượt quá 5 MiB (5.242.880 byte)');
         return;
       }
       setAvatarFile(file);
       const reader = new FileReader();
+      const sequence = ++readerSequenceRef.current;
+      const token = authStorage.getToken();
+      const revision = authStorage.getRevision();
       reader.onloadend = () => {
-        setAvatarPreview(reader.result);
+        if (isMountedRef.current && readerSequenceRef.current === sequence && token === authStorage.getToken() && revision === authStorage.getRevision()) setAvatarPreview(reader.result);
       };
       reader.readAsDataURL(file);
     }
@@ -72,40 +133,52 @@ export default function ProfilePage() {
   };
 
   const handleSave = async (e) => {
-    e.preventDefault();
+    e?.preventDefault();
+    if (submittingRef.current) return;
+    submittingRef.current = true;
+    const sequence = ++requestSequenceRef.current;
+    const token = authStorage.getToken();
+    const revision = authStorage.getRevision();
+    const isCurrentSubmit = () => isMountedRef.current && requestSequenceRef.current === sequence &&
+      !!token && token === authStorage.getToken() && revision === authStorage.getRevision();
     if (!formData.fullName.trim()) {
+      submittingRef.current = false;
       toast.error('Vui lòng nhập họ tên');
       return;
     }
-
     try {
       setIsSaving(true);
       const data = new FormData();
       data.append('fullName', formData.fullName);
       data.append('phone', formData.phone);
-      if (avatarFile) {
-        data.append('avatar', avatarFile);
-      }
-
-      const response = await apiClient.patch('/auth/profile', data, {
-        headers: { 'Content-Type': 'multipart/form-data' }
-      });
-
-      if (response.data.success) {
-        toast.success('Cập nhật hồ sơ thành công');
-        updateUser(response.data.data.user);
-        setIsEditing(false);
-        setAvatarFile(null);
-      }
+      if (avatarFile) data.append('avatar', avatarFile);
+      const response = await apiClient.patch('/auth/profile', data, { headers: { 'Content-Type': 'multipart/form-data' } });
+      if (!isCurrentSubmit()) return;
+      const updatedUserData = response?.data?.data?.user;
+      if (!response?.data?.success || !updatedUserData || typeof updatedUserData !== 'object') throw new Error('Dữ liệu phản hồi từ máy chủ không hợp lệ.');
+      toast.success('Cập nhật hồ sơ thành công');
+      updateUser(updatedUserData);
+      setIsEditing(false);
+      readerSequenceRef.current++;
+      setAvatarFile(null);
+      setAvatarPreview(null);
+      if (fileInputRef.current) fileInputRef.current.value = '';
     } catch (err) {
-      console.error(err);
-      toast.error(err.response?.data?.message || 'Cập nhật thất bại. Vui lòng thử lại.');
+      if (isCurrentSubmit()) {
+        console.error(err);
+        toast.error(err.response?.data?.message || 'Cập nhật thất bại. Vui lòng thử lại.');
+      }
     } finally {
-      setIsSaving(false);
+      if (isCurrentSubmit()) {
+        setIsSaving(false);
+        submittingRef.current = false;
+      }
     }
   };
 
   const cancelEdit = () => {
+    readerSequenceRef.current++;
+    if (fileInputRef.current) fileInputRef.current.value = '';
     setIsEditing(false);
     setFormData({
       fullName: user?.fullName || '',
@@ -164,28 +237,42 @@ export default function ProfilePage() {
             </div>
             
             <div className="px-5 pb-5 relative">
-              <div 
-                className="absolute -top-10 left-5 w-20 h-20 rounded-full bg-white p-1 shadow-sm border border-slate-100 group cursor-pointer"
-                onClick={triggerFileInput}
-              >
-                <div className="w-full h-full rounded-full bg-slate-100 flex items-center justify-center text-slate-700 text-2xl font-bold overflow-hidden relative">
-                  {avatarPreview ? (
-                    <img src={avatarPreview} alt="Avatar" className="w-full h-full object-cover" />
-                  ) : (
-                    getInitial(user?.fullName)
-                  )}
-                  {isEditing && (
+              {isEditing ? (
+                <button
+                  type="button"
+                  aria-label="Đổi ảnh đại diện"
+                  onClick={triggerFileInput}
+                  className="absolute -top-10 left-5 w-20 h-20 rounded-full bg-white p-1 shadow-sm border border-slate-100 group cursor-pointer focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                >
+                  <div className="w-full h-full rounded-full bg-slate-100 flex items-center justify-center text-slate-700 text-2xl font-bold overflow-hidden relative">
+                    {avatarPreview || user?.avatar ? (
+                      <img src={avatarPreview || user.avatar} alt="Avatar" className="w-full h-full object-cover" />
+                    ) : (
+                      getInitial(user?.fullName)
+                    )}
                     <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
                       <Camera className="w-6 h-6 text-white" />
                     </div>
-                  )}
+                  </div>
+                </button>
+              ) : (
+                <div
+                  className="absolute -top-10 left-5 w-20 h-20 rounded-full bg-white p-1 shadow-sm border border-slate-100"
+                >
+                  <div className="w-full h-full rounded-full bg-slate-100 flex items-center justify-center text-slate-700 text-2xl font-bold overflow-hidden relative">
+                    {user?.avatar ? (
+                      <img src={user.avatar} alt="Avatar" className="w-full h-full object-cover" />
+                    ) : (
+                      getInitial(user?.fullName)
+                    )}
+                  </div>
                 </div>
-              </div>
+              )}
               <input 
                 type="file" 
                 ref={fileInputRef} 
                 className="hidden" 
-                accept="image/*" 
+                accept="image/jpeg,image/png,image/webp"
                 onChange={handleFileChange} 
               />
               
@@ -197,7 +284,7 @@ export default function ProfilePage() {
                   </div>
                   {!isEditing && (
                     <button 
-                      onClick={() => setIsEditing(true)}
+                      onClick={startEdit}
                       className="p-1.5 text-slate-400 hover:text-emerald-600 transition-colors"
                       title="Chỉnh sửa hồ sơ"
                     >
@@ -209,8 +296,9 @@ export default function ProfilePage() {
                 {isEditing ? (
                   <form onSubmit={handleSave} className="space-y-4 pt-2 border-t border-slate-100">
                     <div>
-                      <label className="block text-[11px] text-slate-500 font-semibold mb-1 uppercase tracking-wide">Họ tên <span className="text-red-500">*</span></label>
+                      <label htmlFor="fullName" className="block text-[11px] text-slate-500 font-semibold mb-1 uppercase tracking-wide">Họ tên <span className="text-red-500">*</span></label>
                       <input
+                        id="fullName"
                         type="text"
                         name="fullName"
                         value={formData.fullName}
@@ -220,8 +308,9 @@ export default function ProfilePage() {
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] text-slate-500 font-semibold mb-1 uppercase tracking-wide">Số điện thoại</label>
+                      <label htmlFor="phone" className="block text-[11px] text-slate-500 font-semibold mb-1 uppercase tracking-wide">Số điện thoại</label>
                       <input
+                        id="phone"
                         type="tel"
                         name="phone"
                         value={formData.phone}
@@ -230,8 +319,9 @@ export default function ProfilePage() {
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] text-slate-500 font-semibold mb-1 uppercase tracking-wide">Email (Chỉ xem)</label>
+                      <label htmlFor="email" className="block text-[11px] text-slate-500 font-semibold mb-1 uppercase tracking-wide">Email (Chỉ xem)</label>
                       <input
+                        id="email"
                         type="email"
                         value={user?.email || ''}
                         disabled
@@ -263,6 +353,14 @@ export default function ProfilePage() {
                       <div>
                         <p className="text-[11px] text-slate-400 font-medium uppercase tracking-wider">Họ tên</p>
                         <p className="font-medium text-slate-700">{user?.fullName || 'Chưa cập nhật'}</p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center text-sm">
+                      <Phone className="w-4 h-4 mr-3 text-slate-400 shrink-0" />
+                      <div>
+                        <p className="text-[11px] text-slate-400 font-medium uppercase tracking-wider">Số điện thoại</p>
+                        <p className="font-medium text-slate-700">{user?.phone || 'Chưa cập nhật'}</p>
                       </div>
                     </div>
                     

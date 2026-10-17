@@ -159,34 +159,71 @@ export const getUserProfile = async (req, res, next) => {
   }
 };
 
-import { uploadImageBuffer, deleteImageByPublicId } from '../services/cloudinaryService.js';
+import { uploadImageBuffer } from '../services/cloudinaryService.js';
+import { MAX_AVATAR_BYTES, AVATAR_SIZE_MESSAGE, isDecodableAvatar, managedAvatar, cleanupUnreferencedAvatar } from '../utils/profileAvatar.js';
 
 export const updateUserProfile = async (req, res, next) => {
   try {
-    const user = await User.findById(req.user._id);
-    if (!user) {
+    if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) {
+      return errorResponse(res, 'Dữ liệu yêu cầu không hợp lệ.', [], 400);
+    }
+    const { fullName, phone } = req.body;
+    let trimmedFullName;
+    let targetPhone;
+
+    if (fullName !== undefined) {
+      if (typeof fullName !== 'string') {
+        return errorResponse(res, 'Họ tên không hợp lệ.', [], 400);
+      }
+      trimmedFullName = fullName.trim();
+      if (!trimmedFullName) {
+        return errorResponse(res, 'Vui lòng nhập họ tên.', [], 400);
+      }
+    }
+
+    if (phone !== undefined) {
+      if (typeof phone !== 'string') {
+        return errorResponse(res, 'Số điện thoại không hợp lệ.', [], 400);
+      }
+      const trimmedPhone = phone.trim();
+      targetPhone = trimmedPhone === '' ? '' : trimmedPhone;
+    }
+
+
+    if (req.file?.buffer?.length > MAX_AVATAR_BYTES) return errorResponse(res, AVATAR_SIZE_MESSAGE, [], 400);
+    if (req.file && !(await isDecodableAvatar(req.file.buffer))) {
+      return errorResponse(res, 'Định dạng tệp ảnh không hợp lệ hoặc bị hỏng.', [], 400);
+    }
+    let uploadResult = null;
+    let newAsset = null;
+    if (req.file) {
+      uploadResult = await uploadImageBuffer(req.file.buffer, { folder: 'nongtro-ai/avatars', overwrite: false });
+      newAsset = managedAvatar({ avatar: uploadResult?.secureUrl, avatarPublicId: uploadResult?.publicId });
+      if (!newAsset) throw new Error('Invalid avatar storage metadata');
+    }
+    const updates = { updatedAt: new Date() };
+    if (trimmedFullName !== undefined) updates.fullName = trimmedFullName;
+    if (targetPhone !== undefined) updates.phone = targetPhone;
+    if (newAsset) { updates.avatar = newAsset.url; updates.avatarPublicId = newAsset.publicId; }
+    let previous;
+    try {
+      // Return the actual previous image in the same atomic write, even when uploads overlap.
+      previous = await User.findOneAndUpdate({ _id: req.user._id }, { $set: updates }, {
+        returnDocument: 'before', runValidators: true, timestamps: false,
+      });
+    } catch (error) {
+      try { await cleanupUnreferencedAvatar(newAsset); } catch (cleanupError) { console.error('Avatar cleanup failed after DB error', cleanupError); }
+      throw error;
+    }
+    if (!previous) {
+      try { await cleanupUnreferencedAvatar(newAsset); } catch (cleanupError) { console.error('Avatar cleanup failed for missing user', cleanupError); }
       return errorResponse(res, 'Không tìm thấy người dùng.', [], 404);
     }
-
-    const { fullName, phone } = req.body;
-    
-    if (fullName) user.fullName = fullName.trim();
-    if (phone !== undefined) user.phone = phone.trim();
-    
-    if (req.file) {
-      const uploadResult = await uploadImageBuffer(req.file.buffer, { folder: 'nongtro-ai/avatars' });
-      // Delete old avatar if it exists and is from cloudinary
-      if (user.avatar && user.avatar.includes('cloudinary')) {
-        const publicId = user.avatar.split('/').pop().split('.')[0];
-        if (publicId) {
-          await deleteImageByPublicId(`nongtro-ai/avatars/${publicId}`);
-        }
-      }
-      user.avatar = uploadResult.secureUrl;
+    if (newAsset) {
+      try { await cleanupUnreferencedAvatar(managedAvatar(previous)); } catch (cleanupError) { console.error('Old avatar cleanup failed after commit', cleanupError); }
     }
-
-    const updatedUser = await user.save();
-    return successResponse(res, 'Cập nhật hồ sơ thành công.', { user: updatedUser }, 200);
+    previous.set(updates);
+    return successResponse(res, 'Cập nhật hồ sơ thành công.', { user: previous }, 200);
   } catch (error) {
     next(error);
   }

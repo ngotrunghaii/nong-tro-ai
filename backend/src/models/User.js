@@ -38,6 +38,7 @@ const userSchema = new mongoose.Schema(
       type: String,
       default: '',
     },
+    avatarPublicId: { type: String, default: '' },
     passwordChangedAt: Date,
     authVersion: { type: Number, default: 0, min: 0, select: true },
     resetPasswordToken: String,
@@ -103,6 +104,7 @@ userSchema.methods.createPasswordResetToken = function () {
 userSchema.methods.toJSON = function () {
   const obj = this.toObject();
   delete obj.password;
+  delete obj.avatarPublicId;
   delete obj.authVersion;
   delete obj.resetPasswordToken;
   delete obj.resetPasswordExpire;
