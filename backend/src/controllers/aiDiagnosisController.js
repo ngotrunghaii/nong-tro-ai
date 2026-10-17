@@ -4,6 +4,35 @@ import { analyzePlantDiseaseWithGemini, checkAiHealth } from '../services/aiDiag
 import { uploadImageBuffer } from '../services/cloudinaryService.js';
 import { successResponse, errorResponse } from '../utils/apiResponse.js';
 import mongoose from 'mongoose';
+import cloudinary from '../config/cloudinary.js';
+import { validateDiagnosisImage } from '../utils/diagnosisImage.js';
+
+// Never log provider messages, supplied fields, URLs, credentials or raw AI text.
+const logFailure = (operation, error) => console.error('[aiDiagnosis]', {
+  operation, name: String(error?.name || 'Error').replace(/[^a-zA-Z]/g, '').slice(0, 40),
+  code: typeof error?.code === 'number' ? error.code : undefined,
+  status: Number(error?.status || error?.statusCode) || 500,
+});
+const cleanupAsset = async asset => {
+  if (!asset?.publicId || !asset.url) return;
+  try {
+    // Use the exact provider ID. Never derive it from a basename or guess a folder.
+    const url = new URL(asset.url), cloud = process.env.CLOUDINARY_CLOUD_NAME;
+    const encodedId = asset.publicId.split('/').map(encodeURIComponent).join('/');
+    const suffix = url.pathname.split('/image/upload/')[1]?.replace(/^v[0-9]+\//, '');
+    if (url.protocol !== 'https:' || url.host !== 'res.cloudinary.com' || url.username || url.password ||
+        !cloud || !url.pathname.startsWith('/' + encodeURIComponent(cloud) + '/image/upload/') ||
+        !['png', 'jpg', 'jpeg', 'webp'].some(ext => suffix === encodedId + '.' + ext)) return;
+    const referenced = await AiDiagnosis.exists({ $or: [
+      { 'image.publicId': asset.publicId }, { 'images.publicId': asset.publicId },
+      { 'image.url': asset.url }, { 'images.url': asset.url },
+    ] });
+    if (!referenced) await cloudinary.uploader.destroy(asset.publicId);
+  } catch (error) { logFailure('cleanup: preserved on uncertainty', error); }
+};
+const publicDiagnosis = diagnosis => {
+  const result = diagnosis.toObject(); delete result.rawAiResponse; return result;
+};
 
 // ─── Helper: verify cultivation area ownership ─────────────────────────────────
 
@@ -25,13 +54,30 @@ const verifyCultivationArea = async (cultivationAreaId, userId) => {
 // ─── POST /api/ai-diagnosis ────────────────────────────────────────────────────
 
 export const createDiagnosis = async (req, res) => {
+  // Per-request ledger also owns uploads that finish after a sibling failed/HTTP response ended.
+  const assets = [], cleanups = new Map();
+  let abandoned = false;
+  const cleanup = asset => {
+    if (!cleanups.has(asset.publicId)) cleanups.set(asset.publicId, cleanupAsset(asset));
+    return cleanups.get(asset.publicId);
+  };
+  const abandon = async () => { abandoned = true; await Promise.all(assets.map(cleanup)); };
   try {
     const { cultivationAreaId, cropType, symptomDescription } = req.body;
     const userId = req.user._id;
 
     // Validate cropType
-    if (!cropType || !cropType.trim()) {
-      return errorResponse(res, 'cropType là bắt buộc.', [], 400);
+    if (typeof cropType !== 'string' || !cropType.trim() || cropType.trim().length > 100) {
+      return errorResponse(res, 'Loại cây phải là chuỗi không rỗng, tối đa 100 ký tự.', [], 400);
+    }
+
+    // UI uses display labels (including Other), not the area's internal crop enum.
+    // Bound free-text labels to 100 characters; symptoms follow the existing 300-character form.
+    if (symptomDescription !== undefined && (typeof symptomDescription !== 'string' || symptomDescription.trim().length > 300)) {
+      return errorResponse(res, 'symptomDescription: maximum 300 characters.', [], 400, 'INVALID_INPUT');
+    }
+    if (cultivationAreaId !== undefined && typeof cultivationAreaId !== 'string') {
+      return errorResponse(res, 'Invalid cultivation area.', [], 400, 'INVALID_INPUT');
     }
 
     // Handle both req.files.images and req.files.image
@@ -57,6 +103,8 @@ export const createDiagnosis = async (req, res) => {
       if (!ALLOWED_MIME_TYPES.includes(f.mimetype)) {
         return errorResponse(res, 'Định dạng ảnh không hợp lệ. Vui lòng dùng JPG, PNG hoặc WEBP.', [], 400);
       }
+      const imageError = await validateDiagnosisImage(f);
+      if (imageError) return errorResponse(res, imageError, [], 400, 'INVALID_IMAGE');
     }
 
     // Verify cultivation area ownership if provided
@@ -75,17 +123,19 @@ export const createDiagnosis = async (req, res) => {
           const uploadResult = await uploadImageBuffer(f.buffer, {
             folder: `${process.env.CLOUDINARY_FOLDER || 'nongtro-ai'}/ai-diagnosis`,
           });
-          return {
-            url: uploadResult.secureUrl,
-            publicId: uploadResult.publicId,
+          const asset = {
+            url: uploadResult.secureUrl, publicId: uploadResult.publicId,
             originalName: f.originalname || uploadResult.originalFilename,
-            size: uploadResult.bytes,
-            mimeType: f.mimetype || uploadResult.format,
+            size: uploadResult.bytes, mimeType: f.mimetype,
           };
+          assets.push(asset);
+          if (abandoned) await cleanup(asset);
+          return asset;
         })
       );
     } catch (uploadErr) {
-      console.error('[aiDiagnosis] Cloudinary upload error:', uploadErr.message);
+      await abandon();
+      logFailure('upload', uploadErr);
       return errorResponse(res, 'Không thể tải ảnh lên hệ thống lưu trữ. Vui lòng thử lại.', [], 500);
     }
 
@@ -115,10 +165,12 @@ export const createDiagnosis = async (req, res) => {
     return successResponse(
       res,
       'Chẩn đoán AI Vision thành công.',
-      diagnosis,
+      publicDiagnosis(diagnosis),
       201
     );
   } catch (err) {
+    await abandon();
+    logFailure('create', err);
     const status = err.status || err.statusCode || 500;
     const code = err.code || '';
 
@@ -127,6 +179,7 @@ export const createDiagnosis = async (req, res) => {
 
     // Bảng phân loại lỗi theo code chuẩn hóa
     const errorMap = {
+      AI_INVALID_RESPONSE: { status: 502, message: 'Dữ liệu AI không hợp lệ. Vui lòng thử lại.' },
       INVALID_IMAGE: {
         status: 400,
         message: 'Ảnh không hợp lệ hoặc không đọc được. Vui lòng đảm bảo ảnh rõ nét và đúng định dạng (JPG, PNG, WEBP).',
@@ -196,7 +249,8 @@ export const getDiagnoses = async (req, res) => {
       },
     });
   } catch (err) {
-    return errorResponse(res, err.message || 'Lỗi server.', [], 500);
+    logFailure('read/archive', err);
+    return errorResponse(res, 'Không thể xử lý yêu cầu. Vui lòng thử lại.', [], 500, 'INTERNAL_ERROR');
   }
 };
 
@@ -204,10 +258,11 @@ export const getDiagnoses = async (req, res) => {
 
 export const getDiagnosisById = async (req, res) => {
   try {
+    if (!mongoose.isObjectIdOrHexString(req.params.id)) return errorResponse(res, 'Invalid diagnosis id.', [], 400, 'INVALID_INPUT');
     const diagnosis = await AiDiagnosis.findById(req.params.id).populate(
       'cultivationArea',
       'name location'
-    );
+    ).select('-rawAiResponse');
 
     if (!diagnosis || diagnosis.archivedAt) {
       return errorResponse(res, 'Không tìm thấy kết quả chẩn đoán.', [], 404);
@@ -219,7 +274,8 @@ export const getDiagnosisById = async (req, res) => {
 
     return successResponse(res, 'Lấy chi tiết chẩn đoán thành công.', diagnosis);
   } catch (err) {
-    return errorResponse(res, err.message || 'Lỗi server.', [], 500);
+    logFailure('read/archive', err);
+    return errorResponse(res, 'Không thể xử lý yêu cầu. Vui lòng thử lại.', [], 500, 'INTERNAL_ERROR');
   }
 };
 
@@ -227,6 +283,7 @@ export const getDiagnosisById = async (req, res) => {
 
 export const deleteDiagnosis = async (req, res) => {
   try {
+    if (!mongoose.isObjectIdOrHexString(req.params.id)) return errorResponse(res, 'Invalid diagnosis id.', [], 400, 'INVALID_INPUT');
     const diagnosis = await AiDiagnosis.findById(req.params.id);
 
     if (!diagnosis || diagnosis.archivedAt) {
@@ -237,12 +294,13 @@ export const deleteDiagnosis = async (req, res) => {
       return errorResponse(res, 'Bạn không có quyền xóa kết quả này.', [], 403);
     }
 
-    diagnosis.archivedAt = new Date();
-    await diagnosis.save();
+    // Update only the archive marker; legacy malformed result fields must remain readable/archivable.
+    await AiDiagnosis.updateOne({ _id: diagnosis._id, user: req.user._id, archivedAt: null }, { $set: { archivedAt: new Date() } });
 
     return successResponse(res, 'Đã lưu trữ kết quả chẩn đoán thành công.');
   } catch (err) {
-    return errorResponse(res, err.message || 'Lỗi server.', [], 500);
+    logFailure('read/archive', err);
+    return errorResponse(res, 'Không thể xử lý yêu cầu. Vui lòng thử lại.', [], 500, 'INTERNAL_ERROR');
   }
 };
 

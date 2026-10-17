@@ -45,7 +45,7 @@ class AiModelManager {
         // Lọc các model hợp lệ
         const validModels = rawModels.filter(m => {
           const name = (m.name || '').toLowerCase();
-          
+
           // Phải hỗ trợ generateContent
           const actions = m.supportedActions || [];
           if (!actions.includes('generateContent')) return false;
@@ -77,25 +77,25 @@ class AiModelManager {
 
         this.availableModels = modelNames;
         this.lastFetchTime = Date.now();
-        
+
         console.log(`[ModelManager] Available models: ${this.availableModels.join(', ')}`);
-        
+
         return this.availableModels;
       } catch (error) {
         attempt++;
         const errCode = error.status ?? error.statusCode ?? error.code;
         const msg = (error.message || '').toUpperCase();
-        
-        const isRetryable = 
-          errCode === 429 || errCode === 503 || 
+
+        const isRetryable =
+          errCode === 429 || errCode === 503 ||
           msg.includes('ETIMEDOUT') || msg.includes('ECONNRESET');
 
         if (attempt < maxAttempts && isRetryable) {
           const backoff = Math.pow(2, attempt) * 1000;
-          console.warn(`[ModelManager] Fetch failed (${errCode || msg}). Retrying in ${backoff}ms...`);
+          console.warn(`[ModelManager] Fetch failed (${Number(errCode) || 'unknown'}). Retrying in ${backoff}ms...`);
           await new Promise(resolve => setTimeout(resolve, backoff));
         } else {
-          console.error(`[ModelManager] Error fetching models:`, error.message);
+          console.error(`[ModelManager] Error fetching models:`, { status: Number(errCode) || 500, attempt });
           // Fallback tĩnh nếu gọi API list lỗi
           if (this.availableModels.length === 0) {
             this.availableModels = ['gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.0-flash'];

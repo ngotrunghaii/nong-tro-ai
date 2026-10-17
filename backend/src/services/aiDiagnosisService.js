@@ -1,8 +1,7 @@
+import { validDiagnosisResult } from '../utils/diagnosisResult.js';
 import { GoogleGenAI } from '@google/genai';
 import { aiModelManager } from './aiModelManager.js';
 
-const DISCLAIMER =
-  'Kết quả chỉ mang tính tham khảo, không thay thế tư vấn chuyên gia nông nghiệp.';
 
 // Lỗi từ Gemini báo model bị quá tải — chuyển sang model khác ngay
 const OVERLOAD_CODES = [429, 500, 503, 504];
@@ -46,11 +45,11 @@ const extractJsonFromText = (text) => {
 const buildPrompt = (cropType, symptomDescription, weatherContext, areaContext, imageCount = 1) => {
   const weatherInfo = weatherContext ? `\nThời tiết: ${JSON.stringify(weatherContext)}` : '';
   const areaInfo = areaContext ? `\nKhu canh tác: ${areaContext}` : '';
-  const symptomWarning = !symptomDescription 
-    ? `\nLƯU Ý: Người dùng không cung cấp mô tả triệu chứng, hãy cực kỳ cẩn trọng khi phân tích ảnh.` 
+  const symptomWarning = !symptomDescription
+    ? `\nLƯU Ý: Người dùng không cung cấp mô tả triệu chứng, hãy cực kỳ cẩn trọng khi phân tích ảnh.`
     : '';
-  const imageNote = imageCount > 1 
-    ? `\nLƯU Ý: Người dùng đã cung cấp ${imageCount} ảnh của cùng một cây/khu vực (ảnh toàn cây, cận cảnh vùng bệnh, mặt dưới lá...). Hãy tổng hợp và so sánh các ảnh để phân tích chính xác hơn.` 
+  const imageNote = imageCount > 1
+    ? `\nLƯU Ý: Người dùng đã cung cấp ${imageCount} ảnh của cùng một cây/khu vực (ảnh toàn cây, cận cảnh vùng bệnh, mặt dưới lá...). Hãy tổng hợp và so sánh các ảnh để phân tích chính xác hơn.`
     : '';
 
   return `Bạn là trợ lý AI hỗ trợ nông nghiệp cho nông dân Việt Nam. Hãy phân tích ảnh cây trồng một cách thận trọng.
@@ -124,97 +123,53 @@ const callGeminiOnce = async (ai, modelName, prompt, images) => {
   });
 
   const rawText = response.text ?? '';
-  const parsed = extractJsonFromText(rawText);
-
-  if (!parsed.disclaimer) parsed.disclaimer = DISCLAIMER;
-  if (!['low', 'medium', 'high'].includes(parsed.severity)) parsed.severity = 'medium';
-
-  // Giới hạn độ dài mảng
-  if (Array.isArray(parsed.recommendations)) parsed.recommendations = parsed.recommendations.slice(0, 4);
-  if (Array.isArray(parsed.diseaseCandidates)) parsed.diseaseCandidates = parsed.diseaseCandidates.slice(0, 3);
-  if (Array.isArray(parsed.observations)) parsed.observations = parsed.observations.slice(0, 4);
-  if (Array.isArray(parsed.preventionTips)) parsed.preventionTips = parsed.preventionTips.slice(0, 3);
+  let parsed;
+  try { parsed = extractJsonFromText(rawText); } catch { throw createAiError('AI_INVALID_RESPONSE', 'Invalid AI response', 502); }
+  if (!validDiagnosisResult(parsed)) throw createAiError('AI_INVALID_RESPONSE', 'Invalid AI response', 502);
 
   return { parsed, rawText };
 };
 
 // ─── Try models with total timeout and per-model retry ────────────────────────
 
-const tryModelsWithTimeout = (ai, models, prompt, images) => {
-  return new Promise((resolve, reject) => {
-    let timeoutHandle;
-    const timeoutErr = createAiError(
-      'AI_TIMEOUT',
-      'Hệ thống AI phản hồi quá lâu. Vui lòng thử lại sau.',
-      503
-    );
-
-    timeoutHandle = setTimeout(() => {
-      reject(timeoutErr);
-    }, AI_TOTAL_TIMEOUT_MS);
-
-    /**
-     * Thử model tại index, với retry tối đa MAX_RETRY_COUNT lần cho lỗi timeout/503.
-     */
-    const tryNext = async (index, lastErr = null) => {
-      if (index >= models.length) {
-        clearTimeout(timeoutHandle);
-        reject(
-          lastErr ||
-            createAiError(
-              'AI_UNAVAILABLE',
-              'Hệ thống AI hiện đang quá tải hoặc không có model khả dụng.',
-              503
-            )
-        );
-        return;
-      }
-
-      const modelName = models[index];
-      let attempt = 0;
-
-      while (attempt <= MAX_RETRY_COUNT) {
+const tryModelsWithTimeout = (ai, models, prompt, images) => new Promise((resolve, reject) => {
+  let settled = false, retryTimer, wakeRetry;
+  const finish = (error, result) => {
+    if (settled) return;
+    settled = true;
+    clearTimeout(timeout);
+    clearTimeout(retryTimer);
+    wakeRetry?.();
+    if (error) reject(error); else resolve(result);
+  };
+  const timeout = setTimeout(() => finish(createAiError('AI_TIMEOUT', 'AI timeout', 503)), AI_TOTAL_TIMEOUT_MS);
+  (async () => {
+    let lastError = createAiError('AI_UNAVAILABLE', 'AI unavailable', 503);
+    for (const modelName of models) {
+      for (let attempt = 0; attempt <= MAX_RETRY_COUNT && !settled; attempt++) {
         try {
           const result = await callGeminiOnce(ai, modelName, prompt, images);
-          clearTimeout(timeoutHandle);
-          console.log(`[ModelManager] Selected: ${modelName}`);
-          resolve({ ...result, modelName });
+          if (settled) return;
+          finish(null, { ...result, modelName });
           return;
         } catch (err) {
-          const overloaded = isOverloadError(err);
-          const errCode = err.status ?? err.statusCode ?? 500;
-          err.status = errCode;
-
-          // Lỗi 429 (rate limit) — không retry, chuyển model ngay
-          if (errCode === 429) {
-            console.warn(`[aiDiagnosis] ${modelName} rate limited [429]. Switching to next model.`);
-            aiModelManager.markModelFailed(modelName, 429);
-            await tryNext(index + 1, createAiError('AI_RATE_LIMIT', 'AI_RATE_LIMIT', 429));
-            return;
-          }
-
-          console.warn(
-            `[aiDiagnosis] ${modelName} failed [${errCode}]${overloaded ? ' (overloaded)' : ''} attempt=${attempt + 1}.`
-          );
-
-          // Retry cho lỗi 503 / timeout
-          if (overloaded && attempt < MAX_RETRY_COUNT) {
-            const delay = (attempt + 1) * 2000; // 2s, 4s
-            console.log(`[aiDiagnosis] Retrying ${modelName} in ${delay}ms...`);
-            await new Promise((r) => setTimeout(r, delay));
-            attempt++;
-          } else {
-            aiModelManager.markModelFailed(modelName, errCode);
-            await tryNext(index + 1, err);
-            return;
-          }
+          if (settled) return;
+          if (err.code === 'AI_INVALID_RESPONSE') { finish(err); return; }
+          const status = Number(err.status ?? err.statusCode ?? 500);
+          lastError = createAiError(status === 429 ? 'AI_RATE_LIMIT' : 'AI_UNAVAILABLE', 'AI provider unavailable', status === 429 ? 429 : 503);
+          // No provider message, response text, key or prompt in logs.
+          console.warn('[aiDiagnosis] provider failure', { status, attempt: attempt + 1 });
+          if (status !== 429 && isOverloadError(err) && attempt < MAX_RETRY_COUNT) {
+            await new Promise(resolve => { wakeRetry = resolve; retryTimer = setTimeout(resolve, (attempt + 1) * 2000); });
+            wakeRetry = null;
+          } else { aiModelManager.markModelFailed(modelName, status); break; }
         }
       }
-    };
-
-    tryNext(0);
-  });
-};
+      if (settled) return;
+    }
+    finish(lastError);
+  })().catch(() => finish(createAiError('AI_UNAVAILABLE', 'AI unavailable', 503)));
+});
 
 // ─── Main Service Function ─────────────────────────────────────────────────────
 
@@ -252,10 +207,10 @@ export const analyzePlantDiseaseWithGemini = async ({
     imagesData = await Promise.all(urlsToProcess.map(async (url) => {
       const imageResponse = await fetch(url);
       if (!imageResponse.ok) throw new Error(`Image fetch HTTP ${imageResponse.status}`);
-      
+
       const contentLength = Number(imageResponse.headers.get('content-length') || 0);
       totalContentLength += contentLength;
-      
+
       const imageBuffer = await imageResponse.arrayBuffer();
       const base64Image = Buffer.from(imageBuffer).toString('base64');
 
@@ -263,11 +218,11 @@ export const analyzePlantDiseaseWithGemini = async ({
       let mimeType = 'image/jpeg';
       if (urlLower.includes('.png')) mimeType = 'image/png';
       else if (urlLower.includes('.webp')) mimeType = 'image/webp';
-      
+
       return { mimeType, data: base64Image, contentLength };
     }));
   } catch (fetchErr) {
-    console.error(`[aiDiagnosis] Image fetch failed: ${fetchErr.message}`);
+    console.error('[aiDiagnosis] image fetch failed', { name: fetchErr.name });
     throw createAiError('INVALID_IMAGE', 'Không thể tải ảnh từ URL lưu trữ để phân tích.', 400);
   }
 
@@ -286,21 +241,7 @@ export const analyzePlantDiseaseWithGemini = async ({
       parsed.mainDiagnosis = parsed.mainDiagnosis || "Không đủ dữ liệu để kết luận";
     }
 
-    const hasCandidates = parsed.diseaseCandidates && parsed.diseaseCandidates.length > 0;
-    const hasObservations = parsed.observations && parsed.observations.length > 0;
-
-    if (parsed.confidence > 0 && parsed.mainDiagnosis && (hasCandidates || hasObservations)) {
-      console.log(`[aiDiagnosis] Success with model: ${modelName}`);
-      return {
-        result: parsed,
-        source: 'ai-vision',
-        aiModel: modelName,
-        rawAiResponse: { rawText },
-      };
-    } else {
-      console.warn(`[aiDiagnosis] Model returned vague data.`);
-      throw createAiError('AI_UNAVAILABLE', 'Không đủ dữ liệu nhận diện từ AI.', 400);
-    }
+    return { result: parsed, source: 'ai-vision', aiModel: modelName, rawAiResponse: { rawText } };
   } catch (err) {
     const status = err.status || 500;
     // Không log message kỹ thuật — log code thay thế
@@ -338,7 +279,7 @@ export const checkAiHealth = async () => {
       message: 'AI Vision đang khả dụng.',
     };
   } catch (err) {
-    console.error('[checkAiHealth] Lỗi khi kiểm tra model:', err.message);
+    console.error('[checkAiHealth] model discovery failed', { name: err.name });
     return {
       available: false,
       model: null,

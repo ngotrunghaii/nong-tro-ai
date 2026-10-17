@@ -8,12 +8,17 @@ import apiClient from './apiClient';
  * @param {number}   maxRetry - Số lần retry tối đa (mặc định 2)
  * @param {number}   delay    - Delay giữa các lần retry (ms, mặc định 2000)
  */
-const withRetry = async (fn, maxRetry = 2, delay = 2000) => {
+const withRetry = async (fn, maxRetry = 2, delay = 2000, options = {}) => {
+  const assertCurrent = () => {
+    if (options.signal?.aborted || options.isCurrent?.() === false) throw new DOMException('Superseded diagnosis request', 'AbortError');
+  };
   let lastError;
   for (let attempt = 0; attempt <= maxRetry; attempt++) {
+    assertCurrent();
     try {
       return await fn();
     } catch (err) {
+      assertCurrent();
       lastError = err;
       const status = err?.response?.status;
       const isTimeout = err?.code === 'ECONNABORTED' || err?.message?.includes('timeout');
@@ -22,7 +27,13 @@ const withRetry = async (fn, maxRetry = 2, delay = 2000) => {
       if (isRetryable && attempt < maxRetry) {
         const waitMs = (attempt + 1) * delay;
         console.warn(`[aiDiagnosisService] Retrying in ${waitMs}ms (attempt ${attempt + 1}/${maxRetry})...`);
-        await new Promise((resolve) => setTimeout(resolve, waitMs));
+        await new Promise((resolve, reject) => {
+          const finish = () => { options.signal?.removeEventListener('abort', abort); resolve(); };
+          const timer = setTimeout(finish, waitMs);
+          const abort = () => { clearTimeout(timer); options.signal?.removeEventListener('abort', abort); reject(new DOMException('Superseded diagnosis request', 'AbortError')); };
+          options.signal?.addEventListener('abort', abort, { once: true });
+          if (options.signal?.aborted) abort();
+        });
       } else {
         break;
       }
@@ -37,7 +48,7 @@ const withRetry = async (fn, maxRetry = 2, delay = 2000) => {
  *
  * @param {FormData} formData - multipart/form-data gồm image, cropType, cultivationAreaId, symptomDescription
  */
-export const createAiDiagnosis = async (formData) => {
+export const createAiDiagnosis = async (formData, options = {}) => {
   return withRetry(
     () =>
       apiClient.post('/ai-diagnosis', formData, {
@@ -45,7 +56,8 @@ export const createAiDiagnosis = async (formData) => {
         timeout: 45000, // 45s — đủ cho Gemini xử lý + upload ảnh + 2 retry
       }),
     2,
-    2000
+    2000,
+    options
   );
 };
 

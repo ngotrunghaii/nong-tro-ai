@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import {
   Camera,
   Upload,
@@ -23,9 +23,12 @@ import {
   Trash2,
   Calendar,
 } from 'lucide-react';
+import { useAuth } from '../contexts/AuthContext';
+import { displayDiagnosis, validDiagnosisResult } from '../utils/diagnosisResult';
 import apiClient from '../services/apiClient';
 import { createAiDiagnosis, getAiDiagnoses, checkAiHealth, deleteAiDiagnosis } from '../services/aiDiagnosisService';
 import { useNetworkStatus } from '../hooks/useNetworkStatus';
+import { checkImageFile, createDiagnosisPreview } from '../utils/diagnosisImage';
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 
@@ -38,9 +41,6 @@ const CROP_OPTIONS = [
   'Rau màu',
   'Khác',
 ];
-
-const ALLOWED_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
-const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -98,7 +98,10 @@ export default function AIDiagnosisPage() {
   const [imageFiles, setImageFiles] = useState([]);
   const [imagePreviewUrls, setImagePreviewUrls] = useState([]);
   const [imageError, setImageError] = useState('');
+  const [isCheckingImages, setIsCheckingImages] = useState(false);
   const fileInputRef = useRef(null);
+  const imageValidationRef = useRef(null);
+  const acceptedImagesRef = useRef({ files: [], urls: [] });
 
   // ── Data state
   const [areas, setAreas] = useState([]);
@@ -126,112 +129,140 @@ export default function AIDiagnosisPage() {
   const [aiHealth, setAiHealth] = useState(null);
   const [checkingHealth, setCheckingHealth] = useState(false);
 
-  const fetchHealth = async () => {
-    setCheckingHealth(true);
-    try {
-      const res = await checkAiHealth();
-      setAiHealth(res.data || { available: false });
-    } catch {
-      setAiHealth({ available: false, reason: 'Không thể kết nối đến server kiểm tra trạng thái.' });
-    } finally {
-      setCheckingHealth(false);
-    }
+  const { user, token, sessionRevision } = useAuth();
+  const sessionKey = JSON.stringify([user?._id, token, sessionRevision]);
+  const sessionRef = useRef(sessionKey);
+  sessionRef.current = sessionKey;
+  const mountedRef = useRef(false);
+  const sequences = useRef({ analyze: 0, archive: 0, history: 0, areas: 0, health: 0, image: 0 });
+  const analyzeLock = useRef(null), archiveLock = useRef(null), retryAbort = useRef(null);
+  const selectedDiagnosisRef = useRef(selectedDiagnosis);
+  selectedDiagnosisRef.current = selectedDiagnosis;
+  const begin = kind => ({ kind, sequence: ++sequences.current[kind], session: sessionRef.current });
+  const current = request => mountedRef.current && request.session === sessionRef.current && sequences.current[request.kind] === request.sequence;
+  const invalidate = () => {
+    Object.keys(sequences.current).forEach(kind => sequences.current[kind]++);
+    clearTimeout(slowTimerRef.current); slowTimerRef.current = null;
+    retryAbort.current?.abort(); retryAbort.current = null;
+    imageValidationRef.current?.abort(); imageValidationRef.current = null;
+    analyzeLock.current = null; archiveLock.current = null;
+    acceptedImagesRef.current.urls.forEach(url => URL.revokeObjectURL(url));
+    acceptedImagesRef.current = { files: [], urls: [] };
   };
+  useLayoutEffect(() => {
+    mountedRef.current = true;
+    invalidate();
+    setSelectedAreaId(''); setSelectedCrop(''); setSymptoms('');
+    setImageFiles([]); setImagePreviewUrls([]); setImageError(''); setIsCheckingImages(false);
+    setDiagnosisResult(null); setDiagnosisSource(null); setDiagnosisImages([]);
+    setIsAnalyzing(false); setAnalyzingTooLong(false); setAnalyzeError(''); setFormErrors({});
+    setHistory([]); setAreas([]); setAiHealth(null); setHistoryLoading(false); setAreasLoading(false); setCheckingHealth(false);
+    setSelectedDiagnosis(null); setIsModalOpen(false); setIsDeleting(false);
+    if (fileInputRef.current) fileInputRef.current.value = '';
+    return () => { mountedRef.current = false; invalidate(); };
+  }, [sessionKey]);
 
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    fetchHealth();
-  }, []);
-
-  // ─── Load khu canh tác ────────────────────────────────────────────────────
-
-  useEffect(() => {
-    const fetchAreas = async () => {
-      try {
-        const res = await apiClient.get('/cultivation-areas', { params: { limit: 100 } });
-        setAreas(res.data?.data?.items || []);
-      } catch {
-        setAreas([]);
-      } finally {
-        setAreasLoading(false);
-      }
-    };
-    fetchAreas();
-  }, []);
-
-  // ─── Load lịch sử chẩn đoán ───────────────────────────────────────────────
-
+  const fetchHealth = async () => {
+    const request = begin('health');
+    setCheckingHealth(true);
+    try { const res = await checkAiHealth(); if (current(request)) setAiHealth(res.data || { available: false }); }
+    catch { if (current(request)) setAiHealth({ available: false }); }
+    finally { if (current(request)) setCheckingHealth(false); }
+  };
   const fetchHistory = async () => {
+    const request = begin('history');
     setHistoryLoading(true);
     try {
       const res = await getAiDiagnoses({ limit: 10 });
-      setHistory(res?.data?.items || []);
-    } catch {
-      setHistory([]);
-    } finally {
-      setHistoryLoading(false);
-    }
+      if (current(request)) setHistory(Array.isArray(res?.data?.items) ? res.data.items.map(displayDiagnosis) : []);
+    } catch { if (current(request)) setHistory([]); }
+    finally { if (current(request)) setHistoryLoading(false); }
   };
-
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    fetchHistory();
-  }, []);
+    if (!token) return;
+    fetchHealth(); fetchHistory();
+    const request = begin('areas');
+    setAreasLoading(true);
+    (async () => {
+      try {
+        const res = await apiClient.get('/cultivation-areas', { params: { limit: 100 } });
+        if (current(request)) setAreas(Array.isArray(res.data?.data?.items) ? res.data.data.items : []);
+      } catch { if (current(request)) setAreas([]); }
+      finally { if (current(request)) setAreasLoading(false); }
+    })();
+    // The session key is the lifetime of every request started by this effect.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessionKey]);
 
-  // ─── Lịch sử / Modal Actions ────────────────────────────────────────────────
-  
-  const openModal = (diagnosis) => {
-    setSelectedDiagnosis(diagnosis);
-    setIsModalOpen(true);
-  };
-
-  const closeModal = () => {
-    setIsModalOpen(false);
-    setSelectedDiagnosis(null);
-  };
-
-  const handleDelete = async (id) => {
+  const openModal = diagnosis => { setSelectedDiagnosis(displayDiagnosis(diagnosis)); setIsModalOpen(true); };
+  const closeModal = () => { setIsModalOpen(false); setSelectedDiagnosis(null); };
+  const handleDelete = async id => {
+    if (archiveLock.current || !mountedRef.current || !id) return;
     if (!window.confirm('Bạn có chắc muốn xóa lịch sử chẩn đoán này không?')) return;
+    const request = { ...begin('archive'), id };
+    archiveLock.current = request;
+    const isCurrentArchive = () => current(request) && archiveLock.current === request && archiveLock.current.id === id;
     setIsDeleting(true);
     try {
       await deleteAiDiagnosis(id);
-      setHistory((prev) => prev.filter((item) => item._id !== id));
-      if (selectedDiagnosis?._id === id) closeModal();
-    } catch (err) {
-      console.error(err);
-      alert('Không thể xóa chẩn đoán. Vui lòng thử lại sau.');
+      if (!isCurrentArchive()) return;
+      sequences.current.history++; setHistoryLoading(false);
+      setHistory(prev => prev.filter(item => item._id !== id));
+      if (selectedDiagnosisRef.current?._id === id) closeModal();
+    } catch {
+      if (isCurrentArchive()) alert('Không thể xóa chẩn đoán. Vui lòng thử lại sau.');
     } finally {
-      setIsDeleting(false);
+      if (isCurrentArchive()) { archiveLock.current = null; setIsDeleting(false); }
     }
   };
 
   // ─── File handling ────────────────────────────────────────────────────────
 
-  const handleFilesSelect = (filesArray) => {
+  const cancelImageCheck = () => {
+    sequences.current.image++;
+    imageValidationRef.current?.abort();
+    imageValidationRef.current = null;
+    setIsCheckingImages(false);
+  };
+
+  const handleFilesSelect = async (filesArray) => {
+    if (isAnalyzing || !filesArray?.length) return;
+    cancelImageCheck();
     setImageError('');
-    if (!filesArray || filesArray.length === 0) return;
-
-    let validFiles = [];
-    for (const file of filesArray) {
-      if (!ALLOWED_TYPES.includes(file.type)) {
-        setImageError('Chỉ hỗ trợ ảnh JPG, PNG hoặc WEBP.');
-        return;
-      }
-      if (file.size > MAX_FILE_SIZE) {
-        setImageError('Mỗi ảnh không được vượt quá 5MB.');
-        return;
-      }
-      validFiles.push(file);
-    }
-
-    if (imageFiles.length + validFiles.length > 3) {
+    if (acceptedImagesRef.current.files.length + filesArray.length > 3) {
       setImageError('Bạn chỉ có thể tải tối đa 3 ảnh cho một lần chẩn đoán.');
       return;
     }
-
-    setImageFiles((prev) => [...prev, ...validFiles]);
-    setImagePreviewUrls((prev) => [...prev, ...validFiles.map(f => URL.createObjectURL(f))]);
-    setFormErrors((prev) => ({ ...prev, image: '' }));
+    const request = begin('image');
+    const controller = new AbortController();
+    imageValidationRef.current = controller;
+    const urls = [];
+    let accepted = false;
+    setIsCheckingImages(true);
+    try {
+      filesArray.forEach(checkImageFile);
+      for (const file of filesArray) urls.push(await createDiagnosisPreview(file, controller.signal));
+      if (!current(request) || controller.signal.aborted) return;
+      const next = {
+        files: [...acceptedImagesRef.current.files, ...filesArray],
+        urls: [...acceptedImagesRef.current.urls, ...urls],
+      };
+      acceptedImagesRef.current = next;
+      setImageFiles(next.files);
+      setImagePreviewUrls(next.urls);
+      setFormErrors((prev) => ({ ...prev, image: '' }));
+      accepted = true;
+    } catch (error) {
+      if (current(request) && !controller.signal.aborted) setImageError(error.message);
+    } finally {
+      if (!accepted) {
+        urls.forEach((url) => URL.revokeObjectURL(url));
+      }
+      if (current(request) && imageValidationRef.current === controller) {
+        imageValidationRef.current = null;
+        setIsCheckingImages(false);
+      }
+    }
   };
 
   const handleFileChange = (e) => {
@@ -253,9 +284,17 @@ export default function AIDiagnosisPage() {
   const handleDragOver = (e) => e.preventDefault();
 
   const handleRemoveImage = (index) => {
-    URL.revokeObjectURL(imagePreviewUrls[index]);
-    setImageFiles((prev) => prev.filter((_, i) => i !== index));
-    setImagePreviewUrls((prev) => prev.filter((_, i) => i !== index));
+    sequences.current.analyze++; analyzeLock.current = null;
+    retryAbort.current?.abort(); clearTimeout(slowTimerRef.current); slowTimerRef.current = null;
+    setIsAnalyzing(false); setAnalyzingTooLong(false); setDiagnosisResult(null); setDiagnosisSource(null); setDiagnosisImages([]);
+    cancelImageCheck();
+    setImageError('');
+    const current = acceptedImagesRef.current;
+    URL.revokeObjectURL(current.urls[index]);
+    const next = { files: current.files.filter((_, i) => i !== index), urls: current.urls.filter((_, i) => i !== index) };
+    acceptedImagesRef.current = next;
+    setImageFiles(next.files);
+    setImagePreviewUrls(next.urls);
   };
 
   // ─── Submit form ──────────────────────────────────────────────────────────
@@ -268,6 +307,7 @@ export default function AIDiagnosisPage() {
   };
 
   const handleSubmit = async () => {
+    if (!mountedRef.current || analyzeLock.current || imageValidationRef.current || isCheckingImages || imageError || isAnalyzing) return;
     setAnalyzeError('');
     const errs = validate();
     if (Object.keys(errs).length > 0) {
@@ -275,6 +315,10 @@ export default function AIDiagnosisPage() {
       return;
     }
     setFormErrors({});
+    const request = begin('analyze');
+    analyzeLock.current = request;
+    const isCurrentSubmit = () => current(request) && analyzeLock.current === request;
+    const retryController = new AbortController(); retryAbort.current = retryController;
 
     const formData = new FormData();
     imageFiles.forEach((file) => formData.append('images', file));
@@ -289,25 +333,30 @@ export default function AIDiagnosisPage() {
     setDiagnosisImages([]);
 
     // Sau 10 giây hiển thị cảnh báo hơi lâu
-    slowTimerRef.current = setTimeout(() => setAnalyzingTooLong(true), 10000);
+    const slowTimer = setTimeout(() => { if (isCurrentSubmit()) setAnalyzingTooLong(true); }, 10000);
+    slowTimerRef.current = slowTimer;
 
     try {
-      const res = await createAiDiagnosis(formData);
+      const res = await createAiDiagnosis(formData, { isCurrent: isCurrentSubmit, signal: retryController.signal });
+      if (!isCurrentSubmit()) return;
       // createAiDiagnosis giờ trả axios response trực tiếp
       // Backend dùng successResponse({ data: diagnosis }) nên
       // axios trả res.data = { success, message, data: diagnosis }
-      const diagnosis = res?.data?.data ?? res?.data ?? res;
+      const rawDiagnosis = res?.data?.data ?? res?.data ?? res;
+      const diagnosis = displayDiagnosis(rawDiagnosis);
 
-      if (diagnosis?.result) {
+      if (rawDiagnosis?.source === 'ai-vision' && validDiagnosisResult(rawDiagnosis.result)) {
         setDiagnosisResult(diagnosis.result);
         setDiagnosisSource(diagnosis.source || 'ai-vision');
         setDiagnosisImages(diagnosis.images || (diagnosis.image ? [diagnosis.image] : []));
         // Thêm vào đầu lịch sử mà không cần reload toàn bộ
-        setHistory((prev) => [diagnosis, ...prev]);
+        sequences.current.history++; setHistoryLoading(false);
+        setHistory((prev) => [diagnosis, ...prev.filter(item => item._id !== diagnosis._id)]);
       } else {
         setAnalyzeError('Kết quả trả về không hợp lệ. Vui lòng thử lại.');
       }
     } catch (err) {
+      if (!isCurrentSubmit()) return;
       // Ưu tiên đọc code chuẩn hóa từ backend
       const code = err?.response?.data?.code || '';
       const backendMessage = err?.response?.data?.message || '';
@@ -322,6 +371,7 @@ export default function AIDiagnosisPage() {
         AI_RATE_LIMIT: '⏳ Dịch vụ AI đang đạt giới hạn sử dụng. Vui lòng thử lại sau vài phút.',
         AI_UNAVAILABLE: '🔄 Dịch vụ AI hiện đang quá tải, vui lòng thử lại sau.',
         AI_TIMEOUT: '⏰ Dịch vụ AI phản hồi quá lâu. Vui lòng thử lại sau.',
+        AI_INVALID_RESPONSE: 'Dữ liệu AI không hợp lệ. Vui lòng thử lại.',
         INVALID_INPUT: 'Dữ liệu gửi lên không hợp lệ. Vui lòng kiểm tra lại.',
         FORBIDDEN: backendMessage || 'Bạn không có quyền thực hiện hành động này.',
       };
@@ -340,10 +390,11 @@ export default function AIDiagnosisPage() {
 
       setAnalyzeError(msg);
     } finally {
-      // Luôn tắt loading dù thành công hay lỗi
-      clearTimeout(slowTimerRef.current);
-      setIsAnalyzing(false);
-      setAnalyzingTooLong(false);
+      clearTimeout(slowTimer);
+      if (isCurrentSubmit()) {
+        slowTimerRef.current = null; analyzeLock.current = null; retryAbort.current = null;
+        setIsAnalyzing(false); setAnalyzingTooLong(false);
+      }
     }
   };
 
@@ -387,8 +438,8 @@ export default function AIDiagnosisPage() {
                   <AlertTriangle size={12} className="shrink-0" /> AI Vision đang quá tải, bạn vẫn có thể gửi ảnh nhưng có thể cần thử lại sau.
                 </div>
               )}
-              <button 
-                onClick={fetchHealth} 
+              <button
+                onClick={fetchHealth}
                 disabled={checkingHealth}
                 title="Kiểm tra lại trạng thái AI"
                 className="p-1 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-md transition-colors disabled:opacity-50"
@@ -446,6 +497,7 @@ export default function AIDiagnosisPage() {
                 accept="image/jpeg,image/jpg,image/png,image/webp"
                 className="hidden"
                 onChange={handleFileChange}
+                disabled={isAnalyzing}
               />
 
               {/* Drop zone (ẩn khi đã chọn đủ 3 ảnh) */}
@@ -455,8 +507,8 @@ export default function AIDiagnosisPage() {
                   onDrop={(e) => isOnline && handleDrop(e)}
                   onDragOver={handleDragOver}
                   className={`w-full border-2 border-dashed rounded-xl transition-colors ${
-                    isOnline 
-                      ? 'bg-emerald-50/30 hover:bg-emerald-50/60 cursor-pointer' 
+                    isOnline
+                      ? 'bg-emerald-50/30 hover:bg-emerald-50/60 cursor-pointer'
                       : 'bg-slate-50 cursor-not-allowed opacity-60'
                   } p-5 sm:p-8 text-center group
                     ${formErrors.image ? 'border-rose-300' : (isOnline ? 'border-emerald-300' : 'border-slate-300')}`}
@@ -469,7 +521,7 @@ export default function AIDiagnosisPage() {
                     <span className="sm:hidden">Chọn ảnh cây trồng</span>
                   </p>
                   <p className="text-xs text-slate-500">
-                    Hỗ trợ JPG, PNG, WEBP — tối đa 5MB
+                    Hỗ trợ JPG, PNG, WEBP — tối đa 5 MiB (5.242.880 byte)
                   </p>
                   {!isOnline && (
                     <p className="text-xs text-rose-500 font-medium mt-2">
@@ -491,8 +543,14 @@ export default function AIDiagnosisPage() {
               )}
 
               {/* Lỗi file */}
+              {isCheckingImages && (
+                <div className="flex items-center gap-2 text-xs text-slate-600" role="status">
+                  <Loader2 size={14} className="animate-spin" /> Đang kiểm tra ảnh...
+                  <button type="button" onClick={cancelImageCheck} className="text-rose-600 underline">Hủy chọn ảnh</button>
+                </div>
+              )}
               {(imageError || formErrors.image) && (
-                <p className="flex items-center gap-1.5 text-xs text-rose-600 font-medium">
+                <p role="alert" className="flex items-center gap-1.5 text-xs text-rose-600 font-medium">
                   <AlertCircle size={13} />
                   {imageError || formErrors.image}
                 </p>
@@ -632,7 +690,7 @@ export default function AIDiagnosisPage() {
               {/* Nút phân tích */}
               <button
                 onClick={handleSubmit}
-                disabled={isAnalyzing || !isOnline}
+                disabled={isAnalyzing || isCheckingImages || Boolean(imageError) || !isOnline}
                 className="w-full flex items-center justify-center gap-2 px-5 py-3 bg-emerald-600 text-white rounded-xl text-sm font-semibold hover:bg-emerald-700 transition-colors shadow-sm disabled:opacity-70 disabled:cursor-not-allowed min-h-[48px]"
               >
                 {isAnalyzing ? (
@@ -687,7 +745,7 @@ export default function AIDiagnosisPage() {
                       ? 'bg-emerald-100 text-emerald-700'
                       : 'bg-slate-100 text-slate-600'}`}
                   >
-                    {diagnosisSource === 'ai-vision' ? '✦ AI Vision' : '⚡ AI tạm thời không khả dụng'}
+                    {diagnosisSource === 'ai-vision' ? '✦ AI Vision' : '⚡ Dữ liệu chẩn đoán không hợp lệ'}
                   </span>
                 )}
               </div>
@@ -733,7 +791,7 @@ export default function AIDiagnosisPage() {
                       <AlertTriangle size={16} className="text-amber-500 shrink-0 mt-0.5" />
                       <div>
                         <p className="text-xs font-bold text-amber-800 mb-0.5">
-                          AI tạm thời không khả dụng
+                          Dữ liệu chẩn đoán không hợp lệ
                         </p>
                         <p className="text-xs text-amber-700 leading-relaxed">
                           Dịch vụ chẩn đoán AI đang quá tải hoặc phản hồi chậm. Vui lòng thử lại sau vài phút.
@@ -974,7 +1032,7 @@ export default function AIDiagnosisPage() {
                     <td className="px-6 py-4 text-slate-700 font-medium max-w-[180px]">
                       <span className="line-clamp-2">
                         {item.source === 'ai-unavailable' ? (
-                          <span className="text-slate-500 italic text-xs">AI tạm thời không khả dụng</span>
+                          <span className="text-slate-500 italic text-xs">Dữ liệu chẩn đoán không hợp lệ</span>
                         ) : (
                           item.result?.mainDiagnosis || item.mainDiagnosis || '—'
                         )}
@@ -1135,7 +1193,7 @@ export default function AIDiagnosisPage() {
                     <div>
                       <h4 className="text-sm font-bold text-amber-800 mb-1">AI Vision chưa thể chẩn đoán chính xác ảnh này</h4>
                       <p className="text-xs text-amber-700 leading-relaxed">
-                        Hệ thống AI hiện đang quá tải hoặc hình ảnh cung cấp chưa đủ rõ ràng để phân tích.
+                        Dữ liệu lịch sử không hợp lệ hoặc không phải kết quả AI thành công. Vui lòng phân tích lại.
                       </p>
                       <ul className="mt-3 space-y-1 text-xs text-amber-700 list-disc list-inside">
                         <li>Hãy thử lại sau ít phút.</li>

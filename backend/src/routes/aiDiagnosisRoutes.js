@@ -14,6 +14,9 @@ const router = express.Router();
 
 const aiLimiter = rateLimit({
   windowMs: 60 * 60 * 1000, // 1 giờ
+  keyGenerator: req => String(req.user._id),
+  standardHeaders: true,
+  legacyHeaders: false,
   max: 10, // Tối đa 10 lần chẩn đoán/giờ
   message: { success: false, message: 'Bạn đã đạt giới hạn gọi AI. Vui lòng thử lại sau 1 giờ.' },
 });
