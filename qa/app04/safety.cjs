@@ -1,5 +1,5 @@
 'use strict';
-const g = require('../independent-codex/safety.cjs');
+const g = require('../registration-fix/safety.cjs');
 const fs = require('node:fs'), path = require('node:path');
 g.work = __dirname;
 fs.mkdirSync(path.join(g.work, 'runtime'), { recursive: true });

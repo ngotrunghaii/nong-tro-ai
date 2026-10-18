@@ -1,3 +1,4 @@
+import { supportedImageMime } from './supportedImageMime.js';
 ﻿import sharp from 'sharp';
 import User from '../models/User.js';
 import { deleteImageByPublicId } from '../services/cloudinaryService.js';
@@ -8,6 +9,7 @@ const escapeRegExp = value => [...value].map(char => (char.charCodeAt(0) === 92 
 
 export const isDecodableAvatar = async buffer => {
   if (!Buffer.isBuffer(buffer) || !buffer.length || buffer.length > MAX_AVATAR_BYTES) return false;
+  if (!supportedImageMime(buffer)) return false;
   try {
     const image = sharp(buffer, { failOn: 'warning' });
     const metadata = await image.metadata();

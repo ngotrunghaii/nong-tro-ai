@@ -12,6 +12,7 @@ const allowedMimes = ['image/jpeg', 'image/png', 'image/webp'];
 const profileUpload = multer({
   storage: multer.memoryStorage(),
   limits: {
+  fieldNameSize: 100, fieldNestingDepth: 8, fieldArrayIndexLimit: 1000,
     fileSize: MAX_AVATAR_BYTES + 1, // Multer flags the stream at >= limit; allow the inclusive 5 MiB boundary.
     files: 1,
   },
@@ -49,6 +50,9 @@ const handleProfileUpload = (req, res, next) => {
           message: 'Lỗi tải lên tệp: ' + err.message,
           errors: null,
         });
+      }
+      if (/^(Unexpected end of (?:form|file)|Malformed part header)$/.test(err.message)) {
+        return res.status(400).json({ success: false, message: 'Invalid multipart input.', errors: null });
       }
       return next(err);
     }

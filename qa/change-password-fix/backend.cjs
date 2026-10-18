@@ -31,7 +31,7 @@ module.exports=async()=>{
  s.change=(body,token,raw=false)=>s.request('PATCH','/api/auth/change-password',body,token,raw);
  s.accounts={};
  for(const kind of ['farmer','admin','locked'])s.accounts[kind]=await s.User.create({...s.user(kind==='admin'?'admin':'farmer'),email:kind+'@codex-qa.invalid',password:s.password,isActive:kind!=='locked'});
- await s.User.updateOne({_id:s.accounts.farmer._id},{$set:{resetPasswordToken:'qa-reset-hash',resetPasswordExpire:new Date(),resetOtpHash:'qa-otp-hash',resetOtpExpire:new Date(),resetOtpAttempts:2,resetOtpLastSentAt:new Date()}});
+ await s.User.updateOne({_id:s.accounts.farmer._id},{$set:{resetPasswordState:'pending',resetPasswordToken:'qa-reset-hash',resetPasswordExpire:new Date(),resetOtpHash:'qa-otp-hash',resetOtpExpire:new Date(),resetOtpAttempts:2,resetOtpLastSentAt:new Date()}});
  const loginLayer=s.router.stack.find(l=>l.route?.path==='/login').route.stack.at(-1),loginController=loginLayer.handle;
  loginLayer.handle=(req,res,next)=>{s.controllerCalls++;return loginController(req,res,next);};
  const changeLayer=s.router.stack.find(l=>l.route?.path==='/change-password').route.stack.at(-1),changeController=changeLayer.handle;

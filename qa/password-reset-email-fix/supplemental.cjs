@@ -89,7 +89,7 @@ module.exports=async()=>{
       const leaks = [];
       for (const r of responses) {
         const text = JSON.stringify(r.body);
-        if (/CastError|ValidationError|VersionError|TypeError|MongoServerError|QA_SMTP_FAILURE|stack|resetPasswordToken|resetPasswordExpire|resetOtpHash|"password"|"authVersion"/.test(text)) leaks.push(r.case);
+        if (/CastError|ValidationError|VersionError|TypeError|MongoServerError|QA_SMTP_FAILURE|stack|resetPasswordToken|resetPasswordExpire|resetPasswordState|resetOtpHash|"password"|"authVersion"/.test(text)) leaks.push(r.case);
       }
       s.observe({ scanned: responses.length, leaks, rawResetUrls: false, privateErrorLogCount: s.appLogs.filter(x => x.level === 'error').length, privateLogsExposedByDeployment: 'NOT VERIFIED' });
       s.assert.deepEqual(leaks, []);

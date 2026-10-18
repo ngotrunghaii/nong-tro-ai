@@ -46,7 +46,7 @@ module.exports=async function startBackend(){
   s.accounts[kind]=await s.User.create({...s.user(kind==='admin'?'admin':'farmer'),email:kind+'@codex-qa.invalid',password:s.password,isActive:kind!=='locked'});
  }
  await s.User.updateOne({_id:s.accounts.farmer._id},{$set:{
-  resetPasswordToken:'qa-reset-hash',resetPasswordExpire:new Date(),resetOtpHash:'qa-otp-hash',
+  resetPasswordState:'pending',resetPasswordToken:'qa-reset-hash',resetPasswordExpire:new Date(),resetOtpHash:'qa-otp-hash',
   resetOtpExpire:new Date(),resetOtpAttempts:2,resetOtpLastSentAt:new Date()}});
  s.audit.environment={mongoHost:u.hostname,mongoPort,dbName:s.mongoose.connection.name,
   backendHost:'127.0.0.1',backendPort:s.backendPort,downloadDisabled:true,applicationImportedAfterChecks:true,

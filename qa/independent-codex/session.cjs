@@ -38,6 +38,6 @@ s.login=async(email='farmer@codex-qa.invalid')=>{
  s.assert.equal(r.status,200);return r.data.data;
 };
 s.user=role=>({fullName:'Codex QA '+role,email:role+'@codex-qa.invalid',role});
-s.sensitiveFields=['password','resetPasswordToken','resetPasswordExpire','resetOtpHash','resetOtpExpire','resetOtpAttempts','resetOtpLastSentAt'];
+s.sensitiveFields=['resetPasswordState','password','resetPasswordToken','resetPasswordExpire','resetOtpHash','resetOtpExpire','resetOtpAttempts','resetOtpLastSentAt'];
 module.exports=s;
 

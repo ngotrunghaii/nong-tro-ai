@@ -12,6 +12,7 @@ module.exports = async () => {
     FRONTEND_URL: 'http://127.0.0.1:5173',
   });
   s.mailbox = []; s.mailAttempts = []; s.appLogs = []; s.mailMode = null; s.mailTransportCalls = 0; s.qaTokens = new Set();
+  if (s.realSmtp) { await s.realSmtp.install(); } else {
   s.br('nodemailer').createTransport = () => {
     s.mailTransportCalls++;
     return {
@@ -34,10 +35,11 @@ module.exports = async () => {
       }
     };
   };
+  }
   for (const method of ['log', 'error']) {
     const original = console[method];
     console[method] = (...args) => {
-      if (/^Reset password email sent|^Lỗi khi gửi email đặt lại mật khẩu/.test(String(args[0]))) {
+      if (/^Reset email |^Reset password email sent|^Lỗi khi gửi email đặt lại mật khẩu/.test(String(args[0]))) {
         s.appLogs.push({ case: s.current?.id, level: method, message: args.map(String).join(' ') });
       }
       original.apply(console, args);
@@ -84,6 +86,7 @@ module.exports = async () => {
   app.use(notFound);
   app.use(errorMiddleware);
   s.server = await new Promise(r => { const server = app.listen(0, '127.0.0.1', () => r(server)); });
+  if (s.realSmtp) { const close=s.server.close.bind(s.server); s.server.close=callback=>{s.realSmtp.stop().then(()=>close(callback));return s.server;}; }
   s.backendPort = s.server.address().port;
   s.assert.notEqual(s.backendPort, 5000);
   s.ports.add(s.backendPort);
@@ -139,7 +142,7 @@ module.exports = async () => {
     originalAuthRouter: true,
     originalUserModel: true,
     originalEmailService: true,
-    emailBoundary: 'nodemailer.createTransport/sendMail memory transport only',
+    emailBoundary: s.realSmtp ? 'Real Nodemailer ESM sendMail + native loopback SMTP, AUTH/MIME/envelope observed' : 'nodemailer.createTransport/sendMail memory transport only',
     bodyLimit: '100kb',
     fullAppImported: false,
     downloadDisabled: true,

@@ -17,6 +17,7 @@ const fileFilter = (req, file, cb) => {
 const upload = multer({
   storage,
   limits: {
+  fieldNameSize: 100, fieldNestingDepth: 8, fieldArrayIndexLimit: 1000,
     fileSize: 5 * 1024 * 1024, // 5MB
   },
   fileFilter,
@@ -67,6 +68,7 @@ export const uploadFarmingLogImages = (req, res, next) => {
 // Busboy emits LIMIT_FILE_SIZE at the configured limit, so reserve one byte.
 // Controller/decoder enforce the inclusive 5 MiB boundary. Other upload flows retain their configuration.
 const aiUpload = multer({ storage, fileFilter, limits: {
+  fieldNameSize: 100, fieldNestingDepth: 8, fieldArrayIndexLimit: 1000,
   fileSize: 5 * 1024 * 1024 + 1, files: 3, fields: 10, parts: 13, fieldSize: 4096,
 } });
 export const uploadAiDiagnosisImages = (req, res, next) => {

@@ -41,8 +41,8 @@ module.exports=async function apiCases(){
    s.assert.equal(correct,true);s.assert.equal(wrong,false);s.assert.equal(await s.bcrypt.compare(s.password,user.password),true);
    return {hashCost:10,plaintextStored:false,actualMatchCorrect:correct,actualMatchWrong:wrong};
   });
- await s.caseRun('RESPONSE-LOGIN-ME','all seven sensitive fields populated in QA DB',
-  'Inspect actual login JSON and /me JSON','both omit all seven fields',async()=>{
+ await s.caseRun('RESPONSE-LOGIN-ME','all sensitive fields populated in QA DB, including reset activation state',
+  'Inspect actual login JSON and /me JSON','both omit every populated sensitive field',async()=>{
    s.freshWindow();const stored=await s.User.findById(s.accounts.farmer._id);
    for(const k of s.sensitiveFields)s.assert.ok(stored[k]!==undefined,'QA seed missing '+k);
    const login=await s.login(),me=await s.request('GET','/api/auth/me',undefined,login.token);

@@ -1,6 +1,7 @@
 const rgDir = 'C:\\Program Files\\Microsoft Visual Studio\\18\\Community\\Common7\\IDE\\CopilotCli';
 if (process.env.PATH && !process.env.PATH.includes(rgDir)) process.env.PATH = rgDir + ';' + process.env.PATH;
 require('./safety.cjs');
+require('../diagnosis-check/smtp-preload.cjs'); // Nodemailer 10 ESM: native loopback SMTP, real sendMail.
 const s = require('../independent-codex/session.cjs');
 s.work=s.path.join(__dirname,'runtime','attempt-'+s.realNow());
 s.fs.mkdirSync(s.path.join(s.work,'runtime'),{recursive:true});
@@ -111,7 +112,7 @@ s.caseRun = async (id, condition, steps, expected, fn) => {
       mailTransportCalls: s.mailTransportCalls,
       limitations: [
         'Original auth router/controller/User/emailService/JWT/protect/error middleware; QA adapter rather than full app.js',
-        'Only nodemailer createTransport/sendMail boundary replaced, captured in memory; no SMTP service',
+        s.realSmtp ? 'Actual Nodemailer ESM sendMail + native authenticated SMTP loopback; no real email/provider/TLS delivery' : 'Legacy explicit memory-only email transport fixture',
         'Chromium headless/dev Vite/viewport emulation; no physical mobile, other browsers, screen reader or OS packet capture',
         'Date.now controlled for JWT/expiry/rate windows only; no system clock changes'
       ]

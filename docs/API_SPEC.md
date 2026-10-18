@@ -34,6 +34,19 @@ Hệ thống sử dụng cấu trúc JSON trả về thống nhất cho mọi AP
 - `POST /api/auth/register`: Đăng ký tài khoản mới.
 - `POST /api/auth/login`: Xác thực và lấy JWT Token.
 - `GET /api/auth/me`: Lấy thông tin user hiện tại (Dùng token).
+- `POST /api/auth/forgot-password`: Yêu cầu gửi email đặt lại mật khẩu.
+- `POST /api/auth/reset-password/:token`: Đặt lại mật khẩu qua token email.
+
+#### Email password reset contract (2026-10-18)
+
+- Public endpoints: POST /api/auth/forgot-password (body: email string), POST /api/auth/reset-password/:token (body: newPassword and confirmPassword).
+- Eligible existing, unknown and locked accounts receive the same generic HTTP 200 JSON from forgot-password. SMTP failure, activation-write failure and cleanup-write failure also receive that same response. Malformed input remains 400; initial database lookup/issuance failure remains generic 500 under the existing infrastructure-error contract.
+- Store only SHA-256 of a crypto.randomBytes(32) token, with a 15-minute expiry and resetPasswordState=pending. Activate by conditional write only after sendMail resolves with SMTP acknowledgement. The filter includes user id, the same hash, pending state, active account and unexpired token.
+- Cleanup is best effort and conditional on that request's pending hash. A residual pending token, or a legacy token without state, is invalid regardless of cleanup success. Request a new link for legacy tokens.
+- Reset requires active state at lookup AND final atomic password save. Invalid, pending, expired, consumed or locked-account links return 400 RESET_TOKEN_INVALID. A successful reset clears token, expiry and state, changes the real bcrypt password and advances authVersion atomically; competing reset loses without writing credentials.
+- Only fixed allowlisted error codes and an integer SMTP status in classes 2..5 may be logged. Do not log error.message, response, addresses, reset links/tokens/hashes, credentials or MIME.
+- A lost SMTP ACK is uncertain delivery, not confirmed send: its token stays pending or is removed. If an activation write commits but its DB acknowledgement is lost, SMTP was already confirmed; an active token can remain usable. The application does not claim an atomic SMTP+MongoDB transaction.
+- Executable evidence: qa/diagnosis-check/smtp-activation.cjs and the native SMTP matrix; previous double-failure500 runtime is retained as historical evidence, not rewritten.
 
 ### 3.2. Dashboard & Overview APIs
 - `GET /api/dashboard/overview`: Lấy thống kê tổng hợp (KPI, cảnh báo, hoạt động gần đây) cho trang chủ Tổng quan.

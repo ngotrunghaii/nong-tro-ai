@@ -10,7 +10,8 @@ function sensitive(p){
  const s=p instanceof URL?p.pathname:Buffer.isBuffer(p)?p.toString():String(p);
  return /(^|[\\/])\.env(?:[./\\]|$)/i.test(s)|| /\.(pem|key)$/i.test(s)||/(^|[\\/])(credentials?|secrets?|backups?)([./\\]|$)/i.test(s);
 }
-function checkFile(p){if(sensitive(p)){audit.fileDenied.push('sensitive-path');throw Error('QA_FILE_DENIED');}}
+const publicSdkModules = new Set(["accounts/v1/credential.js","api/v2010/account/sip/credentialList/credential.js","accounts/v1/credential/publicKey.js","accounts/v1/credential/aws.js","conversations/v1/credential.js","chat/v1/credential.js","chat/v2/credential.js","ipMessaging/v2/credential.js","ipMessaging/v1/credential.js","notify/v1/credential.js"].map(p=>path.join(root,'backend/node_modules/twilio/lib/rest',p)));
+function checkFile(p){if(typeof p==='string'&&publicSdkModules.has(path.resolve(p))){(audit.publicSdkSourceAllowed??=[]).push(path.relative(root,p));return;}if(sensitive(p)){audit.fileDenied.push('sensitive-path');throw Error('QA_FILE_DENIED');}}
 for(const name of ['readFileSync','readFile','openSync','open','createReadStream']){
  const original=fs[name];fs[name]=function(p,...args){checkFile(p);return original.call(this,p,...args);};
 }
@@ -57,7 +58,7 @@ process.env.JWT_SECRET='codex_qa_synthetic_login_key_2026_not_production';
 process.env.NODE_ENV='production';
 process.env.MONGOMS_RUNTIME_DOWNLOAD='false';
 process.env.MONGOMS_DISABLE_POSTINSTALL='true';
-process.env.MONGOMS_SYSTEM_BINARY=path.join(root,'qa/browser/node_modules/.cache/mongodb-memory-server/mongod-x64-win32-8.2.6.exe');
+process.env.MONGOMS_SYSTEM_BINARY='D:/nong-tro-ai/qa/browser/node_modules/.cache/mongodb-memory-server/mongod-x64-win32-8.2.6.exe';
 process.env.MONGOMS_SYSTEM_BINARY_VERSION_CHECK='false';
 async function selfCheck(){
  const assert=require('node:assert/strict'),p=path.join(root,'.env');

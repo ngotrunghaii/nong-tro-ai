@@ -4,6 +4,7 @@ import { AUTH_ERROR_CODES } from '../utils/authErrorCodes.js';
 import { successResponse, errorResponse } from '../utils/apiResponse.js';
 import crypto from 'crypto';
 import sendEmail from '../services/emailService.js';
+import { safeResetEmailError } from '../utils/resetEmailLog.js';
 import { sendSms, normalizeVietnamPhone } from '../services/smsService.js';
 export const registerUser = async (req, res, next) => {
   try {
@@ -341,20 +342,27 @@ export const forgotPassword = async (req, res, next) => {
         html
       });
       
-      console.log('Reset password email sent');
+      // A persisted pending hash is unusable, even if SMTP/cleanup fails.
+      // Activate only our still-current request after SMTP has acknowledged delivery.
+      await User.updateOne(
+        { _id: user._id, resetPasswordToken: tokenHash, resetPasswordState: 'pending',
+          isActive: true, resetPasswordExpire: { $gt: new Date(Date.now()) } },
+        { $set: { resetPasswordState: 'active' } }
+      );
       return successResponse(res, commonMessage, {}, 200);
     } catch (err) {
-      console.error('Lỗi khi gửi email đặt lại mật khẩu:', err.message || 'Unknown Error');
+      console.error('Reset email send/activation failed', safeResetEmailError(err));
       try {
         await User.updateOne(
-          { _id: user._id, resetPasswordToken: tokenHash },
-          { $unset: { resetPasswordToken: 1, resetPasswordExpire: 1 } }
+          { _id: user._id, resetPasswordToken: tokenHash, resetPasswordState: 'pending' },
+          { $unset: { resetPasswordToken: 1, resetPasswordExpire: 1, resetPasswordState: 1 } }
         );
       } catch (cleanupErr) {
-        console.error('Lỗi khi thu hồi token sau sự cố gửi email:', cleanupErr.message || 'Unknown Error');
-        return next(cleanupErr);
+        // Cleanup is best effort, not the authorization barrier. Residual pending
+        // tokens cannot reset passwords; keep the public response non-enumerating.
+        console.error('Reset email cleanup failed', safeResetEmailError(cleanupErr));
       }
-      
+
       return successResponse(res, commonMessage, {}, 200);
     }
   } catch (error) {
@@ -396,6 +404,7 @@ export const resetPassword = async (req, res, next) => {
 
     const user = await User.findOne({
       resetPasswordToken,
+      resetPasswordState: 'active',
       isActive: true,
       resetPasswordExpire: { $gt: Date.now() },
     });
@@ -408,6 +417,7 @@ export const resetPassword = async (req, res, next) => {
     user.password = newPassword;
     user.resetPasswordToken = undefined;
     user.resetPasswordExpire = undefined;
+    user.resetPasswordState = undefined;
     user.passwordChangedAt = Date.now();
     user.authVersion = (user.authVersion ?? 0) + 1;
     user.$locals.requiredResetTokenHash = resetPasswordToken;

@@ -193,6 +193,9 @@ Lưu thông tin tài khoản người dùng, bao gồm nông dân và quản tr�
   address: String,
   avatarUrl: String,
   isActive: Boolean,
+  resetPasswordToken: String,
+  resetPasswordExpire: Date,
+  resetPasswordState: String, // pending | active; missing is invalid
   lastLoginAt: Date,
   createdAt: Date,
   updatedAt: Date
@@ -214,6 +217,8 @@ Lưu thông tin tài khoản người dùng, bao gồm nông dân và quản tr�
 | `lastLoginAt` | Date         | Không    | Thời gian đăng nhập gần nhất      |
 | `createdAt`   | Date         | Tự động  | Ngày tạo                          |
 | `updatedAt`   | Date         | Tự động  | Ngày cập nhật                     |
+
+Reset email token lifecycle (2026-10-18): resetPasswordState is optional enum pending/active and is never returned in user JSON. Issuance stores pending; only confirmed SMTP send plus a matching conditional DB write can activate. Reset lookup and the final save hook both require active, an active account, the same hash and an unexpired link. Consume hash, expiry and state together. Missing state (legacy link) fails closed; reissue a new link. Failed cleanup may leave a pending hash until reissue/expiry; it is never password-reset authority. No automatic deletion/TTL on the User collection.
 
 ### 5.4 Enum đề xuất
 

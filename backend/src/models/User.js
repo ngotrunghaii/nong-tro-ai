@@ -43,6 +43,8 @@ const userSchema = new mongoose.Schema(
     authVersion: { type: Number, default: 0, min: 0, select: true },
     resetPasswordToken: String,
     resetPasswordExpire: Date,
+    // Missing state (including legacy links) is deliberately not active.
+    resetPasswordState: { type: String, enum: ['pending', 'active'] },
     resetOtpHash: String,
     resetOtpExpire: Date,
     resetOtpAttempts: {
@@ -76,6 +78,7 @@ userSchema.pre('save', function () {
   this.$where = {
     isActive: true,
     resetPasswordToken: tokenHash,
+    resetPasswordState: 'active',
     resetPasswordExpire: { $gt: new Date(Date.now()) },
   };
 });
@@ -96,6 +99,7 @@ userSchema.methods.matchPassword = async function (enteredPassword) {
 userSchema.methods.createPasswordResetToken = function () {
   const resetToken = crypto.randomBytes(32).toString('hex');
   this.resetPasswordToken = crypto.createHash('sha256').update(resetToken).digest('hex');
+  this.resetPasswordState = 'pending';
   this.resetPasswordExpire = Date.now() + 15 * 60 * 1000; // 15 minutes
   return resetToken;
 };
@@ -108,6 +112,7 @@ userSchema.methods.toJSON = function () {
   delete obj.authVersion;
   delete obj.resetPasswordToken;
   delete obj.resetPasswordExpire;
+  delete obj.resetPasswordState;
   delete obj.resetOtpHash;
   delete obj.resetOtpExpire;
   delete obj.resetOtpAttempts;

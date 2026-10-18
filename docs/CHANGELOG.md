@@ -1,3 +1,12 @@
+## [2026-10-18] - Reset email: safe logging and fail-closed activation
+
+- Replaces the previous cleanup-error500 contract: SMTP/activation/cleanup failures return the same generic200 as unknown email. Initial database issuance errors retain the existing generic500 contract.
+- User.resetPasswordState: pending before SMTP, active only after confirmed send and conditional update; pending/missing state is rejected at lookup and atomic password save. Cleanup is best effort and cannot authorize a token; legacy links require reissue.
+- authController and resetEmailLog: no raw provider messages/responses; only allowlisted codes and valid numeric SMTP status. Existing marker fixture and failed runtimes retained.
+- Updated executable assertions with this explicit policy reason; native SMTP tests cover pre-DATA failure, lost ACK, DB activation/cleanup faults, reissue races and concurrent reset.
+- Separate dependency change retained: exact Nodemailer 10.0.9 from the previously verified major-upgrade round; no dependency change in this application repair.
+- Scope/limits: isolated MongoDB, real bcrypt/Nodemailer and loopback SMTP; no production delivery/TLS/provider guarantee, no distributed transaction across SMTP and MongoDB.
+
 # CHANGELOG - NÃ´ng Trá»£ AI
 
 ## 1. ThÃ´ng tin tÃ i liá»‡u

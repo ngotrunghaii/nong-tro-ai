@@ -18,6 +18,7 @@ async function state(id) {
     id: String(u._id),
     passwordFingerprint: crypto.createHash('sha256').update(u.password).digest('hex'),
     resetPresent: !!u.resetPasswordToken,
+    resetState: u.resetPasswordState || null,
     resetFingerprint: u.resetPasswordToken ? crypto.createHash('sha256').update(u.resetPasswordToken).digest('hex').slice(0, 16) : null,
     resetExpire: u.resetPasswordExpire?.toISOString() || null,
     passwordChangedAt: u.passwordChangedAt?.toISOString() || null,
@@ -192,7 +193,7 @@ module.exports = async () => {
     s.assert.equal(reset.status, 200);
   });
 
-  await run('FORGOT-SEND-FAILURE-CLEANUP-DB-FAILURE', 'DB failure during send failure token cleanup returns 500 via error middleware; newer token safe and recovery works', async () => {
+  await run('FORGOT-SEND-FAILURE-CLEANUP-DB-FAILURE', 'Contract 2026-10-18: SMTP plus cleanup failure returns generic200; residual pending token cannot reset; retry works', async () => {
     const f = await fixture(), before = await state(f.user._id), n = s.mailbox.length;
     s.mailMode = 'failure-cleanup-db-fail';
     let r;
@@ -207,9 +208,18 @@ module.exports = async () => {
     const firstTokenHash = docAfter.resetPasswordToken;
 
     s.observe({ response: s.redact(r), before, after, mailDelta: s.mailbox.length - n, privateLog: s.appLogs.at(-1) });
-    s.assert.equal(r.status, 500);
-    s.assert.equal(r.data.success, false);
-    s.assert.equal(r.data.message, 'Máy chủ đang gặp sự cố. Vui lòng thử lại sau.');
+    // Explicit user-approved contract change: old 500 exposed the send/cleanup
+    // branch, and a remaining hash was usable. Pending state now fails closed;
+    // the response must match unknown email, even when cleanup cannot write.
+    s.assert.equal(r.status, 200);
+    s.assert.deepEqual(r.data, (await s.forgot({ email: 'unknown-double@codex-qa.invalid' })).data);
+    s.assert.equal(after.resetState, 'pending');
+    const failedMail = s.realSmtp ? [...s.realSmtp.plans.values()].at(-1).wireMail : s.mailAttempts.at(-1);
+    if (s.realSmtp) {
+      const failedToken = s.emailToken(failedMail);
+      s.assert.equal((await s.reset(failedToken, body())).status, 400);
+      s.assert.deepEqual(await state(f.user._id), after);
+    }
     s.assert.equal(after.resetPresent, true);
     s.assert.equal(s.mailbox.length, n);
     safe(r);

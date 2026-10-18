@@ -1,7 +1,8 @@
+import { supportedImageMime } from './supportedImageMime.js';
 import sharp from 'sharp';
 export const MAX_DIAGNOSIS_IMAGE_BYTES = 5 * 1024 * 1024;
 export const validateDiagnosisImage = async file => {
-  if (!Buffer.isBuffer(file?.buffer) || !file.buffer.length) return 'Ảnh không hợp lệ hoặc không giải mã được. Vui lòng chọn JPG, PNG hoặc WEBP.';
+  if (!supportedImageMime(file?.buffer) || supportedImageMime(file.buffer) !== file.mimetype) return 'Ảnh không hợp lệ hoặc không giải mã được. Vui lòng chọn JPG, PNG hoặc WEBP.';
   if (file.buffer.length > MAX_DIAGNOSIS_IMAGE_BYTES) return 'Maximum: 5 MiB (5.242.880 byte).';
   try {
     const image = sharp(file.buffer, { failOn: 'warning' });
