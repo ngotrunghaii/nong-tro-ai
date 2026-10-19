@@ -4,6 +4,7 @@ import Harvest from '../models/Harvest.js';
 import FarmingLog from '../models/FarmingLog.js';
 import AiDiagnosis from '../models/AiDiagnosis.js';
 import { successResponse, errorResponse } from '../utils/apiResponse.js';
+import { buildQuantityInKgExpression, getHarvestUnitLabel } from '../utils/harvestUnits.js';
 
 export const getDashboardOverview = async (req, res) => {
   try {
@@ -23,7 +24,7 @@ export const getDashboardOverview = async (req, res) => {
     ]);
     const totalCost = expenseAgg.length > 0 ? expenseAgg[0].total : 0;
 
-    // 4. Fetch total harvest (quy đổi chuẩn về kg cho ton và quintal)
+    // 4. Fetch total harvest (quy đổi kg/tạ/tấn về kg; bao/trái/khác không có hệ số nên không cộng)
     const harvestAgg = await Harvest.aggregate([
       { $match: { cultivationArea: { $in: areaIds }, archivedAt: null } },
       {
@@ -34,22 +35,17 @@ export const getDashboardOverview = async (req, res) => {
               $ifNull: ['$totalRevenue', { $multiply: ['$quantity', '$unitPrice'] }]
             }
           },
-          totalQuantityKg: {
-            $sum: {
-              $switch: {
-                branches: [
-                  { case: { $eq: ['$unit', 'ton'] }, then: { $multiply: ['$quantity', 1000] } },
-                  { case: { $eq: ['$unit', 'quintal'] }, then: { $multiply: ['$quantity', 100] } },
-                ],
-                default: '$quantity'
-              }
-            }
-          }
+          totalQuantityKg: { $sum: buildQuantityInKgExpression() }
         }
       }
     ]);
     const totalHarvest = harvestAgg.length > 0 ? harvestAgg[0].totalRevenue : 0;
     const totalHarvestQuantity = harvestAgg.length > 0 ? harvestAgg[0].totalQuantityKg : 0;
+
+    const harvestQuantities = await Harvest.aggregate([
+      { $match: { cultivationArea: { $in: areaIds }, archivedAt: null } },
+      { $group: { _id: { $ifNull: ['$unit', 'kg'] }, quantity: { $sum: '$quantity' } } }
+    ]);
 
     // 5. Recent Areas
     const recentAreas = await CultivationArea.find({ user: userId, archivedAt: null })
@@ -102,7 +98,7 @@ export const getDashboardOverview = async (req, res) => {
         title: 'Thu hoạch',
         date: h.harvestDate,
         areaName: h.cultivationArea?.name,
-        description: `${h.quantity} ${h.unit || 'kg'} - Doanh thu: ${(h.totalRevenue || 0).toLocaleString('vi-VN')}đ`
+        description: `${h.quantity} ${getHarvestUnitLabel(h.unit)} - Doanh thu: ${(h.totalRevenue || 0).toLocaleString('vi-VN')}đ`
       }))
     ];
 
@@ -156,6 +152,7 @@ export const getDashboardOverview = async (req, res) => {
         totalCost,
         totalHarvest,
         totalHarvestQuantity,
+        harvestQuantities: harvestQuantities.map(item => ({ unit: item._id, quantity: item.quantity })),
         estimatedProfit: totalHarvest - totalCost
       },
       recentAreas,

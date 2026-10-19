@@ -1,6 +1,8 @@
+import { useAuth } from '../contexts/AuthContext';
+import { useLedgerRequestScope } from '../hooks/useLedgerRequestScope';
 import DateInput from '../components/ui/DateInput';
 import { reportDateInputValidity } from '../utils/dateInput';
-import React, { useState, useEffect, useCallback } from 'react';
+import React, {useState, useEffect, useCallback, useRef, useLayoutEffect } from 'react';
 import { BookOpen, Plus, Filter, ChevronDown, AlertCircle, Loader2 } from 'lucide-react';
 import FarmingLogTable from '../components/farming-logs/FarmingLogTable';
 import FarmingLogForm from '../components/farming-logs/FarmingLogForm';
@@ -84,7 +86,15 @@ function mapLogToRow(log, areaName) {
 }
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
-export default function FarmingLogsPage() {
+export default function FarmingLogsPageRoute() {
+ const { sessionRevision } = useAuth();
+ return <FarmingLogsPage key={sessionRevision} />;
+}
+
+function FarmingLogsPage() {
+  const scope = useLedgerRequestScope();
+  const viewRef = useRef('');
+  const [logPage, setLogPage] = useState(1);
   // ── Data state ────────────────────────────────────────────────────────────
   const [areas, setAreas]               = useState([]);
   const [selectedAreaId, setSelectedAreaId] = useState('');
@@ -110,94 +120,27 @@ export default function FarmingLogsPage() {
   const [pendingTo, setPendingTo]       = useState('');
 
   // ── Toast helper ──────────────────────────────────────────────────────────
-  const showToast = (msg) => {
-    setSuccessMsg(msg);
-    setTimeout(() => setSuccessMsg(''), 3500);
-  };
-
-  // ── Fetch areas on mount ──────────────────────────────────────────────────
+  useLayoutEffect(() => { viewRef.current = [selectedAreaId, filterType, filterFrom, filterTo].join('|'); }, [selectedAreaId, filterType, filterFrom, filterTo]);
+  const showToast = msg => { const request=scope.begin('toast');setSuccessMsg(msg);scope.delay(request,()=>setSuccessMsg(''),3500); };
   useEffect(() => {
-    const fetchAreas = async () => {
-      setIsLoadingAreas(true);
-      try {
-        const res = await apiClient.get('/cultivation-areas');
-        const items = res.data?.data?.items || [];
-        setAreas(items);
-        if (items.length > 0) {
-          setSelectedAreaId('');
-          setPendingAreaId('');
-        }
-      } catch (err) {
-        console.error('[FarmingLogs] fetchAreas error:', err);
-        setApiError('Không thể tải danh sách khu canh tác. Vui lòng thử lại.');
-      } finally {
-        setIsLoadingAreas(false);
-      }
-    };
-    fetchAreas();
-  }, []);
-
-  // ── Fetch logs whenever selectedAreaId or applied filters change ──────────
-  const fetchLogs = useCallback(async (areaId, type, from, to) => {
-    if (!areaId && areas.length === 0) {
-      setLogs([]);
-      return;
-    }
-    setIsLoadingLogs(true);
-    setApiError('');
-    try {
-      const params = { page: 1, limit: 50 };
-      if (type)  params.activityType = type;
-      if (from)  params.dateFrom     = from;
-      if (to)    params.dateTo       = to;
-
-      if (areaId) {
-        const res = await apiClient.get(
-          `/cultivation-areas/${areaId}/farming-logs`,
-          { params }
-        );
-        const items = res.data?.data?.items || [];
-        const areaName = areas.find((a) => (a.id || a._id) === areaId)?.name || '';
-        setLogs(items.map((log) => mapLogToRow(log, areaName)));
-      } else {
-        // Lấy nhật ký của tất cả khu canh tác
-        const promises = areas.map(a =>
-          apiClient.get(`/cultivation-areas/${a.id || a._id}/farming-logs`, { params })
-            .then(res => {
-              const items = res.data?.data?.items || [];
-              return items.map(log => mapLogToRow(log, a.name || ''));
-            })
-            .catch(err => {
-              console.error('Lỗi khi tải nhật ký khu vực', a.name, err);
-              return [];
-            })
-        );
-        const results = await Promise.all(promises);
-        const allLogs = results.flat();
-        
-        // Sắp xếp theo ngày giảm dần
-        allLogs.sort((a, b) => {
-          const dateA = new Date(a._raw.activityDate);
-          const dateB = new Date(b._raw.activityDate);
-          return dateB - dateA;
-        });
-        
-        setLogs(allLogs);
-      }
-    } catch (err) {
-      console.error('[FarmingLogs] fetchLogs error:', err);
-      setApiError('Không thể tải danh sách nhật ký canh tác. Vui lòng thử lại.');
-      setLogs([]);
-    } finally {
-      setIsLoadingLogs(false);
-    }
-  }, [areas]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  useEffect(() => {
-    fetchLogs(selectedAreaId, filterType, filterFrom, filterTo);
-  }, [selectedAreaId, filterType, filterFrom, filterTo]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // ── Apply filter on button click ──────────────────────────────────────────
+   const request=scope.begin('areas');
+   (async()=>{try{const items=[];let page=1;while(true){const r=await apiClient.get('/cultivation-areas',{params:{page,limit:50}});if(!scope.current(request))return;items.push(...(r.data?.data?.items||[]));const p=r.data?.data?.pagination;if(!p?.hasNextPage&&!(page<p?.totalPages))break;page++;}setAreas(items);}catch{if(scope.current(request))setApiError('Không thể tải khu canh tác. Vui lòng thử lại.');}finally{if(scope.current(request))setIsLoadingAreas(false);}})();
+  },[scope]);
+  const fetchLogs=useCallback((areaId,type,from,to)=>{
+   const request=scope.begin('logs'),resource=viewRef.current;
+   const current=()=>scope.current(request)&&resource===viewRef.current;
+   if(!areaId&&!areas.length)return Promise.resolve();
+   const readLogs=async()=>{
+    const targets=areaId?areas.filter(x=>(x.id||x._id)===areaId):areas,rows=[];
+    for(const area of targets){let page=1;while(true){const r=await apiClient.get('/cultivation-areas/'+(area.id||area._id)+'/farming-logs',{params:{page,limit:50,activityType:type||undefined,dateFrom:from||undefined,dateTo:to||undefined}});if(!current())return null;rows.push(...(r.data?.data?.items||[]).map(x=>mapLogToRow(x,area.name)));const p=r.data?.data?.pagination;if(!p?.hasNextPage&&!(page<p?.totalPages))break;page++;}}
+    return rows.sort((a,b)=>(new Date(b._raw.activityDate).getTime()||0)-(new Date(a._raw.activityDate).getTime()||0));
+   };
+   return readLogs().then(rows=>{if(rows&&current())setLogs(rows);}).catch(err=>{if(current()){setApiError(err.response?.data?.message||'Kh?ng th? t?i nh?t k?. Vui l?ng th? l?i.');setLogs([]);}}).finally(()=>{if(current())setIsLoadingLogs(false);});
+  },[areas,scope]);
+  const resourceKey=[selectedAreaId,filterType,filterFrom,filterTo,areas.map(a=>a.id||a._id).join(',')].join('|');
+  const [loadedResource,setLoadedResource]=useState(resourceKey);
+  if(loadedResource!==resourceKey){setLoadedResource(resourceKey);setIsLoadingLogs(areas.length>0);setApiError('');setLogPage(1);setLogs([]);}
+  useEffect(()=>{fetchLogs(selectedAreaId,filterType,filterFrom,filterTo);},[selectedAreaId,filterType,filterFrom,filterTo,fetchLogs]);
   const handleApplyFilter = (event) => {
     if (!reportDateInputValidity(event.currentTarget.closest('[data-date-filters]'))) return;
     setSelectedAreaId(pendingAreaId);
@@ -229,12 +172,16 @@ export default function FarmingLogsPage() {
 
   const handleDelete = async (log) => {
     if (!window.confirm(`Bạn có chắc muốn xóa nhật ký ngày ${log.date} (${log.activityType})?`)) return;
+    const request=scope.claim('archive-'+log.id),resource=viewRef.current;if(!request)return;
+    const current=()=>scope.current(request)&&resource===viewRef.current;
     try {
       const targetAreaId = log._raw.cultivationArea || selectedAreaId;
       await apiClient.patch(`/cultivation-areas/${targetAreaId}/farming-logs/${log.id}/archive`);
+      if(!current())return;
       showToast('Xóa nhật ký canh tác thành công.');
       fetchLogs(selectedAreaId, filterType, filterFrom, filterTo);
     } catch (error) {
+      if(!current())return;
       console.error('[FarmingLogs] archive error:', error);
       const msg = error.response?.data?.message || 'Lỗi khi xóa nhật ký. Vui lòng thử lại.';
       alert(msg);
@@ -402,6 +349,7 @@ export default function FarmingLogsPage() {
             </div>
           </div>
 
+          <p className="text-xs text-slate-500">{selectedAreaId ? areas.find(a => (a.id || a._id) === selectedAreaId)?.name : 'Tất cả khu canh tác'}</p>
           {/* Table card */}
           <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
             <div className="px-6 py-4 border-b border-slate-100 flex justify-between items-center">
@@ -445,11 +393,18 @@ export default function FarmingLogsPage() {
 
             {/* Table */}
             {!isLoadingLogs && logs.length > 0 && (
+              <>
               <FarmingLogTable
-                logs={logs}
+                logs={logs.slice((logPage - 1) * 10, logPage * 10)}
                 onEdit={handleEdit}
                 onDelete={handleDelete}
               />
+              <nav className="flex items-center justify-between p-4 text-sm" aria-label="Log pagination">
+               <button id="logs-prev" disabled={logPage<=1} onClick={()=>setLogPage(p=>p-1)}>{'Trang trước'}</button>
+               <span>{'Trang '+logPage+' / '+Math.ceil(logs.length/10)+' - '+logs.length+' bản ghi'}</span>
+               <button id="logs-next" disabled={logPage>=Math.ceil(logs.length/10)} onClick={()=>setLogPage(p=>p+1)}>{'Trang sau'}</button>
+              </nav>
+              </>
             )}
           </div>
         </div>
@@ -457,7 +412,7 @@ export default function FarmingLogsPage() {
         {/* ── Right: Form panel ──────────────────────────────────────────────── */}
         {showForm && (
           <div className="w-full xl:w-[400px] shrink-0">
-            <FarmingLogForm
+            <FarmingLogForm key={scope.sessionRevision + '|' + selectedAreaId}
               areas={areas}
               defaultAreaId={selectedAreaId}
               editingLog={editingLog}

@@ -1,5 +1,8 @@
+import { validateLedgerBody, validateLedgerQuery, escapeLedgerSearch, ledgerDateEnd } from '../utils/ledgerValidation.js';
+import mongoose from 'mongoose';
 import Expense from '../models/Expense.js';
 import CultivationArea from '../models/CultivationArea.js';
+import { validateSeasonRelation } from '../utils/seasonRelation.js';
 import { parseMoneyValue } from '../utils/moneyValidation.js';
 import {
   EXPENSE_CATEGORIES,
@@ -53,6 +56,10 @@ const verifyExpense = async (res, expenseId, cultivationAreaId, userId) => {
  */
 export const createExpense = async (req, res, next) => {
   try {
+    if (Object.values(req.params).some(value => !/^[a-f0-9]{24}$/i.test(value))) return res.status(400).json({ success: false, message: 'Invalid resource ID.' });
+    const bodyError = validateLedgerBody(req.body, { dateField: 'expenseDate', textFields: ["title","supplier","note"], partial: false });
+    if (bodyError) return res.status(400).json({ success: false, message: bodyError });
+
     const { cultivationAreaId } = req.params;
     const userId = req.user._id;
 
@@ -75,10 +82,19 @@ export const createExpense = async (req, res, next) => {
       return res.status(400).json({ success: false, message: parsedAmount.error });
     }
 
+    const selectedSeason = await validateSeasonRelation({
+      seasonId: seasonId !== undefined ? seasonId : season,
+      cultivationAreaId,
+      userId,
+    });
+    if (selectedSeason.error) {
+      return res.status(selectedSeason.statusCode).json({ success: false, message: selectedSeason.error });
+    }
+
     const expense = new Expense({
       user: userId,
       cultivationArea: cultivationAreaId,
-      season: season || seasonId || null,
+      season: selectedSeason.value,
       title,
       category,
       amount: parsedAmount.value,
@@ -113,6 +129,10 @@ export const createExpense = async (req, res, next) => {
  */
 export const getExpenses = async (req, res, next) => {
   try {
+    if (Object.values(req.params).some(value => !/^[a-f0-9]{24}$/i.test(value))) return res.status(400).json({ success: false, message: 'Invalid resource ID.' });
+    const queryError = validateLedgerQuery(req.query);
+    if (queryError) return res.status(400).json({ success: false, message: queryError });
+
     const { cultivationAreaId } = req.params;
     const userId = req.user._id;
 
@@ -139,18 +159,18 @@ export const getExpenses = async (req, res, next) => {
     if (fromDate || toDate) {
       query.expenseDate = {};
       if (fromDate) query.expenseDate.$gte = new Date(fromDate);
-      if (toDate) query.expenseDate.$lte = new Date(toDate);
+      if (toDate) query.expenseDate.$lte = ledgerDateEnd(toDate);
     }
     if (q) {
       query.$or = [
-        { title: { $regex: q, $options: 'i' } },
-        { supplier: { $regex: q, $options: 'i' } },
-        { note: { $regex: q, $options: 'i' } },
+        { title: { $regex: escapeLedgerSearch(q), $options: 'i' } },
+        { supplier: { $regex: escapeLedgerSearch(q), $options: 'i' } },
+        { note: { $regex: escapeLedgerSearch(q), $options: 'i' } },
       ];
     }
 
-    const pageNumber = parseInt(page, 10) || 1;
-    const limitNumber = parseInt(limit, 10) || 10;
+    const pageNumber = Math.max(parseInt(page, 10) || 1, 1);
+    const limitNumber = Math.min(Math.max(parseInt(limit, 10) || 10, 1), 100);
     const skip = (pageNumber - 1) * limitNumber;
 
     const [items, totalItems] = await Promise.all([
@@ -162,8 +182,17 @@ export const getExpenses = async (req, res, next) => {
       Expense.countDocuments(query),
     ]);
 
+    const aggQuery = { ...query };
+    aggQuery.user = new mongoose.Types.ObjectId(userId);
+    if (mongoose.Types.ObjectId.isValid(cultivationAreaId)) {
+      aggQuery.cultivationArea = new mongoose.Types.ObjectId(cultivationAreaId);
+    }
+    if (aggQuery.season && mongoose.Types.ObjectId.isValid(aggQuery.season)) {
+      aggQuery.season = new mongoose.Types.ObjectId(aggQuery.season);
+    }
+
     const totalAmountAgg = await Expense.aggregate([
-      { $match: query },
+      { $match: aggQuery },
       { $group: { _id: null, totalAmount: { $sum: '$amount' } } },
     ]);
     const totalAmount = totalAmountAgg.length > 0 ? totalAmountAgg[0].totalAmount : 0;
@@ -198,6 +227,10 @@ export const getExpenses = async (req, res, next) => {
  */
 export const updateExpense = async (req, res, next) => {
   try {
+    if (Object.values(req.params).some(value => !/^[a-f0-9]{24}$/i.test(value))) return res.status(400).json({ success: false, message: 'Invalid resource ID.' });
+    const bodyError = validateLedgerBody(req.body, { dateField: 'expenseDate', textFields: ["title","supplier","note"], partial: true });
+    if (bodyError) return res.status(400).json({ success: false, message: bodyError });
+
     const { cultivationAreaId, expenseId } = req.params;
     const userId = req.user._id;
 
@@ -255,8 +288,17 @@ export const updateExpense = async (req, res, next) => {
 
     if (supplier !== undefined) expense.supplier = supplier;
     if (note !== undefined) expense.note = note;
-    if (req.body.season !== undefined) expense.season = req.body.season || null;
-    if (req.body.seasonId !== undefined) expense.season = req.body.seasonId || null;
+    if (req.body.season !== undefined || req.body.seasonId !== undefined) {
+      const selectedSeason = await validateSeasonRelation({
+        seasonId: req.body.seasonId !== undefined ? req.body.seasonId : req.body.season,
+        cultivationAreaId,
+        userId,
+      });
+      if (selectedSeason.error) {
+        return res.status(selectedSeason.statusCode).json({ success: false, message: selectedSeason.error });
+      }
+      expense.season = selectedSeason.value;
+    }
 
     await expense.save();
 
@@ -281,6 +323,7 @@ export const updateExpense = async (req, res, next) => {
  */
 export const archiveExpense = async (req, res, next) => {
   try {
+    if (Object.values(req.params).some(value => !/^[a-f0-9]{24}$/i.test(value))) return res.status(400).json({ success: false, message: 'Invalid resource ID.' });
     const { cultivationAreaId, expenseId } = req.params;
     const userId = req.user._id;
 

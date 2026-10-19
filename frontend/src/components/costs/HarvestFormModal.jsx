@@ -1,3 +1,4 @@
+import { useLedgerRequestScope } from '../../hooks/useLedgerRequestScope';
 import DateInput from '../ui/DateInput';
 import { todayDateOnly } from '../../utils/dateInput';
 import React, { useState, useEffect, useRef } from 'react';
@@ -8,6 +9,7 @@ import { useDraft } from '../../hooks/useDraft';
 import MoneyInput from '../ui/MoneyInput';
 import { parseMoneyInput } from '../../utils/moneyInputValidation';
 import { parseHarvestQuantity } from '../../utils/harvestQuantityValidation';
+import { getHarvestUnitLabel, HARVEST_UNIT_KG_FACTORS } from '../../utils/harvestUnits';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -77,25 +79,37 @@ export default function HarvestFormModal({ isOpen, onClose, areas, defaultAreaId
   const [saveError, setSaveError] = useState(null);
   const [successMsg, setSuccessMsg] = useState('');
   const isOnline = useNetworkStatus();
+  const scope = useLedgerRequestScope([isOpen, defaultAreaId, editingHarvest?.id || editingHarvest?._id || 'new', form.cultivationAreaId].join('|'));
+  const [submitScope, setSubmitScope] = useState(scope.key);
+  if (submitScope !== scope.key) {
+    setSubmitScope(scope.key);
+    setIsSaving(false);
+    setSaveError(null);
+    setSuccessMsg('');
+  }
+
 
   // Fetch seasons for current area
   useEffect(() => {
+    let active = true;
+    const request = scope.begin('seasons');
     const fetchAreaSeasons = async () => {
       if (!form.cultivationAreaId) {
-        setSeasons([]);
+        if (active && scope.current(request)) setSeasons([]);
         return;
       }
       try {
         const res = await apiClient.get(`/cultivation-areas/${form.cultivationAreaId}/seasons`);
-        setSeasons(res.data?.data?.items || []);
+        if (active && scope.current(request)) setSeasons(res.data?.data?.items || []);
       } catch {
-        setSeasons([]);
+        if (active && scope.current(request)) setSeasons([]);
       }
     };
     if (isOpen) {
       fetchAreaSeasons();
     }
-  }, [form.cultivationAreaId, isOpen]);
+    return () => { active = false; };
+  }, [form.cultivationAreaId, isOpen, scope]);
 
   // Draft integration
   const { draftStatus, hasUnsyncedDraft, draftData, saveDraftDebounced, deleteDraft } = useDraft('HARVEST', 'HARVEST_FORM');
@@ -121,13 +135,15 @@ export default function HarvestFormModal({ isOpen, onClose, areas, defaultAreaId
         saveDraftDebounced(form, [], form.cultivationAreaId);
       }
     }
-  }, [form, isEditMode, showDraftPrompt, isSaving, isOpen]);
+  }, [form, isEditMode, showDraftPrompt, isSaving, isOpen, saveDraftDebounced]);
 
   // Đồng bộ khu mặc định khi modal mở lại hoặc khi có editingHarvest
   useEffect(() => {
     if (isOpen && !showDraftPrompt) {
       if (editingHarvest) {
-        const price = editingHarvest.unitPrice !== undefined ? editingHarvest.unitPrice : '';
+
+        let price = editingHarvest.unitPrice !== undefined ? editingHarvest.unitPrice : '';
+
         setForm({
           cultivationAreaId: String(editingHarvest.cultivationArea || defaultAreaId || ''),
           seasonId: editingHarvest.season?._id || editingHarvest.season?.id || (typeof editingHarvest.season === 'string' ? editingHarvest.season : ''),
@@ -165,18 +181,23 @@ export default function HarvestFormModal({ isOpen, onClose, areas, defaultAreaId
 
   const set = (field) => (e) => {
     hasUserEditedRef.current = true;
-    setForm((prev) => ({ ...prev, [field]: e.target.value }));
+    setForm((prev) => ({ ...prev, [field]: e.target.value, ...(field === 'cultivationAreaId' ? { seasonId: '' } : {}) }));
   };
 
   const parsedQuantity = parseHarvestQuantity(form.quantity);
   const quantityError = (String(form.quantity ?? '') !== '' && parsedQuantity.error) || errors.quantity;
 
-  // Doanh thu tạm tính hiển thị cho người dùng xem (không gửi lên backend)
-  const previewRevenue = (() => {
-    const price = parseMoneyInput(form.unitPrice, { allowEmpty: true, allowZero: true, label: 'Đơn giá' });
-    if (!price.error && !parsedQuantity.error) return parsedQuantity.value * price.value;
-    return null;
-  })();
+  // Doanh thu tạm tính hiển thị cho người dùng xem (không gửi lên backend).
+  // Đơn giá là giá cho 1 đơn vị đã chọn, khớp với cách backend tính quantity × unitPrice.
+  const parsedUnitPrice = parseMoneyInput(form.unitPrice, { allowEmpty: true, allowZero: true, label: 'Đơn giá' });
+  const formFactor = HARVEST_UNIT_KG_FACTORS[form.unit || 'kg'];
+  const dbUnitPrice = parsedUnitPrice.error ? 0 : parsedUnitPrice.value;
+
+  const previewRevenue = (!parsedUnitPrice.error && !parsedQuantity.error)
+    ? parsedQuantity.value * dbUnitPrice
+    : null;
+  const unitLabel = getHarvestUnitLabel(form.unit);
+  const displayLabel = 'đ/' + unitLabel;
 
   // ── Draft Actions ──────────────────────────────────────────────────────────
   const handleRestoreDraft = () => {
@@ -215,17 +236,22 @@ export default function HarvestFormModal({ isOpen, onClose, areas, defaultAreaId
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    const attempt = scope.claim('submit');
+    if (!attempt) return;
+    const isCurrent = () => scope.current(attempt);
+    let succeeded = false;
     setSaveError(null);
 
     const errs = validate();
-    if (Object.keys(errs).length > 0) { setErrors(errs); return; }
+    if (Object.keys(errs).length > 0) { setErrors(errs); scope.release(attempt); return; }
 
     setErrors({});
 
     // Nếu offline và đang tạo mới, coi như thành công lưu nháp
     if (!isOnline && !isEditMode) {
       setSuccessMsg('Đã lưu bản nháp trên thiết bị do không có kết nối mạng.');
-      setTimeout(() => {
+      scope.delay(attempt, () => {
+        if (!isCurrent()) return;
         setSuccessMsg('');
         onClose();
         onSuccess();
@@ -250,7 +276,7 @@ export default function HarvestFormModal({ isOpen, onClose, areas, defaultAreaId
         quality: form.quality,
         paymentStatus: form.paymentStatus,
         note: form.note.trim() || undefined,
-        seasonId: form.seasonId || undefined,
+        seasonId: form.seasonId || null,
       };
 
       if (editingHarvest) {
@@ -259,28 +285,34 @@ export default function HarvestFormModal({ isOpen, onClose, areas, defaultAreaId
           `/cultivation-areas/${form.cultivationAreaId}/harvests/${harvestId}`,
           body
         );
+        if (!isCurrent()) return;
         setSuccessMsg('Cập nhật thu hoạch thành công.');
       } else {
         await apiClient.post(
           `/cultivation-areas/${form.cultivationAreaId}/harvests`,
           body
         );
+        if (!isCurrent()) return;
         setSuccessMsg('Đã ghi thu hoạch mới.');
         await deleteDraft(); // Xóa bản nháp sau khi gửi thành công
       }
 
-      setTimeout(() => {
+      if (!isCurrent()) return;
+      succeeded = true;
+      scope.delay(attempt, () => {
+        if (!isCurrent()) return;
         setSuccessMsg('');
         onClose();
         onSuccess();
       }, 700);
     } catch (err) {
+      if (!isCurrent()) return;
       console.error('Lỗi khi lưu thu hoạch:', err);
       setSaveError(
         err.response?.data?.message || 'Lưu thu hoạch thất bại. Vui lòng thử lại.'
       );
     } finally {
-      setIsSaving(false);
+      if (isCurrent() && !succeeded) { scope.release(attempt); setIsSaving(false); }
     }
   };
 
@@ -484,6 +516,11 @@ export default function HarvestFormModal({ isOpen, onClose, areas, defaultAreaId
                 aria-describedby={quantityError ? 'field-quantity-hint field-quantity-error' : 'field-quantity-hint'}
               />
               <p id="field-quantity-hint" className="text-xs text-slate-500 mt-1">Ví dụ: 2,5 hoặc 2.5. Không dùng dấu phân cách hàng nghìn.</p>
+              {formFactor && formFactor !== 1 && !parsedQuantity.error && parsedQuantity.value > 0 && (
+                <p className="text-xs text-emerald-600 mt-1 font-medium">
+                  Quy đổi: {form.quantity} {unitLabel} = {(parsedQuantity.value * formFactor).toLocaleString('vi-VN')} kg
+                </p>
+              )}
               {quantityError && <p id="field-quantity-error" role="alert" className="text-xs text-red-500 mt-1 font-medium">{quantityError}</p>}
             </div>
             <div>
@@ -504,7 +541,9 @@ export default function HarvestFormModal({ isOpen, onClose, areas, defaultAreaId
           {/* ── Đơn giá + Doanh thu tạm tính ─────────────────────────────── */}
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-bold text-slate-700 mb-1.5">Giá bán mỗi đơn vị</label>
+              <label htmlFor="field-unitPrice" className="block text-sm font-bold text-slate-700 mb-1.5">
+                Đơn giá ({displayLabel})
+              </label>
               <MoneyInput
                 id="field-unitPrice"
                 value={form.unitPrice}
@@ -521,6 +560,9 @@ export default function HarvestFormModal({ isOpen, onClose, areas, defaultAreaId
                 allowZero
                 label="Đơn giá"
               />
+              <p className="text-xs text-slate-500 mt-1">
+                {`Giá bán cho 1 ${unitLabel}.`}
+              </p>
             </div>
             <div>
               <label className="block text-sm font-bold text-slate-700 mb-1.5">Doanh thu tạm tính</label>
@@ -529,7 +571,7 @@ export default function HarvestFormModal({ isOpen, onClose, areas, defaultAreaId
                   <>
                     <div className="font-bold text-emerald-700 text-base">{fmtVND(previewRevenue)}</div>
                     <div className="text-[11px] text-slate-500 mt-0.5">
-                      {form.quantity} {UNIT_OPTIONS.find(u => u.value === form.unit)?.label || form.unit} × {fmtVND(parseMoneyInput(form.unitPrice, { allowEmpty: true, allowZero: true }).value)}
+                      {form.quantity} {unitLabel} × {dbUnitPrice.toLocaleString('vi-VN')} đ/{unitLabel}
                     </div>
                   </>
                 ) : (
@@ -538,7 +580,7 @@ export default function HarvestFormModal({ isOpen, onClose, areas, defaultAreaId
               </div>
               
               {/* Warning for unusually high numbers */}
-              {((parseMoneyInput(form.unitPrice, { allowEmpty: true, allowZero: true }).value > 1000000 && form.unit !== 'ton') || previewRevenue > 1000000000) && (
+              {((parsedUnitPrice.value > 1000000 && form.unit !== 'ton') || previewRevenue > 1000000000) && (
                 <div className="mt-2 flex items-start gap-1.5 text-xs text-amber-600 bg-amber-50 p-2 rounded-lg border border-amber-200">
                   <AlertCircle size={14} className="mt-0.5 shrink-0" />
                   <span>Số tiền này có vẻ rất cao. Bạn kiểm tra có nhập dư số 0 không?</span>

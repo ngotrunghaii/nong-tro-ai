@@ -3,7 +3,31 @@ import Harvest from '../models/Harvest.js';
 import CultivationArea from '../models/CultivationArea.js';
 import mongoose from 'mongoose';
 
+// API date filters are optional calendar dates in YYYY-MM-DD format.
+const validateDateRange = (dateFrom, dateTo) => {
+  for (const [field, value] of [['dateFrom', dateFrom], ['dateTo', dateTo]]) {
+    if (value === undefined || value === '') continue;
+    const match = typeof value === 'string' && /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+    const year = match && Number(match[1]);
+    const month = match && Number(match[2]);
+    const day = match && Number(match[3]);
+    const leapYear = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+    const monthDays = month === 2 ? (leapYear ? 29 : 28) : ([4, 6, 9, 11].includes(month) ? 30 : 31);
+    if (!match || match[0] !== value || year < 1 || month < 1 || month > 12 || day < 1 || day > monthDays) {
+      const err = new Error(`${field === 'dateFrom' ? 'Ngày bắt đầu' : 'Ngày kết thúc'} không hợp lệ. Vui lòng dùng định dạng yyyy-MM-dd.`);
+      err.statusCode = 400;
+      throw err;
+    }
+  }
+  if (dateFrom && dateTo && dateFrom > dateTo) {
+    const err = new Error('Ngày bắt đầu phải nhỏ hơn hoặc bằng ngày kết thúc.');
+    err.statusCode = 400;
+    throw err;
+  }
+};
+
 export const getSummaryReportData = async ({ userId, cultivationAreaId, dateFrom, dateTo }) => {
+  validateDateRange(dateFrom, dateTo);
   const matchFilter = {
     user: new mongoose.Types.ObjectId(userId),
     archivedAt: null,
@@ -31,13 +55,13 @@ export const getSummaryReportData = async ({ userId, cultivationAreaId, dateFrom
   if (dateFrom || dateTo) {
     if (dateFrom && String(dateFrom).trim() !== '') {
       const start = new Date(dateFrom);
-      start.setHours(0, 0, 0, 0);
+      start.setUTCHours(0, 0, 0, 0);
       expenseDateFilter.$gte = start;
       harvestDateFilter.$gte = start;
     }
     if (dateTo && String(dateTo).trim() !== '') {
       const end = new Date(dateTo);
-      end.setHours(23, 59, 59, 999);
+      end.setUTCHours(23, 59, 59, 999);
       expenseDateFilter.$lte = end;
       harvestDateFilter.$lte = end;
     }
@@ -200,6 +224,7 @@ export const getSummaryReportData = async ({ userId, cultivationAreaId, dateFrom
 };
 
 export const getDetailsReportData = async ({ userId, cultivationAreaId, dateFrom, dateTo, type = 'expense', page = 1, limit = 10 }) => {
+  validateDateRange(dateFrom, dateTo);
   const matchFilter = {
     user: new mongoose.Types.ObjectId(userId),
     archivedAt: null,
@@ -218,12 +243,12 @@ export const getDetailsReportData = async ({ userId, cultivationAreaId, dateFrom
   if (dateFrom || dateTo) {
     if (dateFrom && String(dateFrom).trim() !== '') {
       const start = new Date(dateFrom);
-      start.setHours(0, 0, 0, 0);
+      start.setUTCHours(0, 0, 0, 0);
       dateFilter.$gte = start;
     }
     if (dateTo && String(dateTo).trim() !== '') {
       const end = new Date(dateTo);
-      end.setHours(23, 59, 59, 999);
+      end.setUTCHours(23, 59, 59, 999);
       dateFilter.$lte = end;
     }
   }

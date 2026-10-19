@@ -1,6 +1,7 @@
+import { useAuth } from '../contexts/AuthContext';
 import DateInput from '../components/ui/DateInput';
 import { reportDateInputValidity } from '../utils/dateInput';
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import {
   Filter,
   TrendingUp,
@@ -26,16 +27,25 @@ import {
   Cell
 } from 'recharts';
 
+import { useLedgerRequestScope } from '../hooks/useLedgerRequestScope';
 import apiClient from '../services/apiClient';
 import { reportService } from '../services/reportService';
+import { formatHarvestQuantity, summarizeHarvestQuantities, formatHarvestQuantitySummary, LEDGER_ROUNDING_NOTE } from '../utils/harvestUnits';
 
 const COLORS = ['#10b981', '#3b82f6', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#14b8a6', '#f97316', '#64748b', '#0ea5e9'];
 
-export default function ReportsPage() {
+export default function ReportsPageRoute() {
+ const { sessionRevision } = useAuth();
+ return <ReportsPage key={sessionRevision} />;
+}
+
+function ReportsPage() {
   const dateFiltersRef = useRef(null);
+  const scope = useLedgerRequestScope();
   const [filterArea, setFilterArea] = useState('all');
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
+  const [dateRangeError, setDateRangeError] = useState(null);
   
   const [areas, setAreas] = useState([]);
   const [reportData, setReportData] = useState(null);
@@ -46,10 +56,11 @@ export default function ReportsPage() {
 
   // Fetch areas
   useEffect(() => {
+    const request = scope.begin('areas');
     const fetchAreas = async () => {
       try {
         const response = await apiClient.get('/cultivation-areas?limit=100');
-        if (response.data?.data?.items) {
+        if (scope.current(request) && response.data?.data?.items) {
           setAreas(response.data.data.items);
         }
       } catch (err) {
@@ -57,32 +68,37 @@ export default function ReportsPage() {
       }
     };
     fetchAreas();
-  }, []);
+  }, [scope]);
 
-  const fetchReport = async () => {
-    if (!reportDateInputValidity(dateFiltersRef.current)) return;
-    setLoading(true);
-    setError(null);
-    try {
-      const params = {};
-      if (filterArea && filterArea !== 'all') params.cultivationAreaId = filterArea;
-      if (dateFrom) params.dateFrom = dateFrom;
-      if (dateTo) params.dateTo = dateTo;
-
-      const response = await reportService.getReportSummary(params);
-      setReportData(response);
-    } catch (err) {
-      console.error('Failed to fetch report:', err);
-      setError(err.response?.data?.message || 'Không thể tải dữ liệu báo cáo. Vui lòng thử lại.');
-    } finally {
-      setLoading(false);
+  const validateDateRange = () => {
+    if (!reportDateInputValidity(dateFiltersRef.current)) return false;
+    if (dateFrom && dateTo && dateFrom > dateTo) {
+      setDateRangeError('Ngày bắt đầu phải nhỏ hơn hoặc bằng ngày kết thúc.');
+      return false;
     }
+    setDateRangeError(null);
+    return true;
   };
 
-  // Initial fetch and fetch when filters change
-  useEffect(() => {
-    fetchReport();
-  }, []);
+  const loadReport = useCallback(params => {
+    const request = scope.begin('report');
+    return reportService.getReportSummary(params).then(response => {
+      if (scope.current(request)) setReportData(response);
+    }).catch(err => {
+      if (scope.current(request)) setError(err.response?.data?.message || 'Kh?ng th? t?i d? li?u b?o c?o. Vui l?ng th? l?i.');
+    }).finally(() => { if (scope.current(request)) setLoading(false); });
+  }, [scope]);
+  useEffect(() => { loadReport({}); }, [loadReport]);
+
+  const fetchReport = () => {
+    if (!validateDateRange()) return;
+    const params = {};
+    if (filterArea !== 'all') params.cultivationAreaId = filterArea;
+    if (dateFrom) params.dateFrom = dateFrom;
+    if (dateTo) params.dateTo = dateTo;
+    setLoading(true); setError(null);
+    return loadReport(params);
+  };
 
   const handleFilterSubmit = (e) => {
     e.preventDefault();
@@ -90,18 +106,11 @@ export default function ReportsPage() {
   };
 
   const handleResetFilters = () => {
+    setDateRangeError(null);
     setFilterArea('all');
     setDateFrom('');
     setDateTo('');
-    setTimeout(() => {
-      setLoading(true);
-      reportService.getReportSummary({}).then(res => {
-        setReportData(res);
-        setLoading(false);
-      }).catch(() => {
-        setLoading(false);
-      });
-    }, 0);
+    setLoading(true); setError(null); loadReport({});
   };
 
   const formatMoney = (amount) => {
@@ -113,92 +122,57 @@ export default function ReportsPage() {
     return new Date(dateStr).toLocaleDateString('vi-VN');
   };
 
-  const prepareExportData = async () => {
-    const params = {};
-    if (filterArea && filterArea !== 'all') params.cultivationAreaId = filterArea;
-    if (dateFrom) params.dateFrom = dateFrom;
-    if (dateTo) params.dateTo = dateTo;
-
-    let currentSummary = reportData;
-    try {
-      currentSummary = await reportService.getReportSummary(params);
-    } catch (e) {
-      console.warn('Could not fetch fresh summary for export, using state:', e);
-    }
-
-    let fullExpenses = currentSummary?.recentExpenses || reportData?.recentExpenses || [];
-    let fullHarvests = currentSummary?.recentHarvests || reportData?.recentHarvests || [];
-
-    try {
-      const [expRes, harRes] = await Promise.allSettled([
-        reportService.getReportDetails({ ...params, type: 'expense', limit: 1000 }),
-        reportService.getReportDetails({ ...params, type: 'harvest', limit: 1000 })
-      ]);
-
-      if (expRes.status === 'fulfilled' && expRes.value?.data) {
-        fullExpenses = expRes.value.data;
+  const prepareExportData = async (params, request) => {
+    const currentSummary = await reportService.getReportSummary(params);
+    if (!scope.current(request)) return null;
+    const readAll = async type => {
+      const rows = [];
+      for (let page = 1; ; page++) {
+        const result = await reportService.getReportDetails({ ...params, type, page, limit: 100 });
+        if (!scope.current(request)) return null;
+        if (!Array.isArray(result?.data) || !Number.isInteger(result?.pagination?.totalPages)) throw new Error('Invalid export pagination');
+        rows.push(...result.data);
+        if (page >= result.pagination.totalPages) return rows;
       }
-      if (harRes.status === 'fulfilled' && harRes.value?.data) {
-        fullHarvests = harRes.value.data;
-      }
-    } catch (e) {
-      console.warn('Could not fetch full details for export, using summary:', e);
-    }
-
-    const targetArea = areas.find(a => String(a.id || a._id) === String(filterArea));
-    const filteredAreas = (filterArea && filterArea !== 'all')
-      ? (targetArea ? [targetArea] : areas.filter(a => String(a.id || a._id) === String(filterArea)))
-      : (areas || []);
-
-    const areaDisplayName = filterArea === 'all'
-      ? 'Tất cả khu canh tác'
-      : (targetArea?.name || 'Khu canh tác đã chọn');
-
+    };
+    const [fullExpenses, fullHarvests] = await Promise.all([readAll('expense'), readAll('harvest')]);
+    if (!scope.current(request)) return null;
+    if (fullExpenses.length !== currentSummary.summary.expenseCount || fullHarvests.length !== currentSummary.summary.harvestCount) throw new Error('Export changed while loading. Retry.');
+    const areaId = params.cultivationAreaId || 'all';
+    const targetArea = areas.find(a => String(a.id || a._id) === String(areaId));
     return {
-      ...currentSummary,
-      expenses: fullExpenses,
-      harvests: fullHarvests,
-      areas: filteredAreas,
-      filters: {
-        cultivationAreaId: filterArea,
-        areaId: filterArea,
-        dateFrom,
-        dateTo,
-        period: dateFrom && dateTo ? `${formatDate(dateFrom)} - ${formatDate(dateTo)}` : 'Tất cả khoảng thời gian',
-        area: areaDisplayName
-      }
+      ...currentSummary, expenses: fullExpenses, harvests: fullHarvests,
+      areas: areaId === 'all' ? areas : (targetArea ? [targetArea] : []),
+      filters: { ...params, cultivationAreaId: areaId, areaId, area: areaId === 'all' ? 'T?t c? khu canh t?c' : targetArea?.name }
     };
   };
 
-  const handleExportPdf = async () => {
-    if (!reportDateInputValidity(dateFiltersRef.current)) return;
-    setExportingPdf(true);
+  const exportReport = async kind => {
+    const request = scope.claim('export');
+    if (!request) return;
+    const isCurrent = () => scope.current(request);
+    // Export the applied filter shown in the cards, not an unapplied edit in the form.
+    const applied = reportData?.filters || {};
+    const params = Object.fromEntries(Object.entries(applied).filter(([, value]) => value && value !== 'all'));
+    if (kind === 'pdf') setExportingPdf(true); else setExportingExcel(true);
     try {
-      const exportData = await prepareExportData();
-      const { exportReportToPdf } = await import('../features/reports/utils/exportReportPdf.js');
-      await exportReportToPdf(exportData);
-    } catch (err) {
-      console.error('Export PDF Error:', err);
-      alert(`Lỗi khi xuất PDF: ${err.message || err.toString()}`);
+      const data = await prepareExportData(params, request);
+      if (!data || !isCurrent()) return;
+      if (kind === 'pdf') {
+        const { exportReportToPdf } = await import('../features/reports/utils/exportReportPdf.js');
+        if (isCurrent()) await exportReportToPdf(data, { isCurrent });
+      } else {
+        const { exportReportToExcel } = await import('../features/reports/utils/exportReportExcel.js');
+        if (isCurrent()) await exportReportToExcel(data, {}, { isCurrent });
+      }
+    } catch {
+      if (isCurrent()) alert('Kh?ng th? xu?t b?o c?o ??y ??. Vui l?ng th? l?i.');
     } finally {
-      setExportingPdf(false);
+      if (isCurrent()) { scope.release(request); setExportingPdf(false); setExportingExcel(false); }
     }
   };
-
-  const handleExportExcel = async () => {
-    if (!reportDateInputValidity(dateFiltersRef.current)) return;
-    setExportingExcel(true);
-    try {
-      const exportData = await prepareExportData();
-      const { exportReportToExcel } = await import('../features/reports/utils/exportReportExcel.js');
-      await exportReportToExcel(exportData);
-    } catch (err) {
-      console.error('Export Excel Error:', err);
-      alert(`Lỗi khi xuất Excel: ${err.message || err.toString()}`);
-    } finally {
-      setExportingExcel(false);
-    }
-  };
+  const handleExportPdf = () => exportReport('pdf');
+  const handleExportExcel = () => exportReport('xlsx');
 
   if (loading && !reportData) {
     return (
@@ -269,6 +243,7 @@ export default function ReportsPage() {
           <Filter size={15} className="text-slate-400" />
           Lọc dữ liệu báo cáo
         </h2>
+        <p className="text-xs text-slate-500 mb-2">{reportData?.filters?.cultivationAreaId ? (areas.find(a => (a.id || a._id) === reportData.filters.cultivationAreaId)?.name || 'Khu đã chọn') : 'Tất cả khu canh tác'}. {LEDGER_ROUNDING_NOTE}</p>
         <form ref={dateFiltersRef} onSubmit={handleFilterSubmit} className="flex flex-col md:flex-row items-stretch md:items-end gap-3">
           <div className="flex-1">
             <label className="block text-xs font-semibold text-slate-500 mb-1">Khu canh tác</label>
@@ -287,7 +262,8 @@ export default function ReportsPage() {
             <label className="block text-xs font-semibold text-slate-500 mb-1">Từ ngày</label>
             <DateInput
               value={dateFrom}
-              onChange={(e) => setDateFrom(e.target.value)}
+              onChange={(e) => { setDateFrom(e.target.value); setDateRangeError(null); }}
+              aria-describedby={dateRangeError ? 'report-date-range-error' : undefined}
               className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-base sm:text-sm text-slate-700 focus:outline-none focus:border-emerald-500 min-h-[44px]"
             />
           </div>
@@ -295,7 +271,8 @@ export default function ReportsPage() {
             <label className="block text-xs font-semibold text-slate-500 mb-1">Đến ngày</label>
             <DateInput
               value={dateTo}
-              onChange={(e) => setDateTo(e.target.value)}
+              onChange={(e) => { setDateTo(e.target.value); setDateRangeError(null); }}
+              aria-describedby={dateRangeError ? 'report-date-range-error' : undefined}
               className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-base sm:text-sm text-slate-700 focus:outline-none focus:border-emerald-500 min-h-[44px]"
             />
           </div>
@@ -317,6 +294,7 @@ export default function ReportsPage() {
             </button>
           </div>
         </form>
+        {dateRangeError && <p id="report-date-range-error" role="alert" className="text-rose-500 text-xs sm:text-sm mt-3 font-medium">{dateRangeError}</p>}
         {error && <p className="text-rose-500 text-xs sm:text-sm mt-3 font-medium">{error}</p>}
       </div>
 
@@ -386,7 +364,7 @@ export default function ReportsPage() {
                   {summary?.harvestCount || 0} đợt
                 </div>
                 <div className="text-xs text-slate-400 mt-auto">
-                  {harvestQuantities?.map(q => `${q.quantity.toLocaleString('vi-VN')} ${q.unit}`).join(', ')}
+                  {formatHarvestQuantitySummary(summarizeHarvestQuantities(harvestQuantities || []))}
                 </div>
               </div>
 
@@ -562,7 +540,7 @@ export default function ReportsPage() {
                           <tr key={item._id} className="hover:bg-slate-50/50 transition-colors">
                             <td className="px-5 py-3 text-slate-500">{formatDate(item.harvestDate)}</td>
                             <td className="px-5 py-3 font-medium text-slate-700">{item.title}</td>
-                            <td className="px-5 py-3 text-slate-700 text-right">{item.quantity} {item.unit}</td>
+                            <td className="px-5 py-3 text-slate-700 text-right">{formatHarvestQuantity(item.quantity, item.unit)}</td>
                             <td className="px-5 py-3 font-bold text-blue-600 text-right">{formatMoney(item.totalRevenue || (item.quantity * item.unitPrice))}</td>
                           </tr>
                         ))

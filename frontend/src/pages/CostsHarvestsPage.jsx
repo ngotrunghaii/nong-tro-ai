@@ -1,12 +1,21 @@
-import React, { useState, useEffect } from 'react';
+import { useAuth } from '../contexts/AuthContext';
+import { useLedgerRequestScope } from '../hooks/useLedgerRequestScope';
+import { useState, useEffect, useRef, useLayoutEffect, useCallback } from 'react';
 import {
   Wallet, Wheat, TrendingUp, DollarSign, Search, Plus,
-  BarChart3, CheckCircle2, Clock, Leaf, ArrowUpRight, CalendarDays, MapPin, Database, AlertCircle,
-  Pencil, Trash2
+  BarChart3, CheckCircle2, Clock, Leaf, CalendarDays, MapPin, Database, AlertCircle,
+  Pencil, Trash2, ChevronLeft, ChevronRight
 } from 'lucide-react';
 import apiClient from '../services/apiClient';
 import ExpenseFormModal from '../components/costs/ExpenseFormModal';
 import HarvestFormModal from '../components/costs/HarvestFormModal';
+import {
+  LEDGER_ROUNDING_NOTE, formatLedgerMoney,
+  formatHarvestQuantity,
+  formatHarvestUnitPrice,
+  summarizeHarvestQuantities,
+  formatHarvestQuantitySummary,
+} from '../utils/harvestUnits';
 
 // ─── Demo Data (Chart and Efficiency section remain demo as requested) ────────────────
 const DEMO_CHART = [
@@ -28,14 +37,8 @@ const maxChartVal = Math.max(...DEMO_CHART.map((d) => Math.max(d.cost, d.revenue
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
-const fmt = (n) => (n || 0).toLocaleString('vi-VN') + ' đ';
-const fmtQty = (n) => {
-  if (!n || n <= 0) return '0 kg';
-  if (n >= 1000) {
-    return (n / 1000).toLocaleString('vi-VN', { maximumFractionDigits: 2 }) + ' tấn';
-  }
-  return n.toLocaleString('vi-VN') + ' kg';
-};
+const fmt = formatLedgerMoney;
+
 const formatDate = (dateStr) => {
   if (!dateStr) return '';
   const date = new Date(dateStr);
@@ -77,155 +80,97 @@ function SectionTitle({ title, sub, icon: Icon, iconColor }) {
 
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
-export default function CostsHarvestsPage() {
-  const [search, setSearch] = useState('');
-  const [areas, setAreas] = useState([]);
-  const [selectedAreaId, setSelectedAreaId] = useState('');
+const PaginationControls = ({ pagination, onPageChange }) => {
+  if (!pagination || pagination.totalPages <= 1) return null;
+  return (
+    <div className="px-4 py-3 bg-white border-t border-slate-100 flex items-center justify-between text-xs sm:text-sm text-slate-600">
+      <div className="font-medium text-slate-500">
+        Tổng cộng {pagination.totalItems} bản ghi
+      </div>
+      <div className="flex items-center gap-2">
+        <button
+          onClick={() => onPageChange(pagination.page - 1)}
+          disabled={!pagination.hasPrevPage}
+          className="p-1 sm:px-2 sm:py-1 rounded bg-white border border-slate-200 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-50 transition-colors flex items-center font-medium"
+        >
+          <ChevronLeft size={16} className="sm:mr-1" />
+          <span className="hidden sm:inline">Trang trước</span>
+        </button>
+        <span className="font-semibold px-2">Trang {pagination.page} / {pagination.totalPages}</span>
+        <button
+          onClick={() => onPageChange(pagination.page + 1)}
+          disabled={!pagination.hasNextPage}
+          className="p-1 sm:px-2 sm:py-1 rounded bg-white border border-slate-200 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-50 transition-colors flex items-center font-medium"
+        >
+          <span className="hidden sm:inline">Trang sau</span>
+          <ChevronRight size={16} className="sm:ml-1" />
+        </button>
+      </div>
+    </div>
+  );
+};
 
-  const [expenses, setExpenses] = useState({ items: [], summary: { totalAmount: 0, totalItems: 0 } });
-  const [harvests, setHarvests] = useState({ items: [], summary: { totalQuantity: 0, totalRevenue: 0, totalItems: 0 } });
+export default function CostsHarvestsPageRoute() {
+ const { sessionRevision } = useAuth();
+ return <CostsHarvestsPage key={sessionRevision} />;
+}
 
-  const [isLoading, setIsLoading] = useState(true);
-  const [apiError, setApiError] = useState(null);
-  const [isExpenseModalOpen, setIsExpenseModalOpen] = useState(false);
-  const [isHarvestModalOpen, setIsHarvestModalOpen] = useState(false);
-  const [editingExpense, setEditingExpense] = useState(null);
-  const [editingHarvest, setEditingHarvest] = useState(null);
-  const [successToast, setSuccessToast] = useState('');
+const emptyExpenses={items:[],summary:{totalAmount:0,totalItems:0}};
+const emptyHarvests={items:[],summary:{totalQuantity:0,totalRevenue:0,totalItems:0,quantities:[]}};
 
-  const handleComingSoon = () => alert('Chức năng này sẽ được bổ sung ở bước tiếp theo.');
-
-  useEffect(() => {
-    const fetchAreas = async () => {
-      try {
-        const res = await apiClient.get('/cultivation-areas');
-        const items = res.data?.data?.items || res.data?.data || [];
-        setAreas(Array.isArray(items) ? items : []);
-        if (Array.isArray(items) && items.length > 0) {
-          setSelectedAreaId(items[0].id || items[0]._id);
-        } else {
-          setIsLoading(false);
-        }
-      } catch (err) {
-        console.error('Lỗi tải danh sách khu canh tác:', err);
-        setApiError('Lỗi khi tải danh sách khu canh tác.');
-        setIsLoading(false);
-      }
-    };
-    fetchAreas();
-  }, []);
-
-  const reloadAreas = async () => {
-    try {
-      const res = await apiClient.get('/cultivation-areas');
-      const items = res.data?.data?.items || res.data?.data || [];
-      setAreas(Array.isArray(items) ? items : []);
-    } catch (err) {
-      console.error('Lỗi reload danh sách khu canh tác:', err);
-    }
-  };
-
-  const reloadExpensesHarvests = async (areaId) => {
-    const id = areaId || selectedAreaId;
-    if (!id) return;
-    setIsLoading(true);
-    setApiError(null);
-    try {
-      const [expRes, harRes] = await Promise.all([
-        apiClient.get(`/cultivation-areas/${id}/expenses`),
-        apiClient.get(`/cultivation-areas/${id}/harvests`)
-      ]);
-      setExpenses(expRes.data?.data || { items: [], summary: { totalAmount: 0, totalItems: 0 } });
-      setHarvests(harRes.data?.data || { items: [], summary: { totalQuantity: 0, totalRevenue: 0, totalItems: 0 } });
-    } catch (err) {
-      console.error('Lỗi tải dữ liệu chi phí và thu hoạch:', err);
-      setApiError('Lỗi khi tải dữ liệu chi phí và thu hoạch. Vui lòng thử lại sau.');
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    if (!selectedAreaId) return;
-    reloadExpensesHarvests(selectedAreaId);
-  }, [selectedAreaId]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const handleExpenseSaved = () => {
-    reloadExpensesHarvests();
-    setSuccessToast(editingExpense ? 'Đã cập nhật chi phí.' : 'Đã ghi chi phí mới.');
-    setTimeout(() => setSuccessToast(''), 3000);
-  };
-
-  const handleEditExpense = (expense) => {
-    setEditingExpense(expense);
-    setIsExpenseModalOpen(true);
-  };
-
-  const handleDeleteExpense = async (expense) => {
-    const expenseId = expense.id || expense._id;
-    if (!window.confirm('Bạn có chắc muốn xóa khoản chi phí này không?')) return;
-    try {
-      await apiClient.patch(`/cultivation-areas/${selectedAreaId}/expenses/${expenseId}/archive`);
-      setSuccessToast('Đã xóa chi phí.');
-      setTimeout(() => setSuccessToast(''), 3000);
-      reloadExpensesHarvests();
-    } catch (err) {
-      console.error('Lỗi khi xóa chi phí:', err);
-      alert(err.response?.data?.message || 'Xóa thất bại. Vui lòng thử lại.');
-    }
-  };
-
-  const handleHarvestSaved = () => {
-    reloadExpensesHarvests();
-    setSuccessToast(editingHarvest ? 'Đã cập nhật thu hoạch.' : 'Đã ghi thu hoạch mới.');
-    setTimeout(() => setSuccessToast(''), 3000);
-  };
-
-  const handleEditHarvest = (harvest) => {
-    setEditingHarvest(harvest);
-    setIsHarvestModalOpen(true);
-  };
-
-  const handleDeleteHarvest = async (harvest) => {
-    const harvestId = harvest.id || harvest._id;
-    if (!window.confirm('Bạn có chắc muốn xóa dữ liệu thu hoạch này không?')) return;
-    try {
-      await apiClient.patch(`/cultivation-areas/${selectedAreaId}/harvests/${harvestId}/archive`);
-      setSuccessToast('Xóa thu hoạch thành công.');
-      setTimeout(() => setSuccessToast(''), 3000);
-      reloadExpensesHarvests();
-    } catch (err) {
-      console.error('Lỗi khi xóa thu hoạch:', err);
-      alert(err.response?.data?.message || 'Xóa thất bại. Vui lòng thử lại.');
-    }
-  };
-
-  const selectedArea = Array.isArray(areas) ? areas.find(a => (a.id || a._id) === selectedAreaId) : null;
-  const selectedAreaName = selectedArea?.name || '';
-
-  const expenseItems = Array.isArray(expenses?.items) ? expenses.items : (Array.isArray(expenses) ? expenses : []);
-  const filteredExpenses = expenseItems.filter((c) => {
-    const searchText = (c?.title || c?.category || '').toLowerCase();
-    return searchText.includes(search.toLowerCase());
-  });
-
-  const harvestItems = Array.isArray(harvests?.items) ? harvests.items : (Array.isArray(harvests) ? harvests : []);
-  const filteredHarvests = harvestItems.filter((h) => {
-    const searchText = (h?.title || '').toLowerCase();
-    return searchText.includes(search.toLowerCase());
-  });
-
-  const totalExpense = filteredExpenses.reduce((sum, c) => sum + (Number(c?.amount) || 0), 0);
-  const totalHarvestQuantity = filteredHarvests.reduce((sum, h) => sum + (Number(h?.quantity) || 0), 0);
-  const totalRevenue = filteredHarvests.reduce((sum, h) => {
-    const rev = h?.totalRevenue !== undefined && h?.totalRevenue !== null
-      ? Number(h.totalRevenue)
-      : (Number(h?.quantity) || 0) * (Number(h?.unitPrice) || 0);
-    return sum + (isNaN(rev) ? 0 : rev);
-  }, 0);
-  const profit = totalRevenue - totalExpense;
-
-
+function CostsHarvestsPage() {
+ const scope=useLedgerRequestScope();
+ const [search,setSearch]=useState(''),[areas,setAreas]=useState([]),[selectedAreaId,setSelectedAreaId]=useState('');
+ const [expenses,setExpenses]=useState(emptyExpenses),[harvests,setHarvests]=useState(emptyHarvests);
+ const [expensePage,setExpensePage]=useState(1),[harvestPage,setHarvestPage]=useState(1);
+ const expensePageRef=useRef(1),harvestPageRef=useRef(1),viewRef=useRef('');
+ useLayoutEffect(() => { viewRef.current=selectedAreaId+'|'+search; }, [selectedAreaId, search]);
+ const [isLoading,setIsLoading]=useState(true),[apiError,setApiError]=useState(null);
+ const [isExpenseModalOpen,setIsExpenseModalOpen]=useState(false),[isHarvestModalOpen,setIsHarvestModalOpen]=useState(false);
+ const [editingExpense,setEditingExpense]=useState(null),[editingHarvest,setEditingHarvest]=useState(null),[successToast,setSuccessToast]=useState('');
+ const reloadAreas=useCallback((reset=false)=>{
+  const ticket=scope.begin('areas');
+  const readAreas=async()=>{const items=[];let page=1;while(true){const r=await apiClient.get('/cultivation-areas',{params:{page,limit:50}});if(!scope.current(ticket))return null;const data=r.data?.data;items.push(...(data?.items||[]));if(!data?.pagination?.hasNextPage&&!(page<data?.pagination?.totalPages))return items;page++;}};
+  return readAreas().then(items=>{if(!items||!scope.current(ticket))return;setAreas(items);if(reset)setSelectedAreaId(items[0]?.id||items[0]?._id||'');if(!items.length)setIsLoading(false);}).catch(()=>{if(scope.current(ticket)){setApiError('Kh?ng th? t?i khu canh t?c. Vui l?ng th? l?i.');setIsLoading(false);}});
+ }, [scope]);
+ useEffect(()=>{reloadAreas(true);},[reloadAreas]);
+ const reloadExpenses=useCallback(async(areaId,page=expensePageRef.current)=>{
+  if(!areaId)return;const ticket=scope.begin('expenses'),resource=viewRef.current;
+  try{const r=await apiClient.get('/cultivation-areas/'+areaId+'/expenses',{params:{page,limit:10,q:search||undefined}});if(scope.current(ticket)&&resource===viewRef.current)setExpenses(r.data?.data||emptyExpenses);}
+  catch{if(scope.current(ticket)&&resource===viewRef.current)setApiError('Kh\u00f4ng th\u1ec3 t\u1ea3i chi ph\u00ed. Vui l\u00f2ng th\u1eed l\u1ea1i.');}
+ }, [scope, search]);
+ const reloadHarvests=useCallback(async(areaId,page=harvestPageRef.current)=>{
+  if(!areaId)return;const ticket=scope.begin('harvests'),resource=viewRef.current;
+  try{const r=await apiClient.get('/cultivation-areas/'+areaId+'/harvests',{params:{page,limit:10,q:search||undefined}});if(scope.current(ticket)&&resource===viewRef.current)setHarvests(r.data?.data||emptyHarvests);}
+  catch{if(scope.current(ticket)&&resource===viewRef.current)setApiError('Kh\u00f4ng th\u1ec3 t\u1ea3i thu ho\u1ea1ch. Vui l\u00f2ng th\u1eed l\u1ea1i.');}
+ }, [scope, search]);
+ const loadAllData=useCallback(async(areaId)=>{const ticket=scope.begin('load'),resource=viewRef.current;await Promise.all([reloadExpenses(areaId,1),reloadHarvests(areaId,1)]);if(scope.current(ticket)&&resource===viewRef.current)setIsLoading(false);}, [scope, reloadExpenses, reloadHarvests]);
+ const resourceKey=selectedAreaId+'|'+search;
+ const [loadedResource,setLoadedResource]=useState(resourceKey);
+ if(loadedResource!==resourceKey){
+  setLoadedResource(resourceKey);setIsLoading(true);setApiError(null);setSuccessToast('');setExpensePage(1);setHarvestPage(1);setExpenses(emptyExpenses);setHarvests(emptyHarvests);
+ }
+ useLayoutEffect(()=>{expensePageRef.current=1;harvestPageRef.current=1;},[resourceKey]);
+ useEffect(()=>{if(selectedAreaId)loadAllData(selectedAreaId);},[selectedAreaId,loadAllData]);
+ const showToast=message=>{const ticket=scope.begin('toast');setSuccessToast(message);scope.delay(ticket,()=>setSuccessToast(''),3000);};
+ const handleExpenseSaved=()=>{setExpensePage(1);expensePageRef.current=1;reloadExpenses(selectedAreaId,1);showToast(editingExpense?'\u0110\u00e3 c\u1eadp nh\u1eadt chi ph\u00ed.':'\u0110\u00e3 ghi chi ph\u00ed m\u1edbi.');};
+ const handleHarvestSaved=()=>{setHarvestPage(1);harvestPageRef.current=1;reloadHarvests(selectedAreaId,1);showToast(editingHarvest?'\u0110\u00e3 c\u1eadp nh\u1eadt thu ho\u1ea1ch.':'\u0110\u00e3 ghi thu ho\u1ea1ch m\u1edbi.');};
+ const handleEditExpense=expense=>{setEditingExpense(expense);setIsExpenseModalOpen(true);};
+ const handleEditHarvest=harvest=>{setEditingHarvest(harvest);setIsHarvestModalOpen(true);};
+ const archive=async(record,flow)=>{
+  if(!window.confirm('X\u00e1c nh\u1eadn x\u00f3a b\u1ea3n ghi?'))return;const ticket=scope.claim('archive-'+flow+'-'+(record.id||record._id)),resource=viewRef.current;if(!ticket)return;
+  try{await apiClient.patch('/cultivation-areas/'+selectedAreaId+'/'+flow+'/'+(record.id||record._id)+'/archive');if(!scope.current(ticket)||resource!==viewRef.current)return;showToast('\u0110\u00e3 x\u00f3a b\u1ea3n ghi.');if(flow==='expenses'){const page=expenses.items?.length===1&&expensePage>1?expensePage-1:expensePage;setExpensePage(page);expensePageRef.current=page;await reloadExpenses(selectedAreaId,page);}else{const page=harvests.items?.length===1&&harvestPage>1?harvestPage-1:harvestPage;setHarvestPage(page);harvestPageRef.current=page;await reloadHarvests(selectedAreaId,page);}}
+  catch(err){if(scope.current(ticket)&&resource===viewRef.current)window.alert(err.response?.data?.message||'X\u00f3a th\u1ea5t b\u1ea1i. Vui l\u00f2ng th\u1eed l\u1ea1i.');}
+  finally{scope.release(ticket);}
+ };
+ const handleDeleteExpense=expense=>archive(expense,'expenses'),handleDeleteHarvest=harvest=>archive(harvest,'harvests');
+ const handleExpensePageChange=page=>{setExpensePage(page);expensePageRef.current=page;reloadExpenses(selectedAreaId,page);};
+ const handleHarvestPageChange=page=>{setHarvestPage(page);harvestPageRef.current=page;reloadHarvests(selectedAreaId,page);};
+ const selectedArea=areas.find(a=>(a.id||a._id)===selectedAreaId),selectedAreaName=selectedArea?.name||'';
+ const filteredExpenses=Array.isArray(expenses?.items)?expenses.items:[],filteredHarvests=Array.isArray(harvests?.items)?harvests.items:[];
+ const totalExpense=expenses?.summary?.totalAmount||0,totalRevenue=harvests?.summary?.totalRevenue||0,profit=totalRevenue-totalExpense;
+ const harvestSummary=summarizeHarvestQuantities(harvests?.summary?.quantities||[{unit:'kg',quantity:harvests?.summary?.totalQuantity||0}]);
+ const totalHarvestQuantityLabel=formatHarvestQuantitySummary(harvestSummary);
 
   return (
     <div className="w-full px-6 py-6 space-y-6">
@@ -295,9 +240,10 @@ export default function CostsHarvestsPage() {
       )}
 
       {/* ── Stats ────────────────────────────────────────────────────────── */}
+      <p className="text-xs text-slate-500">Phạm vi: {areas.find(a => (a.id || a._id) === selectedAreaId)?.name || 'Chưa chọn khu'}; tổng theo toàn bộ bộ lọc. {LEDGER_ROUNDING_NOTE}</p>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
         <StatCard icon={Wallet} iconBg="bg-red-100 text-red-600" label="Chi phí khu vực" value={fmt(totalExpense)} />
-        <StatCard icon={Wheat} iconBg="bg-amber-100 text-amber-600" label="Sản lượng khu vực" value={fmtQty(totalHarvestQuantity)} />
+        <StatCard icon={Wheat} iconBg="bg-amber-100 text-amber-600" label="Sản lượng khu vực" value={totalHarvestQuantityLabel} />
         <StatCard icon={DollarSign} iconBg="bg-blue-100 text-blue-600" label="Doanh thu khu vực" value={fmt(totalRevenue)} />
         <StatCard icon={TrendingUp} iconBg="bg-emerald-100 text-emerald-600" label="Lợi nhuận dự kiến" value={fmt(profit)} />
       </div>
@@ -449,6 +395,7 @@ export default function CostsHarvestsPage() {
             )}
           </div>
 
+          <PaginationControls pagination={expenses?.pagination} onPageChange={handleExpensePageChange} />
           <div className="px-4 sm:px-6 py-3 bg-red-50/50 border-t border-red-100 text-xs sm:text-sm font-bold text-red-700 flex justify-end items-center">
             <span>Tổng chi phí: <span className="text-sm sm:text-base ml-1.5">{fmt(totalExpense)}</span></span>
           </div>
@@ -473,7 +420,7 @@ export default function CostsHarvestsPage() {
                   <tr className="bg-slate-50 text-slate-500 text-xs font-bold uppercase tracking-wide border-b border-slate-100">
                     <th className="text-left px-5 py-3">Tiêu đề</th>
                     <th className="text-left px-3 py-3">Khu</th>
-                    <th className="text-right px-3 py-3">KL (kg)</th>
+                    <th className="text-right px-3 py-3">Sản lượng</th>
                     <th className="text-right px-3 py-3">Đơn giá</th>
                     <th className="text-right px-3 py-3">Doanh thu</th>
                     <th className="text-center px-3 py-3">Ngày</th>
@@ -485,8 +432,8 @@ export default function CostsHarvestsPage() {
                     <tr key={h.id || h._id} className="hover:bg-slate-50/80 transition-colors group">
                       <td className="px-5 py-3.5 font-bold text-slate-800">{h.title}</td>
                       <td className="px-3 py-3.5 text-slate-600">{selectedAreaName}</td>
-                      <td className="px-3 py-3.5 text-right text-slate-700 font-medium whitespace-nowrap">{(h.quantity || 0).toLocaleString('vi-VN')}</td>
-                      <td className="px-3 py-3.5 text-right text-slate-600 whitespace-nowrap">{fmt(h.unitPrice)}</td>
+                      <td className="px-3 py-3.5 text-right text-slate-700 font-medium whitespace-nowrap">{formatHarvestQuantity(h.quantity, h.unit)}</td>
+                      <td className="px-3 py-3.5 text-right text-slate-600 whitespace-nowrap">{formatHarvestUnitPrice(h.unitPrice, h.unit)}</td>
                       <td className="px-3 py-3.5 text-right font-extrabold text-emerald-700 whitespace-nowrap">{fmt(h.totalRevenue)}</td>
                       <td className="px-3 py-3.5 text-center text-slate-500 whitespace-nowrap">{formatDate(h.harvestDate)}</td>
                       <td className="px-2 py-3.5 text-center">
@@ -532,7 +479,7 @@ export default function CostsHarvestsPage() {
                   </div>
                   <div className="flex items-center justify-between pt-1 border-t border-slate-100 mt-1">
                     <div className="text-xs text-slate-600">
-                      <span className="font-bold">{(h.quantity || 0).toLocaleString('vi-VN')} kg</span> • Đơn giá: {fmt(h.unitPrice)}
+                      <span className="font-bold">{formatHarvestQuantity(h.quantity, h.unit)}</span> • Đơn giá: {formatHarvestUnitPrice(h.unitPrice, h.unit)}
                     </div>
                     <div className="flex items-center gap-1">
                       <button
@@ -556,6 +503,7 @@ export default function CostsHarvestsPage() {
             )}
           </div>
 
+          <PaginationControls pagination={harvests?.pagination} onPageChange={handleHarvestPageChange} />
           <div className="px-4 sm:px-6 py-3 bg-emerald-50/50 border-t border-emerald-100 text-xs sm:text-sm font-bold text-emerald-700 flex justify-end items-center">
             <span>Tổng doanh thu: <span className="text-sm sm:text-base ml-1.5">{fmt(totalRevenue)}</span></span>
           </div>
@@ -646,7 +594,7 @@ export default function CostsHarvestsPage() {
         </div>
       </div>
       {/* ── Expense Form Modal ────────────────────────────────────────────── */}
-      <ExpenseFormModal
+      <ExpenseFormModal key={'expense|' + scope.sessionRevision + '|' + selectedAreaId}
         isOpen={isExpenseModalOpen}
         onClose={() => { setIsExpenseModalOpen(false); setEditingExpense(null); }}
         areas={areas}
@@ -657,7 +605,7 @@ export default function CostsHarvestsPage() {
       />
 
       {/* ── Harvest Form Modal ────────────────────────────────────────────── */}
-      <HarvestFormModal
+      <HarvestFormModal key={'harvest|' + scope.sessionRevision + '|' + selectedAreaId}
         isOpen={isHarvestModalOpen}
         onClose={() => { setIsHarvestModalOpen(false); setEditingHarvest(null); }}
         areas={areas}

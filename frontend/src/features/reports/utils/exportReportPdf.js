@@ -14,9 +14,10 @@ import ReportPrintTemplate from '../components/ReportPrintTemplate';
  * - Header bảng lặp lại tự động ở mỗi trang chi tiết.
  * - Khối chữ ký luôn gắn liền với phần kết luận của báo cáo.
  */
-export const exportReportToPdf = (reportData) => {
+export const exportReportToPdf = (reportData, { isCurrent = () => true } = {}) => {
   return new Promise((resolve, reject) => {
     try {
+      if (!isCurrent()) { resolve(false); return; }
       // 1. Tạo container ngoài màn hình thật sự
       const container = document.createElement('div');
       container.id = 'export-pdf-render-container';
@@ -37,6 +38,7 @@ export const exportReportToPdf = (reportData) => {
       // 3. Đợi React hoàn tất render DOM và load xong Web Font (600ms)
       setTimeout(async () => {
         try {
+          if (!isCurrent()) { root.unmount(); container.remove(); resolve(false); return; }
           if (document.fonts && document.fonts.ready) {
             await document.fonts.ready;
           }
@@ -56,16 +58,40 @@ export const exportReportToPdf = (reportData) => {
 
           // Lặp qua từng trang để chụp canvas và đưa vào trang PDF tương ứng
           for (let i = 0; i < pageElements.length; i++) {
+            if (!isCurrent()) { root.unmount(); container.remove(); resolve(false); return; }
             const pageEl = pageElements[i];
 
             const canvas = await html2canvas(pageEl, {
+              foreignObjectRendering: true,
               scale: 2, // Độ phân giải 2x cho chữ sắc nét chuẩn in ấn
               useCORS: true,
               logging: false,
               backgroundColor: '#ffffff',
               scrollX: 0,
               scrollY: 0,
-              windowWidth: 794
+              windowWidth: 794,
+              onclone: (clonedDocument, clonedPage) => {
+                // The print template uses inline styles; isolate its clone from Tailwind's oklch and app UI.
+                clonedDocument.querySelectorAll('style, link[rel="stylesheet"]').forEach(node => node.remove());
+                [...clonedDocument.body.children].forEach(node => { if (!node.contains(clonedPage)) node.remove(); });
+                clonedDocument.documentElement.style.backgroundColor = '#ffffff';
+                clonedDocument.body.style.backgroundColor = '#ffffff';
+                clonedDocument.body.style.color = '#0f172a';
+                clonedPage.style.fontFamily = 'Arial, sans-serif';
+                const printContainer = clonedPage.closest('#export-pdf-render-container');
+                printContainer.replaceChildren(clonedPage);
+                printContainer.style.position = 'static';
+                printContainer.style.left = '0';
+                printContainer.style.top = '0';
+                clonedDocument.body.style.margin = '0';
+                clonedDocument.body.style.padding = '0';
+                clonedPage.style.margin = '0';
+
+                const reset = clonedDocument.createElement('style');
+                reset.textContent = '*,:before,:after{box-sizing:border-box;border-width:0;border-style:solid}body{margin:0;line-height:1.5}h1,h2,h3,h4,p,figure{margin:0}table{border-collapse:collapse;text-indent:0}th,td{padding:0}';
+                clonedDocument.head.appendChild(reset);
+              }
+
             });
 
             const imgData = canvas.toDataURL('image/jpeg', 0.98);
@@ -81,6 +107,7 @@ export const exportReportToPdf = (reportData) => {
           // Tên file theo ngày
           const dateString = new Date().toISOString().split('T')[0];
           const fileName = `bao-cao-canh-tac-nong-tro-ai-${dateString}.pdf`;
+          if (!isCurrent()) { root.unmount(); container.remove(); resolve(false); return; }
           pdf.save(fileName);
 
           // Dọn dẹp DOM

@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
+import { useLedgerRequestScope } from '../hooks/useLedgerRequestScope';
 import { useAuth } from '../contexts/AuthContext';
 import { dashboardService } from '../services/dashboardService';
 import { getWeatherOverview } from '../services/weatherService';
@@ -11,10 +12,16 @@ import OverviewTaskPanel from '../components/overview/OverviewTaskPanel';
 import OverviewCropStatus from '../components/overview/OverviewCropStatus';
 import OverviewQuickActions from '../components/overview/OverviewQuickActions';
 import OverviewRecentDiagnosis from '../components/overview/OverviewRecentDiagnosis';
-import { formatMoney, formatQuantity } from '../utils/formatUtils';
+import { formatLedgerMoney as formatMoney, formatHarvestQuantitySummary, summarizeHarvestQuantities, LEDGER_ROUNDING_NOTE } from '../utils/harvestUnits';
 
-export default function OverviewPage() {
+export default function OverviewPageRoute() {
+ const { sessionRevision } = useAuth();
+ return <OverviewPage key={sessionRevision} />;
+}
+
+function OverviewPage() {
   const { user } = useAuth();
+  const scope = useLedgerRequestScope();
   const userName = user?.fullName || 'Nông dân';
 
   const [loading, setLoading] = useState(true);
@@ -22,38 +29,20 @@ export default function OverviewPage() {
   const [dashboardData, setDashboardData] = useState(null);
   const [weatherData, setWeatherData] = useState(null);
 
-  const fetchData = async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      
-      const [dashRes, weatherRes] = await Promise.allSettled([
-        dashboardService.getOverview(),
-        getWeatherOverview().catch(() => null)
-      ]);
-
-      if (dashRes.status === 'fulfilled' && dashRes.value?.success) {
+  const fetchData = useCallback(() => {
+    const request = scope.begin('overview');
+    return Promise.allSettled([dashboardService.getOverview(), getWeatherOverview().catch(() => null)])
+      .then(([dashRes, weatherRes]) => {
+        if (!scope.current(request)) return;
+        if (dashRes.status !== 'fulfilled' || !dashRes.value?.success) throw new Error('Kh?ng th? t?i d? li?u t?ng quan');
         setDashboardData(dashRes.value.data || {});
-      } else {
-        throw new Error('Không thể tải dữ liệu tổng quan');
-      }
+        setWeatherData(weatherRes.status === 'fulfilled' && weatherRes.value?.success ? weatherRes.value.data : null);
+      }).catch(err => {
+        if (scope.current(request)) setError(err.message || 'Kh?ng th? t?i t?ng quan.');
+      }).finally(() => { if (scope.current(request)) setLoading(false); });
+  }, [scope]);
 
-      if (weatherRes.status === 'fulfilled' && weatherRes.value?.success) {
-        setWeatherData(weatherRes.value.data);
-      } else {
-        setWeatherData(null);
-      }
-    } catch (err) {
-      console.error("Load dashboard failed:", err);
-      setError(err.message || 'Có lỗi xảy ra khi tải dữ liệu tổng quan.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchData();
-  }, []);
+  useEffect(() => { fetchData(); }, [fetchData]);
 
   if (loading) {
     return (
@@ -73,7 +62,7 @@ export default function OverviewPage() {
         <h2 className="text-base sm:text-lg font-bold text-slate-800 mb-1">Lỗi tải dữ liệu</h2>
         <p className="text-slate-600 text-sm mb-4 max-w-md">{error}</p>
         <button
-          onClick={fetchData}
+          onClick={() => { setLoading(true); setError(null); fetchData(); }}
           className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-semibold transition-colors min-h-[44px]"
         >
           Thử lại
@@ -91,6 +80,7 @@ export default function OverviewPage() {
   return (
     <div className="space-y-4 sm:space-y-6 w-full max-w-full">
       {/* ── HERO ─────────────────────────────────────────────────────── */}
+      <p className="text-xs text-slate-500">Tất cả khu đang theo dõi. {LEDGER_ROUNDING_NOTE}</p>
       <OverviewHero userName={userName} weatherData={weatherData} stats={stats} attentionItems={attentionItems} />
 
       {/* ── KPI STAT CARDS (2-COL GRID ON MOBILE) ────────────────────── */}
@@ -111,7 +101,7 @@ export default function OverviewPage() {
         />
         <OverviewStatCard
           title="Tổng thu hoạch"
-          value={stats.totalHarvestQuantity >= 1000 ? formatQuantity(stats.totalHarvestQuantity / 1000, 'tấn') : formatQuantity(stats.totalHarvestQuantity, 'kg')}
+          value={formatHarvestQuantitySummary(summarizeHarvestQuantities(stats.harvestQuantities || [{unit: 'kg', quantity: stats.totalHarvestQuantity}]))}
           subtext={`Thu: ${formatMoney(stats.totalHarvest)}`}
           icon={Calendar}
           accent="blue"

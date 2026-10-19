@@ -1,3 +1,4 @@
+import { useLedgerRequestScope } from '../../hooks/useLedgerRequestScope';
 import DateInput from '../ui/DateInput';
 import { todayDateOnly, toDateOnly } from '../../utils/dateInput';
 import React, { useState, useEffect, useRef } from 'react';
@@ -107,6 +108,15 @@ export default function ExpenseFormModal({
   const [saveError, setSaveError] = useState(null);
   const [successMsg, setSuccessMsg] = useState('');
   const isOnline = useNetworkStatus();
+  const scope = useLedgerRequestScope([isOpen, defaultAreaId, editingExpense?.id || editingExpense?._id || 'new', form.cultivationAreaId].join('|'));
+  const [submitScope, setSubmitScope] = useState(scope.key);
+  if (submitScope !== scope.key) {
+    setSubmitScope(scope.key);
+    setIsSaving(false);
+    setSaveError(null);
+    setSuccessMsg('');
+  }
+
 
   // ── Quick-create area panel state ───────────────────────────────────────
   const [showQuickCreate, setShowQuickCreate] = useState(false);
@@ -125,22 +135,25 @@ export default function ExpenseFormModal({
 
   // Fetch seasons for current area
   useEffect(() => {
+    let active = true;
+    const request = scope.begin('seasons');
     const fetchAreaSeasons = async () => {
       if (!form.cultivationAreaId) {
-        setSeasons([]);
+        if (active && scope.current(request)) setSeasons([]);
         return;
       }
       try {
         const res = await apiClient.get(`/cultivation-areas/${form.cultivationAreaId}/seasons`);
-        setSeasons(res.data?.data?.items || []);
+        if (active && scope.current(request)) setSeasons(res.data?.data?.items || []);
       } catch {
-        setSeasons([]);
+        if (active && scope.current(request)) setSeasons([]);
       }
     };
     if (isOpen) {
       fetchAreaSeasons();
     }
-  }, [form.cultivationAreaId, isOpen]);
+    return () => { active = false; };
+  }, [form.cultivationAreaId, isOpen, scope]);
 
   // Sync draft check
   useEffect(() => {
@@ -159,7 +172,7 @@ export default function ExpenseFormModal({
         saveDraftDebounced(form, [], form.cultivationAreaId);
       }
     }
-  }, [form, isEditMode, showDraftPrompt, isSaving, isOpen]);
+  }, [form, isEditMode, showDraftPrompt, isSaving, isOpen, saveDraftDebounced]);
 
   // Đồng bộ khi modal mở — điền dữ liệu cũ nếu đang sửa
   useEffect(() => {
@@ -204,7 +217,7 @@ export default function ExpenseFormModal({
 
   const setExpense = (field) => (e) => {
     hasUserEditedRef.current = true;
-    setForm((prev) => ({ ...prev, [field]: e.target.value }));
+    setForm((prev) => ({ ...prev, [field]: e.target.value, ...(field === 'cultivationAreaId' ? { seasonId: '' } : {}) }));
   };
 
   const setArea = (field) => (e) =>
@@ -244,17 +257,22 @@ export default function ExpenseFormModal({
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    const attempt = scope.claim('submit');
+    if (!attempt) return;
+    const isCurrent = () => scope.current(attempt);
+    let succeeded = false;
     setSaveError(null);
 
     const errs = validateExpense();
-    if (Object.keys(errs).length > 0) { setErrors(errs); return; }
+    if (Object.keys(errs).length > 0) { setErrors(errs); scope.release(attempt); return; }
 
     setErrors({});
     
     // Nếu offline và đang tạo mới, coi như thành công lưu nháp
     if (!isOnline && !isEditMode) {
       setSuccessMsg('Đã lưu bản nháp trên thiết bị do không có kết nối mạng.');
-      setTimeout(() => {
+      scope.delay(attempt, () => {
+        if (!isCurrent()) return;
         setSuccessMsg('');
         onClose();
         onSuccess();
@@ -264,7 +282,7 @@ export default function ExpenseFormModal({
 
     if (!isOnline && isEditMode) {
       setSaveError('Không thể cập nhật chi phí khi ngoại tuyến.');
-      return;
+      scope.release(attempt); return;
     }
 
     setIsSaving(true);
@@ -278,7 +296,7 @@ export default function ExpenseFormModal({
         paymentMethod: form.paymentMethod || undefined,
         supplier: form.supplier.trim() || undefined,
         note: form.note.trim() || undefined,
-        seasonId: form.seasonId || undefined,
+        seasonId: form.seasonId || null,
       };
 
       if (isEditMode) {
@@ -287,6 +305,7 @@ export default function ExpenseFormModal({
           `/cultivation-areas/${form.cultivationAreaId}/expenses/${expenseId}`,
           body
         );
+        if (!isCurrent()) return;
         setSuccessMsg('Đã cập nhật chi phí.');
       } else {
         const payload = { ...body, cultivationAreaId: form.cultivationAreaId };
@@ -294,20 +313,25 @@ export default function ExpenseFormModal({
           `/cultivation-areas/${form.cultivationAreaId}/expenses`,
           payload
         );
+        if (!isCurrent()) return;
         setSuccessMsg('Đã ghi chi phí mới.');
         await deleteDraft();
       }
 
-      setTimeout(() => {
+      if (!isCurrent()) return;
+      succeeded = true;
+      scope.delay(attempt, () => {
+        if (!isCurrent()) return;
         setSuccessMsg('');
         onClose();
         onSuccess();
       }, 700);
     } catch (err) {
+      if (!isCurrent()) return;
       console.error('Lỗi khi lưu chi phí:', err);
       setSaveError(err.response?.data?.message || 'Lưu chi phí thất bại. Vui lòng thử lại.');
     } finally {
-      setIsSaving(false);
+      if (isCurrent() && !succeeded) { scope.release(attempt); setIsSaving(false); }
     }
   };
 

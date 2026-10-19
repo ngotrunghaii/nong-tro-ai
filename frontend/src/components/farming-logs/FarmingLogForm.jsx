@@ -1,6 +1,7 @@
+import { useLedgerRequestScope } from '../../hooks/useLedgerRequestScope';
 import DateInput from '../ui/DateInput';
 import { todayDateOnly, toDateOnly } from '../../utils/dateInput';
-import React, { useState, useRef, useEffect } from 'react';
+import React, {useState, useRef, useEffect, useLayoutEffect } from 'react';
 import { Upload, ChevronDown, Loader2, X, ImageIcon, WifiOff, Save, RefreshCw } from 'lucide-react';
 import apiClient from '../../services/apiClient';
 import { useNetworkStatus } from '../../hooks/useNetworkStatus';
@@ -88,29 +89,44 @@ export default function FarmingLogForm({ areas = [], defaultAreaId = '', editing
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError]   = useState('');
   const isOnline = useNetworkStatus();
+  const scope = useLedgerRequestScope([defaultAreaId, editingLog?.id || editingLog?._id || 'new', form.areaId].join('|'));
+  const [submitScope, setSubmitScope] = useState(scope.key);
+  if (submitScope !== scope.key) {
+    setSubmitScope(scope.key);
+    setIsSubmitting(false);
+    setSubmitError('');
+
+  }
+
 
   const isEditing = !!editingLog;
 
   // Fetch seasons for current area
   useEffect(() => {
+    let active = true;
+    const request = scope.begin('seasons');
     const fetchAreaSeasons = async () => {
       if (!form.areaId) {
-        setSeasons([]);
+        if (active && scope.current(request)) setSeasons([]);
         return;
       }
       try {
         const res = await apiClient.get(`/cultivation-areas/${form.areaId}/seasons`);
-        setSeasons(res.data?.data?.items || []);
+        if (active && scope.current(request)) setSeasons(res.data?.data?.items || []);
       } catch {
-        setSeasons([]);
+        if (active && scope.current(request)) setSeasons([]);
       }
     };
     fetchAreaSeasons();
-  }, [form.areaId]);
+    return () => { active = false; };
+  }, [form.areaId, scope]);
 
   // ── Image state ───────────────────────────────────────────────────────────
   // Each item: { file: File, previewUrl: string }
   const [imageFiles, setImageFiles] = useState([]);
+  const previewFilesRef = useRef(imageFiles);
+  useLayoutEffect(() => { previewFilesRef.current = imageFiles; }, [imageFiles]);
+  useEffect(() => () => { previewFilesRef.current.forEach(({ previewUrl }) => URL.revokeObjectURL(previewUrl)); }, []);
   const [imageError, setImageError] = useState('');
   const [dragOver, setDragOver]     = useState(false);
   const fileInputRef = useRef(null);
@@ -139,7 +155,7 @@ export default function FarmingLogForm({ areas = [], defaultAreaId = '', editing
         saveDraftDebounced(form, filesToSave, form.areaId);
       }
     }
-  }, [form, imageFiles]);
+  }, [form, imageFiles, isEditing, showDraftPrompt, isSubmitting, areas, defaultAreaId, saveDraftDebounced]);
 
   useEffect(() => {
     if (!showDraftPrompt) {
@@ -164,7 +180,7 @@ export default function FarmingLogForm({ areas = [], defaultAreaId = '', editing
   }, [editingLog, areas, defaultAreaId, showDraftPrompt, hasUnsyncedDraft]);
 
   const handleChange = (field, value) => {
-    setForm((prev) => ({ ...prev, [field]: value }));
+    setForm((prev) => ({ ...prev, [field]: value, ...(field === 'areaId' ? { seasonId: '' } : {}) }));
     if (errors[field]) setErrors((prev) => ({ ...prev, [field]: '' }));
     if (submitError)   setSubmitError('');
   };
@@ -248,15 +264,19 @@ export default function FarmingLogForm({ areas = [], defaultAreaId = '', editing
   // ── Submit ────────────────────────────────────────────────────────────────
   const handleSubmit = async (e) => {
     e.preventDefault();
+    const attempt = scope.claim('submit');
+    if (!attempt) return;
+    const isCurrent = () => scope.current(attempt);
+
     const errs = validate();
-    if (Object.keys(errs).length > 0) { setErrors(errs); return; }
+    if (Object.keys(errs).length > 0) { setErrors(errs); scope.release(attempt); return; }
 
     setSubmitError('');
 
     // Nếu offline và đang tạo mới, coi như lưu nháp thành công
     if (!isOnline && !isEditing) {
       setSubmitError('Đã lưu bản nháp trên thiết bị do không có kết nối mạng.');
-      setTimeout(() => {
+      scope.delay(attempt, () => {
         handleCancel(); // Reset form and close
       }, 1500);
       return;
@@ -264,7 +284,7 @@ export default function FarmingLogForm({ areas = [], defaultAreaId = '', editing
 
     if (!isOnline && isEditing) {
       setSubmitError('Không thể cập nhật nhật ký khi ngoại tuyến.');
-      return;
+      scope.release(attempt); return;
     }
 
     setIsSubmitting(true);
@@ -281,7 +301,7 @@ export default function FarmingLogForm({ areas = [], defaultAreaId = '', editing
             content:      form.content.trim(),
             performer:    form.performer.trim(),
             note:         form.note.trim(),
-            seasonId:     form.seasonId || undefined,
+            seasonId:     form.seasonId || null,
           }
         );
       } else if (imageFiles.length > 0) {
@@ -316,7 +336,9 @@ export default function FarmingLogForm({ areas = [], defaultAreaId = '', editing
         );
       }
 
-      await deleteDraft(); // Xóa bản nháp sau khi gửi thành công
+      if (!isCurrent()) return;
+      await deleteDraft();
+      if (!isCurrent()) return; // Xóa bản nháp sau khi gửi thành công
 
       // Clean up object URLs
       imageFiles.forEach(({ previewUrl }) => URL.revokeObjectURL(previewUrl));
@@ -328,11 +350,12 @@ export default function FarmingLogForm({ areas = [], defaultAreaId = '', editing
 
       if (onSave) onSave(response.data?.data);
     } catch (err) {
+      if (!isCurrent()) return;
       console.error('[FarmingLogForm] submit error:', err);
       const msg = err.response?.data?.message || 'Không thể tạo nhật ký canh tác. Vui lòng thử lại.';
       setSubmitError(msg);
     } finally {
-      setIsSubmitting(false);
+      if (isCurrent()) { scope.release(attempt); setIsSubmitting(false); }
     }
   };
 

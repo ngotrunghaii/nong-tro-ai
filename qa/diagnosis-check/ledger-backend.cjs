@@ -1,0 +1,16 @@
+'use strict';
+const s=require('../independent-codex/session.cjs');module.exports=async()=>{
+ await require('../profile-fix/backend.cjs')();
+ for(const [key,file]of [['Area','CultivationArea'],['Season','Season'],['Expense','Expense'],['Harvest','Harvest'],['Log','FarmingLog'],['AiDiagnosis','AiDiagnosis']])({default:s[key]}=await s.importFile('backend/src/models/'+file+'.js'));
+ const app=s.server.listeners('request')[0],tail=app.router.stack.splice(-2);app.router.stack=app.router.stack.filter(x=>x.route?.path!=='/api/dashboard/overview');
+ const old=s.allowed;s.allowed=(method,route)=>{const p=route.split('?')[0];return old(method,p)||/^\/api\/cultivation-areas(?:\/[^/]+(?:\/(?:expenses|harvests|farming-logs|seasons)(?:\/[^/]+(?:\/archive)?)?)?)?$/.test(p)&&['GET','POST','PUT','PATCH'].includes(method)||method==='GET'&&['/api/reports/summary','/api/reports/details','/api/dashboard/overview'].includes(p);};
+ for(const [base,file]of [['cultivation-areas','cultivationArea.routes'],['cultivation-areas','expense.routes'],['cultivation-areas','harvest.routes'],['cultivation-areas','farmingLog.routes'],['cultivation-areas/:cultivationAreaId/seasons','season.routes'],['reports','reportRoutes'],['dashboard','dashboardRoutes']]){const {default:router}=await s.importFile('backend/src/routes/'+file+'.js');app.use('/api/'+base,router);}app.router.stack.push(...tail);
+ s.latch=()=>{let release;const promise=new Promise(r=>release=r);return {promise,release};};
+ s.waitGate=async g=>{let t;try{await Promise.race([g.promise,new Promise((_,r)=>t=setTimeout(()=>r(Error('LEDGER_LATCH_TIMEOUT')),12000))]);}finally{clearTimeout(t);}};
+ let n=0;s.ledgerFixture=async()=>{const user=await s.createTestUser({fullName:'QA ledger '+(++n)}),token=s.createToken(user);const area=await s.Area.create({user:user._id,name:'QA Area A '+n,cropType:'rice',areaSize:1,areaUnit:'ha',location:'QA only',currentStage:'growing'}),areaB=await s.Area.create({user:user._id,name:'QA Area B '+n,cropType:'rice',areaSize:1,areaUnit:'ha',location:'QA only',currentStage:'growing'});const season=await s.Season.create({user:user._id,cultivationArea:area._id,name:'QA Season A '+n,cropType:'rice',startDate:'2026-01-01',expectedEndDate:'2026-12-31',status:'active'}),seasonB=await s.Season.create({user:user._id,cultivationArea:areaB._id,name:'QA Season B '+n,cropType:'rice',startDate:'2026-01-01',expectedEndDate:'2026-12-31',status:'active'});return {user,token,area,areaB,season,seasonB};};
+ s.ledgerPath=(f,flow,id)=>'/api/cultivation-areas/'+f.area._id+'/'+flow+(id?'/'+id:'');
+ s.ledgerBodies={expenses:{title:'QA expense',category:'seed',amount:1000,expenseDate:'2026-10-01'},harvests:{title:'QA harvest',quantity:2.5,unit:'ton',unitPrice:3000000,harvestDate:'2026-10-01'},'farming-logs':{activityType:'note',activityDate:'2026-10-01',content:'QA farming work'}};
+ s.ledgerModels={expenses:s.Expense,harvests:s.Harvest,'farming-logs':s.Log};
+ s.ledgerRun=(id,expected,fn)=>s.caseRun('LEDGER-'+id,'Real controllers/routes/protect/model and isolated MongoDB; synthetic fixture only','HTTP + stored document; browser cases also inspect UI, handler completion and pageerror',expected,fn);
+ s.audit.environment.ledger={realRouters:true,realDashboard:true,realReports:true,servicesMocked:['Cloudinary','weather ancillary'],noRealDb:true};
+};

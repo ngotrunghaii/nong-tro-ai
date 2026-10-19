@@ -1,6 +1,7 @@
 import ExcelJS from 'exceljs';
 import { saveAs } from 'file-saver';
-import { normalizeReportData } from './reportNormalizer';
+import { normalizeReportData, toExcelReportDate } from './reportNormalizer';
+import { summarizeHarvestQuantities, formatHarvestQuantitySummary } from '../../../utils/harvestUnits';
 
 /**
  * exportReportToExcel
@@ -10,7 +11,7 @@ import { normalizeReportData } from './reportNormalizer';
  * - 03_Chi_phi: Bảng chi tiết chi phí + Dòng tổng cộng (Formula + Pre-calculated Result).
  * - 04_Thu_hoach: Bảng chi tiết thu hoạch + Dòng tổng cộng (Formula + Pre-calculated Result).
  */
-export const exportReportToExcel = async (rawReportData, customFilters = {}) => {
+export const exportReportToExcel = async (rawReportData, customFilters = {}, { isCurrent = () => true } = {}) => {
   try {
     const data = normalizeReportData(rawReportData, customFilters);
     const { metadata, summary, assessment, expenseCategories, areas, expenses, harvests } = data;
@@ -497,7 +498,7 @@ export const exportReportToExcel = async (rawReportData, customFilters = {}) => 
       expenses.forEach((item, index) => {
         const row = wsExpenses.addRow([
           item.stt,
-          item.date ? new Date(item.date) : '',
+          toExcelReportDate(item.date) || '',
           item.title,
           item.category,
           item.areaName,
@@ -578,19 +579,15 @@ export const exportReportToExcel = async (rawReportData, customFilters = {}) => 
     harTitle.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF0FDF4' } };
     wsHarvests.getRow(1).height = 28;
 
-    const harHeaders = ['STT', 'Ngày thu hoạch', 'Tên đợt thu', 'Khu canh tác', 'Sản lượng', 'Đơn vị', 'Đơn giá (VNĐ)', 'Doanh thu (VNĐ)', 'Chất lượng', 'Ghi chú'];
+    const harHeaders = ['STT', 'Ngày thu hoạch', 'Tên đợt thu', 'Khu canh tác', 'Sản lượng', 'Đơn vị', 'Đơn giá (VNĐ / 1 đơn vị)', 'Doanh thu (VNĐ)', 'Chất lượng', 'Ghi chú'];
     const harHeaderRow = wsHarvests.getRow(3);
     harHeaderRow.values = harHeaders;
     harHeaderRow.height = 25;
     harHeaders.forEach((_, idx) => styleHeader(harHeaderRow.getCell(idx + 1)));
     wsHarvests.autoFilter = 'A3:J3';
 
-    let totalQuantity = 0;
-
     if (harvests.length > 0) {
       harvests.forEach((item, index) => {
-        totalQuantity += Number(item.quantity) || 0;
-
         const row = wsHarvests.addRow([
           item.stt,
           item.date ? new Date(item.date) : '',
@@ -612,7 +609,7 @@ export const exportReportToExcel = async (rawReportData, customFilters = {}) => 
         row.getCell(2).numFmt = 'dd/mm/yyyy';
         row.getCell(3).font = { name: 'Segoe UI', size: 10, bold: true };
         row.getCell(5).alignment = { horizontal: 'right', vertical: 'middle' };
-        row.getCell(5).numFmt = '#,##0';
+        row.getCell(5).numFmt = '#,##0.###';
         row.getCell(6).alignment = { horizontal: 'center', vertical: 'middle' };
         row.getCell(7).alignment = { horizontal: 'right', vertical: 'middle' };
         row.getCell(7).numFmt = '#,##0 "₫"';
@@ -623,14 +620,26 @@ export const exportReportToExcel = async (rawReportData, customFilters = {}) => 
         row.getCell(10).font = { name: 'Segoe UI', size: 9.5, italic: true, color: { argb: 'FF64748B' } };
       });
 
+      // Tổng sản lượng: cùng một đơn vị thì giữ công thức SUM;
+      // khác đơn vị thì ghi văn bản đã quy đổi (kg/tạ/tấn) và tách riêng bao/trái.
+      const harvestUnitCodes = harvests.map((item) => ({ unit: item.unitCode, quantity: item.quantity }));
+      const distinctUnits = new Set(harvestUnitCodes.map((item) => item.unit || 'kg'));
+      const isSingleUnit = distinctUnits.size === 1;
+      const totalQuantityValue = isSingleUnit
+        ? {
+            formula: `SUM(E4:E${3 + harvests.length})`,
+            result: harvests.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0)
+          }
+        : formatHarvestQuantitySummary(summarizeHarvestQuantities(harvestUnitCodes));
+
       // Total Row Thu hoạch: Gán cả formula và kết quả tính sẵn
       const harTotalRow = wsHarvests.addRow([
         '',
         '',
         `TỔNG CỘNG DOANH THU (${harvests.length} ĐỢT)`,
         '',
-        { formula: `SUM(E4:E${3 + harvests.length})`, result: totalQuantity },
-        '',
+        totalQuantityValue,
+        isSingleUnit ? harvests[0].unit : '',
         '',
         { formula: `SUM(H4:H${3 + harvests.length})`, result: summary.totalRevenue },
         '',
@@ -666,6 +675,7 @@ export const exportReportToExcel = async (rawReportData, customFilters = {}) => 
     });
     const dateStr = new Date().toISOString().split('T')[0];
     const fileName = `bao-cao-hieu-qua-canh-tac-nong-tro-ai-${dateStr}.xlsx`;
+    if (!isCurrent()) return false;
     saveAs(blob, fileName);
 
     return true;

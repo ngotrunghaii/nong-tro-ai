@@ -1,6 +1,8 @@
+import { validateLedgerBody, validateLedgerQuery, escapeLedgerSearch, ledgerDateEnd } from '../utils/ledgerValidation.js';
 import mongoose from 'mongoose';
 import FarmingLog, { FARMING_LOG_ACTIVITY_TYPES } from '../models/FarmingLog.js';
 import CultivationArea from '../models/CultivationArea.js';
+import { validateSeasonRelation } from '../utils/seasonRelation.js';
 import { uploadImageBuffer, deleteImageByPublicId } from '../services/cloudinaryService.js';
 
 // ─── Shared helper ────────────────────────────────────────────────────────────
@@ -41,6 +43,9 @@ export const createFarmingLog = async (req, res, next) => {
   const uploadedImages = []; // track for rollback
 
   try {
+    const bodyError = validateLedgerBody(req.body, { dateField: 'activityDate', textFields: ["content","performer","note"], partial: false });
+    if (bodyError) return res.status(400).json({ success: false, message: bodyError });
+
     const { cultivationAreaId } = req.params;
     const userId = req.user._id;
 
@@ -76,6 +81,15 @@ export const createFarmingLog = async (req, res, next) => {
       return res.status(400).json({ success: false, message: 'Nội dung công việc phải có ít nhất 2 ký tự.' });
     }
 
+    const selectedSeason = await validateSeasonRelation({
+      seasonId: seasonId !== undefined ? seasonId : season,
+      cultivationAreaId,
+      userId,
+    });
+    if (selectedSeason.error) {
+      return res.status(selectedSeason.statusCode).json({ success: false, message: selectedSeason.error });
+    }
+
     // 3. Upload images to Cloudinary (if any files attached)
     if (req.files && req.files.length > 0) {
       const cloudinaryReady =
@@ -108,7 +122,7 @@ export const createFarmingLog = async (req, res, next) => {
     const farmingLog = new FarmingLog({
       user: userId,
       cultivationArea: cultivationAreaId,
-      season: season || seasonId || null,
+      season: selectedSeason.value,
       activityType,
       activityDate: parsedDate,
       content: content.trim(),
@@ -148,6 +162,10 @@ export const createFarmingLog = async (req, res, next) => {
  */
 export const getFarmingLogs = async (req, res, next) => {
   try {
+    if (Object.values(req.params).some(value => !/^[a-f0-9]{24}$/i.test(value))) return res.status(400).json({ success: false, message: 'Invalid resource ID.' });
+    const queryError = validateLedgerQuery(req.query, { from: 'dateFrom', to: 'dateTo', search: 'keyword' });
+    if (queryError) return res.status(400).json({ success: false, message: queryError });
+
     const { cultivationAreaId } = req.params;
     const userId = req.user._id;
 
@@ -195,7 +213,7 @@ export const getFarmingLogs = async (req, res, next) => {
         const to = new Date(dateTo);
         if (!isNaN(to.getTime())) {
           // Include the entire end day
-          to.setHours(23, 59, 59, 999);
+          to.setUTCHours(23, 59, 59, 999);
           filter.activityDate.$lte = to;
         }
       }
@@ -251,6 +269,10 @@ export const getFarmingLogs = async (req, res, next) => {
  */
 export const updateFarmingLog = async (req, res, next) => {
   try {
+    if (Object.values(req.params).some(value => !/^[a-f0-9]{24}$/i.test(value))) return res.status(400).json({ success: false, message: 'Invalid resource ID.' });
+    const bodyError = validateLedgerBody(req.body, { dateField: 'activityDate', textFields: ["content","performer","note"], partial: true });
+    if (bodyError) return res.status(400).json({ success: false, message: bodyError });
+
     const { cultivationAreaId, logId } = req.params;
     const userId = req.user._id;
 
@@ -306,8 +328,17 @@ export const updateFarmingLog = async (req, res, next) => {
       log.note = String(note).trim();
     }
 
-    if (req.body.season !== undefined) log.season = req.body.season || null;
-    if (req.body.seasonId !== undefined) log.season = req.body.seasonId || null;
+    if (req.body.season !== undefined || req.body.seasonId !== undefined) {
+      const selectedSeason = await validateSeasonRelation({
+        seasonId: req.body.seasonId !== undefined ? req.body.seasonId : req.body.season,
+        cultivationAreaId,
+        userId,
+      });
+      if (selectedSeason.error) {
+        return res.status(selectedSeason.statusCode).json({ success: false, message: selectedSeason.error });
+      }
+      log.season = selectedSeason.value;
+    }
 
     await log.save();
 
@@ -329,6 +360,7 @@ export const updateFarmingLog = async (req, res, next) => {
  */
 export const archiveFarmingLog = async (req, res, next) => {
   try {
+    if (Object.values(req.params).some(value => !/^[a-f0-9]{24}$/i.test(value))) return res.status(400).json({ success: false, message: 'Invalid resource ID.' });
     const { cultivationAreaId, logId } = req.params;
     const userId = req.user._id;
 

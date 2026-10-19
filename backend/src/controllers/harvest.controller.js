@@ -1,7 +1,11 @@
+import { validateLedgerBody, validateLedgerQuery, escapeLedgerSearch, ledgerDateEnd } from '../utils/ledgerValidation.js';
+import mongoose from 'mongoose';
 import Harvest from '../models/Harvest.js';
 import CultivationArea from '../models/CultivationArea.js';
+import { validateSeasonRelation } from '../utils/seasonRelation.js';
 import { parseMoneyValue } from '../utils/moneyValidation.js';
 import { calculateHarvestRevenue, parseHarvestQuantityValue } from '../utils/harvestValidation.js';
+import { HARVEST_UNIT_KG_FACTORS, buildQuantityInKgExpression } from '../utils/harvestUnits.js';
 
 /**
  * @desc    Create a new harvest for a specific cultivation area
@@ -10,6 +14,10 @@ import { calculateHarvestRevenue, parseHarvestQuantityValue } from '../utils/har
  */
 export const createHarvest = async (req, res, next) => {
   try {
+    if (Object.values(req.params).some(value => !/^[a-f0-9]{24}$/i.test(value))) return res.status(400).json({ success: false, message: 'Invalid resource ID.' });
+    const bodyError = validateLedgerBody(req.body, { dateField: 'harvestDate', textFields: ["title","buyer","note"], partial: false });
+    if (bodyError) return res.status(400).json({ success: false, message: bodyError });
+
     const { cultivationAreaId } = req.params;
     const userId = req.user._id;
 
@@ -56,6 +64,7 @@ export const createHarvest = async (req, res, next) => {
       return res.status(400).json({ success: false, message: parsedQuantity.error });
     }
 
+    if (!Number.isFinite(parsedQuantity.value * (HARVEST_UNIT_KG_FACTORS[unit || 'kg'] || 1))) return res.status(400).json({ success: false, message: 'Converted quantity is too large.' });
     const parsedPrice = parseMoneyValue(unitPrice, { allowEmpty: true, allowZero: true, label: 'Đơn giá' });
     if (parsedPrice.error) {
       return res.status(400).json({ success: false, message: parsedPrice.error });
@@ -66,11 +75,20 @@ export const createHarvest = async (req, res, next) => {
       return res.status(400).json({ success: false, message: parsedRevenue.error });
     }
 
+    const selectedSeason = await validateSeasonRelation({
+      seasonId: seasonId !== undefined ? seasonId : season,
+      cultivationAreaId,
+      userId,
+    });
+    if (selectedSeason.error) {
+      return res.status(selectedSeason.statusCode).json({ success: false, message: selectedSeason.error });
+    }
+
     // 3. Create harvest
     const harvest = new Harvest({
       user: userId,
       cultivationArea: cultivationAreaId,
-      season: season || seasonId || null,
+      season: selectedSeason.value,
       title,
       harvestDate,
       quantity: parsedQuantity.value,
@@ -110,6 +128,10 @@ export const createHarvest = async (req, res, next) => {
  */
 export const getHarvests = async (req, res, next) => {
   try {
+    if (Object.values(req.params).some(value => !/^[a-f0-9]{24}$/i.test(value))) return res.status(400).json({ success: false, message: 'Invalid resource ID.' });
+    const queryError = validateLedgerQuery(req.query);
+    if (queryError) return res.status(400).json({ success: false, message: queryError });
+
     const { cultivationAreaId } = req.params;
     const userId = req.user._id;
 
@@ -164,20 +186,20 @@ export const getHarvests = async (req, res, next) => {
     if (fromDate || toDate) {
       query.harvestDate = {};
       if (fromDate) query.harvestDate.$gte = new Date(fromDate);
-      if (toDate) query.harvestDate.$lte = new Date(toDate);
+      if (toDate) query.harvestDate.$lte = ledgerDateEnd(toDate);
     }
 
     if (q) {
       query.$or = [
-        { title: { $regex: q, $options: 'i' } },
-        { buyer: { $regex: q, $options: 'i' } },
-        { note: { $regex: q, $options: 'i' } },
+        { title: { $regex: escapeLedgerSearch(q), $options: 'i' } },
+        { buyer: { $regex: escapeLedgerSearch(q), $options: 'i' } },
+        { note: { $regex: escapeLedgerSearch(q), $options: 'i' } },
       ];
     }
 
     // 3. Execute query with pagination
-    const pageNumber = parseInt(page, 10) || 1;
-    const limitNumber = parseInt(limit, 10) || 10;
+    const pageNumber = Math.max(parseInt(page, 10) || 1, 1);
+    const limitNumber = Math.min(Math.max(parseInt(limit, 10) || 10, 1), 100);
     const skip = (pageNumber - 1) * limitNumber;
 
     const [items, totalItems] = await Promise.all([
@@ -189,23 +211,23 @@ export const getHarvests = async (req, res, next) => {
       Harvest.countDocuments(query),
     ]);
 
-    // 4. Calculate total quantity and revenue (quy đổi chuẩn về kg)
+    const aggQuery = { ...query };
+    aggQuery.user = new mongoose.Types.ObjectId(userId);
+    if (mongoose.Types.ObjectId.isValid(cultivationAreaId)) {
+      aggQuery.cultivationArea = new mongoose.Types.ObjectId(cultivationAreaId);
+    }
+    if (aggQuery.season && mongoose.Types.ObjectId.isValid(aggQuery.season)) {
+      aggQuery.season = new mongoose.Types.ObjectId(aggQuery.season);
+    }
+
+    // 4. Calculate total quantity (kg, chỉ gồm kg/tạ/tấn) and revenue
+    const quantities = await Harvest.aggregate([{ $match: aggQuery }, { $group: { _id: { $ifNull: ['$unit', 'kg'] }, quantity: { $sum: '$quantity' } } }]);
     const totalsAgg = await Harvest.aggregate([
-      { $match: query },
+      { $match: aggQuery },
       {
         $group: {
           _id: null,
-          totalQuantity: {
-            $sum: {
-              $switch: {
-                branches: [
-                  { case: { $eq: ['$unit', 'ton'] }, then: { $multiply: ['$quantity', 1000] } },
-                  { case: { $eq: ['$unit', 'quintal'] }, then: { $multiply: ['$quantity', 100] } },
-                ],
-                default: '$quantity'
-              }
-            }
-          },
+          totalQuantity: { $sum: buildQuantityInKgExpression() },
           totalRevenue: {
             $sum: {
               $ifNull: ['$totalRevenue', { $multiply: ['$quantity', '$unitPrice'] }]
@@ -227,6 +249,7 @@ export const getHarvests = async (req, res, next) => {
         items: items.map(item => item.toJSON()),
         summary: {
           totalQuantity,
+          quantities: quantities.map(item => ({ unit: item._id, quantity: item.quantity })),
           totalRevenue,
           totalItems,
         },
@@ -252,6 +275,10 @@ export const getHarvests = async (req, res, next) => {
  */
 export const updateHarvest = async (req, res, next) => {
   try {
+    if (Object.values(req.params).some(value => !/^[a-f0-9]{24}$/i.test(value))) return res.status(400).json({ success: false, message: 'Invalid resource ID.' });
+    const bodyError = validateLedgerBody(req.body, { dateField: 'harvestDate', textFields: ["title","buyer","note"], partial: true });
+    if (bodyError) return res.status(400).json({ success: false, message: bodyError });
+
     const { cultivationAreaId, harvestId } = req.params;
     const userId = req.user._id;
 
@@ -320,9 +347,19 @@ export const updateHarvest = async (req, res, next) => {
     if (quality !== undefined) harvest.quality = quality;
     if (paymentStatus !== undefined) harvest.paymentStatus = paymentStatus;
     if (note !== undefined) harvest.note = note;
-    if (req.body.season !== undefined) harvest.season = req.body.season || null;
-    if (req.body.seasonId !== undefined) harvest.season = req.body.seasonId || null;
+    if (req.body.season !== undefined || req.body.seasonId !== undefined) {
+      const selectedSeason = await validateSeasonRelation({
+        seasonId: req.body.seasonId !== undefined ? req.body.seasonId : req.body.season,
+        cultivationAreaId,
+        userId,
+      });
+      if (selectedSeason.error) {
+        return res.status(selectedSeason.statusCode).json({ success: false, message: selectedSeason.error });
+      }
+      harvest.season = selectedSeason.value;
+    }
 
+    if (!Number.isFinite(harvest.quantity * (HARVEST_UNIT_KG_FACTORS[harvest.unit || 'kg'] || 1))) return res.status(400).json({ success: false, message: 'Converted quantity is too large.' });
     const parsedRevenue = calculateHarvestRevenue(harvest.quantity, harvest.unitPrice);
     if (parsedRevenue.error) {
       return res.status(400).json({ success: false, message: parsedRevenue.error });
@@ -356,6 +393,7 @@ export const updateHarvest = async (req, res, next) => {
  */
 export const archiveHarvest = async (req, res, next) => {
   try {
+    if (Object.values(req.params).some(value => !/^[a-f0-9]{24}$/i.test(value))) return res.status(400).json({ success: false, message: 'Invalid resource ID.' });
     const { cultivationAreaId, harvestId } = req.params;
     const userId = req.user._id;
 

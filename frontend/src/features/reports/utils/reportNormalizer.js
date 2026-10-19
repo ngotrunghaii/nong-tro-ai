@@ -1,3 +1,5 @@
+import { HARVEST_UNIT_KG_FACTORS } from '../../../utils/harvestUnits';
+
 /**
  * reportNormalizer.js
  * Chuẩn hóa toàn bộ dữ liệu báo cáo từ API summary / details để dùng chung cho cả PDF và Excel.
@@ -82,25 +84,27 @@ export const formatMoneyVND = (amount) => {
   }).format(amount || 0);
 };
 
-export const formatDateVN = (dateInput) => {
-  if (!dateInput) return '-';
-  const d = new Date(dateInput);
-  if (isNaN(d.getTime())) return '-';
-  const day = d.getDate().toString().padStart(2, '0');
-  const month = (d.getMonth() + 1).toString().padStart(2, '0');
-  const year = d.getFullYear();
-  return `${day}/${month}/${year}`;
+const reportDateTime = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+});
+const reportDateParts = value => {
+  if (!value) return null;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  return Object.fromEntries(reportDateTime.formatToParts(date).map(p => [p.type, p.value]));
 };
-
-export const formatDateTimeVN = (dateInput = new Date()) => {
-  const d = new Date(dateInput);
-  if (isNaN(d.getTime())) return '-';
-  const day = d.getDate().toString().padStart(2, '0');
-  const month = (d.getMonth() + 1).toString().padStart(2, '0');
-  const year = d.getFullYear();
-  const hours = d.getHours().toString().padStart(2, '0');
-  const minutes = d.getMinutes().toString().padStart(2, '0');
-  return `${day}/${month}/${year} ${hours}:${minutes}`;
+export const formatDateVN = value => {
+  const p = reportDateParts(value);
+  return p ? p.day + '/' + p.month + '/' + p.year : '-';
+};
+export const formatDateTimeVN = (value = new Date()) => {
+  const p = reportDateParts(value);
+  return p ? p.day + '/' + p.month + '/' + p.year + ' ' + p.hour + ':' + p.minute : '-';
+};
+// Excel has no timezone: store midnight for the same UTC+7 calendar date rendered by PDF.
+export const toExcelReportDate = value => {
+  const p = reportDateParts(value);
+  return p ? new Date(Date.UTC(Number(p.year), Number(p.month) - 1, Number(p.day))) : null;
 };
 
 /**
@@ -191,7 +195,7 @@ export const normalizeReportData = (rawReportData = {}, customFilters = {}) => {
   const hasDateFilter = Boolean(filters.dateFrom || filters.dateTo);
   const filterDateFrom = filters.dateFrom ? new Date(filters.dateFrom) : null;
   const filterDateTo = filters.dateTo ? new Date(filters.dateTo) : null;
-  if (filterDateTo) filterDateTo.setHours(23, 59, 59, 999);
+  if (filterDateTo) filterDateTo.setUTCHours(23, 59, 59, 999);
 
   if (hasDateFilter) {
     filteredExpenses = filteredExpenses.filter((exp) => {
@@ -449,8 +453,13 @@ export const normalizeReportData = (rawReportData = {}, customFilters = {}) => {
     const rawUnit = har.unit || 'kg';
     const unitName = UNIT_NAMES[rawUnit] || rawUnit;
     const unitPrice = parseMoneyToNumber(har.unitPrice);
-    const rev =
-      parseMoneyToNumber(har.totalRevenue) || quantity * unitPrice;
+    const rev = parseMoneyToNumber(har.totalRevenue) || quantity * unitPrice;
+
+    // For display, unitPrice might be divided by factor if it's mass unit
+    const factor = HARVEST_UNIT_KG_FACTORS[rawUnit];
+    const displayUnitPrice = factor ? unitPrice / factor : unitPrice;
+    const displayUnitPriceUnit = factor ? 'kg' : (UNIT_NAMES[rawUnit] || rawUnit);
+
     const areaName =
       har.cultivationArea?.name ||
       (typeof har.cultivationArea === 'string'
@@ -468,9 +477,10 @@ export const normalizeReportData = (rawReportData = {}, customFilters = {}) => {
       areaName,
       quantity,
       unit: unitName,
+      unitCode: rawUnit,
       quantityFormatted: `${quantity.toLocaleString('vi-VN')} ${unitName}`,
-      unitPrice,
-      unitPriceFormatted: formatMoneyVND(unitPrice),
+      unitPrice: unitPrice,
+      unitPriceFormatted: `${formatMoneyVND(displayUnitPrice)}/${displayUnitPriceUnit}`,
       totalRevenue: rev,
       totalRevenueFormatted: formatMoneyVND(rev),
       quality: QUALITY_NAMES[har.quality] || har.quality || 'Chưa phân loại',
