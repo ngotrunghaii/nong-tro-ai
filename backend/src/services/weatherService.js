@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { vietnamDateKey } from '../utils/weatherTime.js';
 
 const BASE_URL = 'https://api.openweathermap.org/data/2.5';
 
@@ -203,7 +204,7 @@ export const POPULAR_LOCATIONS_LIST = [
  */
 export const generateMockWeatherData = (lat = 11.31, lon = 106.08, locationName = 'Vùng canh tác') => {
   const now = new Date();
-  const currentHour = now.getHours();
+  const currentHour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', hourCycle: 'h23' }).format(now));
   
   // Tính nhiệt độ theo thời điểm trong ngày (nóng nhất lúc 13-15h, mát nhất lúc 4-6h)
   let baseTemp = 30;
@@ -233,9 +234,7 @@ export const generateMockWeatherData = (lat = 11.31, lon = 106.08, locationName 
   const forecastList = [];
   
   for (let i = 0; i < 7; i++) {
-    const targetDate = new Date();
-    targetDate.setDate(now.getDate() + i);
-    const dateStr = targetDate.toISOString().split('T')[0];
+    const dateStr = vietnamDateKey(new Date(now.getTime() + i * 86400000));
 
     // Tạo các mốc 3h trong ngày
     const dayRainProb = i === 0 ? rainProb : (i % 2 === 0 ? 55 : 20);
@@ -245,12 +244,11 @@ export const generateMockWeatherData = (lat = 11.31, lon = 106.08, locationName 
     const dayIcon = dayRainProb >= 50 ? '10d' : '02d';
 
     for (let h = 0; h < 24; h += 3) {
-      const forecastItemDate = new Date(targetDate);
-      forecastItemDate.setHours(h, 0, 0, 0);
+      const forecastItemDate = new Date(dateStr + 'T' + String(h).padStart(2, '0') + ':00:00+07:00');
 
       forecastList.push({
         dt: Math.floor(forecastItemDate.getTime() / 1000),
-        dt_txt: `${dateStr} ${String(h).padStart(2, '0')}:00:00`,
+        dt_txt: forecastItemDate.toISOString().replace('T', ' ').slice(0, 19),
         main: {
           temp: h >= 11 && h <= 15 ? dayMaxTemp : (h <= 6 ? dayMinTemp : dayMaxTemp - 3),
           feels_like: dayMaxTemp + 2,
@@ -277,14 +275,14 @@ export const generateMockWeatherData = (lat = 11.31, lon = 106.08, locationName 
   }
 
   // Chuẩn bị current mock data theo format tương thích OpenWeather
-  const sunriseDate = new Date(now);
-  sunriseDate.setHours(5, 45, 0, 0);
-  const sunsetDate = new Date(now);
-  sunsetDate.setHours(18, 15, 0, 0);
+  const sunriseDate = new Date(vietnamDateKey(now) + 'T05:45:00+07:00');
+  const sunsetDate = new Date(vietnamDateKey(now) + 'T18:15:00+07:00');
 
   return {
     isFallback: true,
     dataSource: 'mock',
+    currentSource: 'mock',
+    forecastSource: 'mock',
     current: {
       dt: Math.floor(now.getTime() / 1000),
       name: locationName,
@@ -326,55 +324,50 @@ export const generateMockWeatherData = (lat = 11.31, lon = 106.08, locationName 
  * @param {string} locationName - Tên vị trí
  * @returns {Promise<Object>} { current, forecast, dataSource, isFallback }
  */
+const isFiniteNumber = value => typeof value === 'number' && Number.isFinite(value);
+const validWeatherPoint = (point) => point && isFiniteNumber(point.dt) && point.dt > 0
+  && Number.isFinite(new Date(point.dt * 1000).getTime())
+  && (point.weather === undefined || Array.isArray(point.weather) && point.weather.every(item => item
+    && ['description', 'icon', 'main'].every(key => item[key] === undefined || typeof item[key] === 'string')))
+  && isFiniteNumber(point.main?.temp) && isFiniteNumber(point.main?.humidity)
+  && point.main.humidity >= 0 && point.main.humidity <= 100
+  && isFiniteNumber(point.wind?.speed) && point.wind.speed >= 0
+  && ['feels_like', 'temp_min', 'temp_max', 'pressure'].every(key => point.main[key] === undefined || isFiniteNumber(point.main[key]))
+  && (point.pop === undefined || isFiniteNumber(point.pop) && point.pop >= 0 && point.pop <= 1);
+
+const logProviderFailure = (stage, error) => {
+  const codes = new Set(['ECONNABORTED', 'ETIMEDOUT', 'ECONNRESET', 'ENOTFOUND', 'ERR_BAD_RESPONSE', 'ERR_BAD_REQUEST']);
+  const code = codes.has(error?.code) ? error.code : 'WEATHER_UNAVAILABLE';
+  const status = error?.response?.status;
+  console.warn('[WeatherService]', stage, code, Number.isInteger(status) && status >= 100 && status <= 599 ? status : '');
+};
+
 export const getWeatherData = async (lat, lon, locationName = 'Vùng canh tác') => {
   const apiKey = process.env.OPENWEATHER_API_KEY;
-
-  // Nếu không có API Key, sử dụng mock fallback data ổn định
-  if (!apiKey || apiKey.trim() === '' || apiKey === 'your_openweather_api_key') {
+  if (!apiKey || !apiKey.trim() || apiKey === 'your_openweather_api_key') {
     return generateMockWeatherData(lat, lon, locationName);
   }
-
+  const options = { params: { lat, lon, appid: apiKey, units: 'metric', lang: 'vi' }, timeout: 8000 };
   try {
-    // 1. Gọi API Lấy thời tiết hiện tại
-    const currentRes = await axios.get(`${BASE_URL}/weather`, {
-      params: {
-        lat,
-        lon,
-        appid: apiKey,
-        units: 'metric',
-        lang: 'vi'
-      },
-      timeout: 8000
-    });
-
-    let forecastData = null;
+    const currentRes = await axios.get(BASE_URL + '/weather', options);
+    if (!validWeatherPoint(currentRes.data)) throw new Error('INVALID_WEATHER_DATA');
     try {
-      // 2. Gọi API Lấy dự báo 5 ngày (khoảng cách 3 giờ)
-      const forecastRes = await axios.get(`${BASE_URL}/forecast`, {
-        params: {
-          lat,
-          lon,
-          appid: apiKey,
-          units: 'metric',
-          lang: 'vi'
-        },
-        timeout: 8000
-      });
-      forecastData = forecastRes.data;
-    } catch (forecastError) {
-      console.warn('[WeatherService] Không tải được forecast từ OpenWeather, sử dụng dự báo cục bộ:', forecastError.message);
-      const fallback = generateMockWeatherData(lat, lon, locationName);
-      forecastData = fallback.forecast;
+      const forecastRes = await axios.get(BASE_URL + '/forecast', options);
+      if (!Array.isArray(forecastRes.data?.list) || !forecastRes.data.list.length
+        || !forecastRes.data.list.every(validWeatherPoint)) throw new Error('INVALID_FORECAST_DATA');
+      return {
+        isFallback: false, dataSource: 'live', currentSource: 'live', forecastSource: 'live',
+        current: currentRes.data, forecast: forecastRes.data,
+      };
+    } catch (error) {
+      logProviderFailure('forecast', error);
+      return {
+        isFallback: true, dataSource: 'mixed', currentSource: 'live', forecastSource: 'mock',
+        current: currentRes.data, forecast: generateMockWeatherData(lat, lon, locationName).forecast,
+      };
     }
-
-    return {
-      isFallback: false,
-      dataSource: 'live',
-      current: currentRes.data,
-      forecast: forecastData
-    };
   } catch (error) {
-    console.warn('[WeatherService] Lỗi kết nối OpenWeather API, chuyển sang chế độ Mock Fallback:', error.message);
+    logProviderFailure('current', error);
     return generateMockWeatherData(lat, lon, locationName);
   }
 };
@@ -430,7 +423,7 @@ export const geocodeLocation = async (locationString) => {
         };
       }
     } catch (error) {
-      console.warn('[WeatherService] Geocoding API error:', error.message);
+      logProviderFailure('geocode', error);
     }
   }
 
@@ -470,8 +463,8 @@ export const searchLocations = async (query) => {
 
     return results;
   } catch (error) {
-    console.error('[WeatherService] Lỗi khi gọi Nominatim:', error.message);
-    return [];
+    logProviderFailure('search', error);
+    throw new Error('WEATHER_SEARCH_UNAVAILABLE');
   }
 };
 
@@ -497,6 +490,10 @@ const fetchNominatim = async (searchQuery) => {
     const uniqueMap = new Map();
     
     res.data.forEach(item => {
+      if (!item || typeof item !== 'object') return;
+      const lat = Number(item.lat), lon = Number(item.lon);
+      if (typeof item.lat !== 'string' || !item.lat.trim() || typeof item.lon !== 'string' || !item.lon.trim()
+        || !Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return;
       // Phân tích addressdetails để trả về displayName đẹp
       const address = item.address || {};
       const components = [];
@@ -516,11 +513,10 @@ const fetchNominatim = async (searchQuery) => {
       
       // Nếu rỗng hoặc quá ngắn, fallback về display_name
       if (!displayName || components.length === 0) {
-         displayName = item.display_name.replace(', Việt Nam', '').replace(', Vietnam', '');
+         displayName = (typeof item.display_name === 'string' ? item.display_name : '').replace(', Việt Nam', '').replace(', Vietnam', '');
       }
 
-      const lat = parseFloat(item.lat);
-      const lon = parseFloat(item.lon);
+
       
       // Key để chống trùng kết quả lặp
       const key = `${lat.toFixed(3)},${lon.toFixed(3)}`;

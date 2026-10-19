@@ -5,11 +5,11 @@ import overviewHeroBg from '../../assets/images/overview-hero-bg.webp';
 export default function OverviewHero({ userName, weatherData, stats, attentionItems }) {
   const areaCount = stats?.totalAreas || 0;
   const alertCount = attentionItems?.length || 0;
-  const tempStr = weatherData?.current?.temperature !== undefined ? `${weatherData.current.temperature}°C` : '28°C';
-  const humidityStr = weatherData?.current?.humidity !== undefined ? `${weatherData.current.humidity}%` : '75%';
+  const tempStr = Number.isFinite(weatherData?.current?.temperature) ? weatherData.current.temperature + '\u00b0C' : '--';
+  const humidityStr = Number.isFinite(weatherData?.current?.humidity) ? weatherData.current.humidity + '%' : '--';
 
   const todayDate = new Intl.DateTimeFormat('vi-VN', {
-    day: '2-digit', month: '2-digit', year: 'numeric'
+    day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Asia/Ho_Chi_Minh'
   }).format(new Date());
 
   return (
@@ -114,6 +114,7 @@ export default function OverviewHero({ userName, weatherData, stats, attentionIt
             <div>
               <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Thời tiết</p>
               <p className="text-sm font-extrabold text-slate-800">{tempStr}</p>
+              <p className="text-[10px] text-slate-500">{!weatherData ? 'Ch\u01b0a c\u00f3 d\u1eef li\u1ec7u th\u1eddi ti\u1ebft' : weatherData.location?.isFallback ? 'D\u1eef li\u1ec7u m\u00f4 ph\u1ecfng' : 'OpenWeather'}</p>
             </div>
           </div>
 

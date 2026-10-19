@@ -1,5 +1,7 @@
-import { useState, useEffect, useMemo } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import { useAuth } from '../contexts/AuthContext';
+import { useLedgerRequestScope } from '../hooks/useLedgerRequestScope';
+import { Link } from 'react-router-dom';
 import {
   CloudSun,
   Wind,
@@ -63,279 +65,227 @@ const QUICK_PROVINCES = [
 ];
 
 export default function WeatherPage() {
-  // Chế độ chọn vị trí: 'area' (Khu canh tác) | 'current_geo' (Vị trí hiện tại) | 'location' (Chọn/Tìm địa phương)
+  const { sessionRevision } = useAuth();
+  return <WeatherView key={sessionRevision} />;
+}
+
+function WeatherView() {
+  const { user } = useAuth();
+  const storageKey = STORAGE_KEY + ':' + (user?._id || user?.id || '');
   const [activeTab, setActiveTab] = useState('area');
   const [areas, setAreas] = useState([]);
   const [selectedAreaId, setSelectedAreaId] = useState('');
   const [popularLocations, setPopularLocations] = useState(QUICK_PROVINCES);
   const [selectedLocation, setSelectedLocation] = useState('tay ninh');
+  const [locationTarget, setLocationTarget] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
-  
-  const [currentCoords, setCurrentCoords] = useState(null); // { lat, lng }
+  const [currentCoords, setCurrentCoords] = useState(null);
   const [isLocating, setIsLocating] = useState(false);
   const [locationError, setLocationError] = useState(null);
-
   const [forecastDaysCount, setForecastDaysCount] = useState(5);
   const [weatherData, setWeatherData] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isUpdating, setIsUpdating] = useState(false);
   const [error, setError] = useState(null);
-  
   const [locationSuggestions, setLocationSuggestions] = useState([]);
   const [isSearchingLocation, setIsSearchingLocation] = useState(false);
   const [showSuggestions, setShowSuggestions] = useState(false);
-  
+  const [initialized, setInitialized] = useState(false);
+  const changedTarget = useRef(false);
+  const weatherTicket = useRef(null);
+  const searchTicket = useRef(null);
   const isOnline = useNetworkStatus();
+  const pageScope = useLedgerRequestScope('weather-page');
+  const target = useMemo(() => {
+    if (activeTab === 'area') return selectedAreaId ? { cultivationAreaId: selectedAreaId } : null;
+    if (activeTab === 'current_geo') return currentCoords
+      ? { ...currentCoords, location: 'Vị trí hiện tại của thiết bị (GPS)' } : null;
+    return locationTarget || { q: selectedLocation };
+  }, [activeTab, selectedAreaId, currentCoords, locationTarget, selectedLocation]);
+  const requestScope = useLedgerRequestScope('weather:' + activeTab + ':' + JSON.stringify(target));
 
-  // 1. Tải danh sách khu canh tác & địa phương phổ biến khi khởi tạo
   useEffect(() => {
-    let isMounted = true;
-
+    const ticket = pageScope.begin('initialize');
     const initializeData = async () => {
       try {
-        // Tải danh sách khu canh tác của user
         const areaRes = await apiClient.get('/cultivation-areas');
-        const items = areaRes.data?.data?.items || [];
-        
-        // Tải danh sách địa phương phổ biến
         let popList = QUICK_PROVINCES;
         try {
           const popRes = await getPopularLocations();
-          if (popRes?.data && Array.isArray(popRes.data)) {
-            popList = popRes.data;
-          }
-        } catch {
-          // Sử dụng QUICK_PROVINCES mặc định nếu API lỗi
-        }
-
-        if (isMounted) {
-          setAreas(items);
-          setPopularLocations(popList);
-
-          // Khôi phục lựa chọn gần nhất từ localStorage nếu có
-          const savedTarget = localStorage.getItem(STORAGE_KEY);
-          if (savedTarget) {
-            try {
-              const parsed = JSON.parse(savedTarget);
-              if (parsed.tab === 'area' && items.some(a => a.id === parsed.value)) {
-                setActiveTab('area');
-                setSelectedAreaId(parsed.value);
-                return;
-              } else if (parsed.tab === 'current_geo' && parsed.coords) {
-                setActiveTab('current_geo');
-                setCurrentCoords(parsed.coords);
-                return;
-              } else if (parsed.tab === 'location') {
-                setActiveTab('location');
-                setSelectedLocation(parsed.value || 'tay ninh');
-                return;
-              }
-            } catch (e) {
-              console.warn('Không parse được saved weather target:', e);
-            }
-          }
-
-          // Nếu không có saved target: Ưu tiên chọn khu canh tác đầu tiên của nông dân
-          if (items.length > 0) {
-            setActiveTab('area');
-            setSelectedAreaId(items[0].id);
+          if (Array.isArray(popRes?.data)) popList = popRes.data;
+        } catch { /* The built-in location list is a UI option list, not weather data. */ }
+        if (!pageScope.current(ticket)) return;
+        const items = areaRes.data?.data?.items || [];
+        setAreas(items);
+        setPopularLocations(popList);
+        if (!changedTarget.current) {
+          let saved;
+          try { saved = JSON.parse(localStorage.getItem(storageKey)); } catch { /* Ignore invalid preferences. */ }
+          if (saved?.tab === 'area' && items.some(a => String(a.id || a._id) === saved.value)) {
+            setSelectedAreaId(saved.value);
+          } else if (saved?.tab === 'location' && typeof saved.value === 'string' && saved.value.trim()) {
+            setActiveTab('location'); setSelectedLocation(saved.value); setLocationTarget(saved.params || null);
+          } else if (items.length) {
+            setSelectedAreaId(String(items[0].id || items[0]._id));
           } else {
             setActiveTab('location');
-            setSelectedLocation('tay ninh');
           }
         }
-      } catch (err) {
-        console.error('Lỗi khi khởi tạo dữ liệu trang thời tiết:', err);
-        if (isMounted) {
-          setActiveTab('location');
-          setSelectedLocation('tay ninh');
-        }
+      } catch {
+        if (pageScope.current(ticket) && !changedTarget.current) setActiveTab('location');
+      } finally {
+        if (pageScope.current(ticket)) setInitialized(true);
       }
     };
-
     initializeData();
+  }, [pageScope, storageKey]);
 
-    return () => {
-      isMounted = false;
-    };
-  }, []);
-
-  // 2. Hàm gọi API lấy thời tiết
-  const fetchWeather = async (showUpdating = false, overrideParams = null) => {
-    if (showUpdating) {
-      setIsUpdating(true);
-    } else {
-      setIsLoading(true);
-    }
+  const fetchWeather = useCallback(async (showUpdating = false) => {
+    if (!target) return;
+    const ticket = requestScope.claim('weather');
+    if (!ticket) return;
+    weatherTicket.current = ticket;
+    setIsLoading(!showUpdating);
+    setIsUpdating(showUpdating);
     setError(null);
     setLocationError(null);
-
     try {
-      let params = {};
-
-      if (overrideParams) {
-        params = overrideParams;
-      } else if (activeTab === 'area') {
-        if (!selectedAreaId) {
-          setIsLoading(false);
-          setIsUpdating(false);
-          return;
-        }
-        params.cultivationAreaId = selectedAreaId;
-        // Lưu vào localStorage
-        localStorage.setItem(STORAGE_KEY, JSON.stringify({ tab: 'area', value: selectedAreaId }));
-      } else if (activeTab === 'current_geo') {
-        if (!currentCoords) {
-          setIsLoading(false);
-          setIsUpdating(false);
-          return;
-        }
-        params.lat = currentCoords.lat;
-        params.lng = currentCoords.lng;
-        params.location = 'Vị trí hiện tại của thiết bị (GPS)';
-        delete params.cultivationAreaId;
-        // Lưu vào localStorage
-        localStorage.setItem(STORAGE_KEY, JSON.stringify({ tab: 'current_geo', coords: currentCoords }));
-      } else if (activeTab === 'location') {
-        params.q = searchQuery.trim() || selectedLocation;
-        // Lưu vào localStorage
-        localStorage.setItem(STORAGE_KEY, JSON.stringify({ tab: 'location', value: searchQuery.trim() || selectedLocation }));
-      }
-
-      const response = await getWeatherForecast(params);
-
-      if (response && response.success) {
-        setWeatherData(response.data);
-      } else {
-        throw new Error(response?.message || 'Không thể tải dữ liệu thời tiết.');
-      }
+      const response = await getWeatherForecast(target);
+      if (!requestScope.current(ticket)) return;
+      if (!response?.success) throw new Error('Không thể tải dữ liệu thời tiết.');
+      setWeatherData(response.data);
+      try {
+        localStorage.setItem(storageKey, JSON.stringify({
+          tab: activeTab, value: target.cultivationAreaId || target.q || target.location, params: target,
+        }));
+      } catch { /* A storage failure must not turn a successful forecast into an API error. */ }
     } catch (err) {
-      console.error('Lỗi khi lấy dữ liệu thời tiết:', err);
-      const msg = err.response?.data?.message || err.message || 'Không tìm thấy thời tiết cho khu vực này, vui lòng chọn địa điểm khác.';
-      setError(msg);
-      setWeatherData(null); // Đảm bảo clear dữ liệu cũ nếu lỗi
+      if (!requestScope.current(ticket)) return;
+      setError(err.response?.data?.message || 'Không thể tải dữ liệu thời tiết. Vui lòng thử lại.');
+      setWeatherData(null);
     } finally {
-      setIsLoading(false);
-      setIsUpdating(false);
+      if (requestScope.current(ticket)) {
+        requestScope.release(ticket);
+        setIsLoading(false);
+        setIsUpdating(false);
+      }
     }
+  }, [requestScope, target, storageKey, activeTab]);
+
+  useEffect(() => {
+    if (!initialized) return;
+    const ticket = requestScope.capture();
+    Promise.resolve().then(() => {
+      if (requestScope.current(ticket) && target) fetchWeather();
+    });
+  }, [initialized, target, fetchWeather, requestScope]);
+
+  const cancelSearch = () => {
+    pageScope.release(searchTicket.current);
+    pageScope.begin('search');
+    setIsSearchingLocation(false);
+    setShowSuggestions(false);
+    setLocationSuggestions([]);
   };
-
-  // Kích hoạt fetch khi thay đổi lựa chọn khu canh tác
-  useEffect(() => {
-    if (activeTab === 'area' && selectedAreaId) {
-      fetchWeather();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeTab, selectedAreaId]);
-
-  // Kích hoạt fetch khi thay đổi tọa độ hiện tại
-  useEffect(() => {
-    if (activeTab === 'current_geo' && currentCoords) {
-      fetchWeather();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeTab, currentCoords]);
-
-  // Kích hoạt fetch khi đổi tỉnh thành từ dropdown
-  useEffect(() => {
-    if (activeTab === 'location' && selectedLocation && !searchQuery) {
-      fetchWeather();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeTab, selectedLocation]);
-
+  const changeTarget = () => {
+    changedTarget.current = true;
+    requestScope.release(weatherTicket.current);
+    requestScope.begin('weather');
+    pageScope.begin('geolocation');
+    cancelSearch();
+    setIsLocating(false);
+    setIsLoading(false);
+    setIsUpdating(false);
+    setError(null);
+    setLocationError(null);
+    setWeatherData(null);
+  };
+  const handleAreaTab = () => {
+    if (activeTab === 'area') return;
+    changeTarget();
+    setActiveTab('area');
+    if (!selectedAreaId && areas.length) setSelectedAreaId(String(areas[0].id || areas[0]._id));
+  };
+  const handleAreaChange = (value) => {
+    if (value === selectedAreaId) return;
+    changeTarget(); setSelectedAreaId(value);
+  };
+  const handleLocationTab = () => {
+    if (activeTab === 'location') return;
+    changeTarget(); setActiveTab('location');
+  };
   const handleUseCurrentLocation = () => {
+    changeTarget();
     setActiveTab('current_geo');
     setSelectedAreaId('');
-    setLocationError(null);
-    setError(null);
-    setWeatherData(null); // Xóa dữ liệu cũ khi bắt đầu định vị
-
+    setCurrentCoords(null);
     if (!navigator.geolocation) {
-      setLocationError('Trình duyệt của bạn không hỗ trợ định vị vị trí. Vui lòng chọn khu canh tác hoặc địa phương bên dưới.');
+      setLocationError('Trình duyệt không hỗ trợ định vị. Vui lòng chọn khu canh tác hoặc địa phương.');
       return;
     }
-
+    const ticket = pageScope.begin('geolocation');
     setIsLocating(true);
     navigator.geolocation.getCurrentPosition(
-      (position) => {
+      position => {
+        if (!pageScope.current(ticket)) return;
         setIsLocating(false);
-        const coords = {
-          lat: position.coords.latitude,
-          lng: position.coords.longitude
+        setCurrentCoords({ lat: position.coords.latitude, lng: position.coords.longitude });
+      },
+      geoError => {
+        if (!pageScope.current(ticket)) return;
+        setIsLocating(false);
+        const messages = {
+          1: 'Bạn chưa cấp quyền truy cập vị trí. Vui lòng cho phép quyền vị trí hoặc chọn khu vườn/địa phương.',
+          2: 'Tín hiệu định vị không khả dụng. Vui lòng chọn khu canh tác hoặc địa phương.',
+          3: 'Quá thời gian xác định vị trí. Vui lòng bấm thử lại hoặc chọn địa phương.',
         };
-        // Cập nhật state sẽ trigger useEffect để gọi fetchWeather một lần duy nhất
-        setCurrentCoords(coords);
-        localStorage.setItem(STORAGE_KEY, JSON.stringify({ tab: 'current_geo', coords }));
+        setLocationError(messages[geoError.code] || 'Không thể lấy vị trí hiện tại. Vui lòng chọn địa phương.');
       },
-      (geoError) => {
-        setIsLocating(false);
-        setWeatherData(null); // Nếu lỗi thì không load Tây Ninh
-        console.warn('Lỗi Geolocation:', geoError);
-        let errorMsg = 'Không thể lấy vị trí hiện tại. Vui lòng chọn khu canh tác hoặc nhập địa phương thủ công.';
-        if (geoError.code === 1) {
-          errorMsg = 'Bạn chưa cấp quyền truy cập vị trí trên trình duyệt. Vui lòng cho phép quyền vị trí hoặc chọn khu vườn/địa phương.';
-        } else if (geoError.code === 2) {
-          errorMsg = 'Tín hiệu định vị không khả dụng. Vui lòng chọn khu canh tác hoặc địa phương bên dưới.';
-        } else if (geoError.code === 3) {
-          errorMsg = 'Quá thời gian xác định vị trí. Vui lòng bấm thử lại hoặc chọn địa phương.';
-        }
-        setLocationError(errorMsg);
-      },
-      {
-        enableHighAccuracy: true,
-        timeout: 15000,
-        maximumAge: 0
-      }
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
     );
   };
-
-  // 4. Xử lý tìm kiếm địa phương 2 bước
-  const handleSearchSubmit = async (e) => {
-    e?.preventDefault();
+  const handleSearchSubmit = async (event) => {
+    event?.preventDefault();
     if (!searchQuery.trim()) return;
-    
+    const ticket = pageScope.claim('search');
+    if (!ticket) return;
+    searchTicket.current = ticket;
     setIsSearchingLocation(true);
     setShowSuggestions(true);
     setError(null);
-    
     try {
-      const res = await searchLocationSuggestions(searchQuery.trim());
-      if (res.success && res.data) {
-        setLocationSuggestions(res.data);
-        if (res.data.length === 0) {
-           setError('Không tìm thấy địa điểm này. Vui lòng thử từ khóa khác.');
-           setWeatherData(null);
-        }
-      }
-    } catch (err) {
-      setError('Lỗi khi tìm kiếm địa điểm, vui lòng thử lại.');
-      setWeatherData(null);
+      const response = await searchLocationSuggestions(searchQuery.trim());
+      if (!pageScope.current(ticket)) return;
+      if (!response.success || !Array.isArray(response.data)) throw new Error('Invalid search data');
+      setLocationSuggestions(response.data);
+      if (!response.data.length) setError('Không tìm thấy địa điểm này. Vui lòng thử từ khóa khác.');
+    } catch {
+      if (pageScope.current(ticket)) setError('Lỗi khi tìm kiếm địa điểm, vui lòng thử lại.');
     } finally {
-      setIsSearchingLocation(false);
+      if (pageScope.current(ticket)) {
+        pageScope.release(ticket);
+        setIsSearchingLocation(false);
+      }
     }
   };
-
   const handleSelectSuggestion = (suggestion) => {
-    setShowSuggestions(false);
+    changeTarget();
     setSearchQuery(suggestion.displayName);
     setActiveTab('location');
-    // Fetch thời tiết trực tiếp bằng tọa độ để đảm bảo chính xác nhất
-    fetchWeather(false, { lat: suggestion.lat, lng: suggestion.lon, location: suggestion.displayName });
+    setLocationTarget({ lat: suggestion.lat, lng: suggestion.lon, location: suggestion.displayName });
   };
-
-  // 5. Xử lý bấm nhanh nhãn tỉnh thành
-  const handleQuickSelectLocation = (locName) => {
+  const handleQuickSelectLocation = (name) => {
+    changeTarget();
     setSearchQuery('');
-    setSelectedLocation(locName);
+    setSelectedLocation(name);
+    setLocationTarget({ q: name });
     setActiveTab('location');
-    fetchWeather(false, { q: locName });
   };
 
   // Trích xuất dữ liệu hiển thị
-  const location = weatherData?.location || {};
+  const location = useMemo(() => weatherData?.location || {}, [weatherData]);
   const current = weatherData?.current || {};
-  const dailyList = weatherData?.daily || [];
+  const dailyList = useMemo(() => weatherData?.daily || [], [weatherData]);
   const advisories = weatherData?.advisories || [];
   const alerts = weatherData?.alerts || [];
   const riskLevel = weatherData?.riskLevel || 'low';
@@ -448,7 +398,7 @@ export default function WeatherPage() {
   const formatSunTime = (unixTime) => {
     if (!unixTime) return '--:--';
     const date = new Date(unixTime * 1000);
-    return date.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+    return date.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' });
   };
 
   return (
@@ -503,7 +453,7 @@ export default function WeatherPage() {
             {/* Refresh Button */}
             <button
               onClick={() => fetchWeather(true)}
-              disabled={isUpdating || !isOnline}
+              disabled={isLoading || isUpdating || isLocating || !isOnline}
               className="flex items-center justify-center px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition shadow-sm disabled:opacity-60 disabled:cursor-not-allowed"
             >
               {isUpdating ? (
@@ -532,12 +482,7 @@ export default function WeatherPage() {
           <div className="flex flex-col xs:flex-row w-full gap-1.5 p-1.5 bg-slate-100/80 rounded-2xl border border-slate-200/60 mb-4 overflow-hidden">
             {/* Tab 1: Khu canh tác của tôi */}
             <button
-              onClick={() => {
-                setActiveTab('area');
-                if (areas.length > 0 && !selectedAreaId) {
-                  setSelectedAreaId(areas[0].id);
-                }
-              }}
+              onClick={handleAreaTab}
               className={`flex-1 flex items-center justify-center gap-1.5 sm:gap-2 py-2.5 px-2 sm:px-3 rounded-xl text-xs font-bold transition-all ${
                 activeTab === 'area'
                   ? 'bg-white text-emerald-700 shadow-sm border border-slate-200/80 ring-1 ring-black/5'
@@ -570,7 +515,7 @@ export default function WeatherPage() {
 
             {/* Tab 3: Chọn / Tìm địa phương */}
             <button
-              onClick={() => setActiveTab('location')}
+              onClick={handleLocationTab}
               className={`flex-1 flex items-center justify-center gap-1.5 sm:gap-2 py-2.5 px-2 sm:px-3 rounded-xl text-xs font-bold transition-all ${
                 activeTab === 'location'
                   ? 'bg-white text-emerald-700 shadow-sm border border-slate-200/80 ring-1 ring-black/5'
@@ -592,7 +537,7 @@ export default function WeatherPage() {
                     <span className="text-xs font-bold text-emerald-950 shrink-0">Chọn khu vườn:</span>
                     <select
                       value={selectedAreaId}
-                      onChange={(e) => setSelectedAreaId(e.target.value)}
+                      onChange={(e) => handleAreaChange(e.target.value)}
                       className="w-full sm:max-w-md bg-white border border-emerald-200 text-xs font-bold text-slate-800 rounded-xl px-3 py-2 focus:ring-emerald-500 focus:border-emerald-500 shadow-2xs cursor-pointer"
                     >
                       {areas.map((a) => {
@@ -643,7 +588,7 @@ export default function WeatherPage() {
                       + Tạo khu vườn mới
                     </Link>
                     <button
-                      onClick={() => setActiveTab('location')}
+                      onClick={handleLocationTab}
                       className="text-xs font-bold text-emerald-700 underline"
                     >
                       Hoặc chọn tỉnh thành
@@ -662,7 +607,7 @@ export default function WeatherPage() {
                   {currentCoords ? (
                     <>Đang hiển thị thời tiết theo <strong>Vị trí thực tế của thiết bị</strong> (GPS trình duyệt).</>
                   ) : (
-                    <>Chưa cấp quyền GPS. Đang hiển thị thời tiết theo <strong>Vị trí mặc định / Dữ liệu cũ</strong>.</>
+                    <>Chưa có vị trí GPS. <strong>Chưa có dữ liệu thời tiết cho vị trí hiện tại</strong>.</>
                   )}
                 </span>
               </div>
@@ -683,10 +628,7 @@ export default function WeatherPage() {
                 <div className="sm:col-span-5">
                   <select
                     value={selectedLocation}
-                    onChange={(e) => {
-                      setSelectedLocation(e.target.value);
-                      setSearchQuery('');
-                    }}
+                    onChange={(e) => handleQuickSelectLocation(e.target.value)}
                     className="w-full h-[42px] bg-white border border-slate-200 text-xs font-semibold text-slate-800 rounded-xl px-3 focus:ring-emerald-500 focus:border-emerald-500 shadow-2xs cursor-pointer outline-none transition-all"
                   >
                     <option value="" disabled>-- Chọn Tỉnh / Thành phố --</option>
@@ -707,8 +649,8 @@ export default function WeatherPage() {
                         placeholder="Hoặc gõ Huyện / Xã / Tỉnh (VD: Tân Châu...)"
                         value={searchQuery}
                         onChange={(e) => {
+                          cancelSearch();
                           setSearchQuery(e.target.value);
-                          if (e.target.value === '') setShowSuggestions(false);
                         }}
                         className="w-full h-[42px] bg-white border border-slate-200 text-xs text-slate-800 rounded-xl pl-9 pr-3 focus:ring-emerald-500 focus:border-emerald-500 shadow-2xs placeholder:text-slate-400 outline-none transition-all"
                       />
@@ -777,7 +719,7 @@ export default function WeatherPage() {
         </div>
       </div>
 
-      {/* ── NOTIFICATIONS & ERROR BANNERS ─────────────────────────────────── */}
+      {/* Notifications and error banners */}
       {locationError && (
         <div className="bg-amber-50 border border-amber-200 text-amber-900 px-4 py-3.5 rounded-2xl flex items-start justify-between gap-3 shadow-sm">
           <div className="flex items-start gap-3">
@@ -788,7 +730,7 @@ export default function WeatherPage() {
             </div>
           </div>
           <button
-            onClick={() => setActiveTab('location')}
+            onClick={handleLocationTab}
             className="px-3 py-1 bg-amber-600 text-white rounded-lg text-xs font-semibold hover:bg-amber-700 transition shrink-0"
           >
             Chọn địa phương
@@ -807,6 +749,7 @@ export default function WeatherPage() {
           </div>
           <button
             onClick={() => fetchWeather(true)}
+            disabled={isLoading || isUpdating || !isOnline}
             className="px-3 py-1 bg-rose-600 text-white rounded-lg text-xs font-semibold hover:bg-rose-700 transition shrink-0"
           >
             Thử lại
@@ -1054,9 +997,9 @@ export default function WeatherPage() {
                     Áp suất
                   </div>
                   <div className="text-lg font-extrabold text-slate-800">
-                    {current.pressure ?? 1010} <span className="text-xs font-medium text-slate-500">hPa</span>
+                    {current.pressure ?? '--'} <span className="text-xs font-medium text-slate-500">hPa</span>
                   </div>
-                  <div className="text-[10px] text-slate-400 mt-0.5">Khí quyển bình thường</div>
+                  <div className="text-[10px] text-slate-400 mt-0.5">Áp suất không khí (hPa)</div>
                 </div>
 
                 {/* Sunrise */}
@@ -1087,14 +1030,14 @@ export default function WeatherPage() {
             <div className="flex items-center justify-between">
               <h2 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
                 <CalendarDays className="w-5 h-5 text-emerald-600" />
-                Dự báo chi tiết {forecastDaysCount} ngày tới
+                Dự báo chi tiết {displayDaily.length} ngày tới
               </h2>
               <span className="text-xs font-medium text-slate-500">Tự động tính toán khuyến cáo hàng ngày</span>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3.5">
               {displayDaily.map((day, idx) => {
-                const isToday = idx === 0;
+                const isToday = day.label === 'Hôm nay';
                 return (
                   <div
                     key={day.date || idx}
@@ -1243,7 +1186,7 @@ export default function WeatherPage() {
                     <LineChartIcon className="w-4 h-4 text-emerald-600" />
                     <h3 className="text-sm font-extrabold text-slate-900">Diễn biến Nhiệt độ & Mưa</h3>
                   </div>
-                  <span className="text-[11px] font-semibold text-slate-400">Xu hướng {forecastDaysCount} ngày</span>
+                  <span className="text-[11px] font-semibold text-slate-400">Xu hướng {displayDaily.length} ngày</span>
                 </div>
 
                 <div className="h-64 w-full">

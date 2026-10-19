@@ -7,6 +7,12 @@
 - Separate dependency change retained: exact Nodemailer 10.0.9 from the previously verified major-upgrade round; no dependency change in this application repair.
 - Scope/limits: isolated MongoDB, real bcrypt/Nodemailer and loopback SMTP; no production delivery/TLS/provider guarantee, no distributed transaction across SMTP and MongoDB.
 
+## [2026-10-19] - Kiểm chứng và sửa kỹ thuật Thời tiết trong bản cách ly
+- Backend: xác thực query/toạ độ và payload provider; sửa route area theo Express 5, chặn khu archive, chuẩn hoá ngày Việt Nam và gió lớn nhất theo ngày; tách provenance live/mixed/mock và log công khai an toàn.
+- Frontend: bảo vệ request khi đổi vị trí/phiên/unmount, chống tải lặp, giữ retry sau lỗi; sửa nhãn ngày và không dùng số mặc định giả ở consumer Thời tiết của Tổng quan.
+- QA: provider được mock tại Axios adapter, route/controller/service thật, MongoDB loopback và Chromium; giữ các runtime FAIL. Không thay dependency, ngưỡng cảnh báo hay cơ chế cache.
+- Sửa tính nhất quán khuyến cáo: dùng chung điều kiện mưa/nắng nóng/gió để loại thông điệp thuận lợi mâu thuẫn; alerts tổng hợp đủ rủi ro và chỉ báo ổn định khi không có cảnh báo. Giữ nguyên ngưỡng và hai assertion FAIL lịch sử; bổ sung kiểm tra biên, tổ hợp và đối chứng thuận lợi.
+
 # CHANGELOG - NÃ´ng Trá»£ AI
 
 ## 1. ThÃ´ng tin tÃ i liá»‡u

@@ -20,19 +20,21 @@ export const generateAdvisories = (current = {}, forecastDays = []) => {
   const todayForecastRainProb = forecastDays?.[0]?.rainProbability ?? forecastDays?.[0]?.rainChance ?? 0;
   const rainProbability = Math.max(currentRainProb, todayForecastRainProb);
   const rainAmount = current.rainAmount ?? forecastDays?.[0]?.rainAmount ?? 0;
+  const hasRainRisk = rainProbability >= 60 || rainAmount >= 15;
+  const hasHeatRisk = temp >= 35 || feelsLike >= 38;
+  const hasWindRisk = windSpeed >= 20;
 
   const advisories = [];
-  const alerts = [];
 
   // 1. Quy tắc Mưa lớn / Nguy cơ ngập úng
-  if (rainProbability >= 60 || rainAmount >= 15) {
+  if (hasRainRisk) {
     const isHeavy = rainProbability >= 80 || rainAmount >= 30;
     advisories.push({
       level: 'high',
       type: 'rain',
       category: 'spray',
       title: isHeavy ? 'Cảnh báo mưa to - Nguy cơ ngập úng & rửa trôi' : 'Tránh phun thuốc BVTV và bón phân hôm nay',
-      description: `Khả năng mưa đạt ${rainProbability}%. Tuyệt đối không phun thuốc bảo vệ thực vật hoặc bón phân đạm/kali để tránh bị nước mưa rửa trôi gây lãng phí và ô nhiễm. Cần khơi thông mương rãnh thoát nước quanh vườn.`,
+      description: `Xác suất mưa ${rainProbability}%, lượng mưa ${rainAmount} mm. Tuyệt đối không phun thuốc bảo vệ thực vật hoặc bón phân đạm/kali để tránh bị nước mưa rửa trôi gây lãng phí và ô nhiễm. Cần khơi thông mương rãnh thoát nước quanh vườn.`,
       actions: [
         'Tạm hoãn kế hoạch phun thuốc trừ sâu / diệt cỏ',
         'Không bón phân lót hoặc bón thúc trước khi mưa',
@@ -40,15 +42,10 @@ export const generateAdvisories = (current = {}, forecastDays = []) => {
       ]
     });
 
-    alerts.push({
-      level: 'high',
-      title: 'Cảnh báo mưa lớn',
-      description: `Xác suất mưa cao (${rainProbability}%). Hạn chế phun thuốc và bón phân ngoài trời.`
-    });
   }
 
   // 2. Quy tắc Nắng nóng gay gắt / Khô hạn
-  if (temp >= 35 || feelsLike >= 38) {
+  if (hasHeatRisk) {
     advisories.push({
       level: 'high',
       type: 'temperature',
@@ -62,11 +59,6 @@ export const generateAdvisories = (current = {}, forecastDays = []) => {
       ]
     });
 
-    alerts.push({
-      level: 'medium',
-      title: 'Cảnh báo nắng nóng',
-      description: `Nhiệt độ đạt ${temp}°C. Chú ý tưới nước đúng thời điểm và che mát cho cây trồng.`
-    });
   } else if (temp >= 33) {
     advisories.push({
       level: 'medium',
@@ -99,7 +91,7 @@ export const generateAdvisories = (current = {}, forecastDays = []) => {
   }
 
   // 4. Quy tắc Gió mạnh
-  if (windSpeed >= 20) {
+  if (hasWindRisk) {
     const isVeryStrong = windSpeed >= 35;
     advisories.push({
       level: isVeryStrong ? 'high' : 'medium',
@@ -116,7 +108,7 @@ export const generateAdvisories = (current = {}, forecastDays = []) => {
   }
 
   // 5. Quy tắc Thời tiết thuận lợi
-  if (rainProbability < 40 && temp >= 22 && temp < 34 && windSpeed < 20) {
+  if (!hasRainRisk && !hasHeatRisk && rainProbability < 40 && temp >= 22 && temp < 34 && !hasWindRisk) {
     advisories.push({
       level: 'low',
       type: 'favorable',
@@ -131,6 +123,27 @@ export const generateAdvisories = (current = {}, forecastDays = []) => {
     });
   }
 
+  // Tính toán mức rủi ro tổng hợp (Overall Risk Level)
+  let riskLevel = 'low';
+  if (advisories.some(a => a.level === 'high')) {
+    riskLevel = 'high';
+  } else if (advisories.some(a => a.level === 'medium')) {
+    riskLevel = 'medium';
+  }
+
+  // Build alerts from the same risk advisories; keep every warning and its priority.
+  const alertTitles = {
+    rain: 'Cảnh báo mưa lớn',
+    temperature: hasHeatRisk ? 'Cảnh báo nắng nóng' : null,
+  };
+  const alerts = advisories
+    .filter(advisory => advisory.level === 'high' || advisory.level === 'medium')
+    .map(advisory => ({
+      level: advisory.level,
+      title: alertTitles[advisory.type] || advisory.title,
+      description: advisory.description,
+    }));
+
   // Nếu không có cảnh báo nào, thêm thông báo thời tiết ổn định
   if (alerts.length === 0) {
     alerts.push({
@@ -138,14 +151,6 @@ export const generateAdvisories = (current = {}, forecastDays = []) => {
       title: 'Thời tiết ổn định',
       description: 'Không có hiện tượng thời tiết cực đoan trong hôm nay.'
     });
-  }
-
-  // Tính toán mức rủi ro tổng hợp (Overall Risk Level)
-  let riskLevel = 'low';
-  if (advisories.some(a => a.level === 'high')) {
-    riskLevel = 'high';
-  } else if (advisories.some(a => a.level === 'medium')) {
-    riskLevel = 'medium';
   }
 
   return {

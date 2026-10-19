@@ -86,6 +86,15 @@ Hệ thống sử dụng cấu trúc JSON trả về thống nhất cho mọi AP
 - `GET /api/weather/overview`: (Tương thích ngược) Lấy dữ liệu thời tiết tổng quan.
 - `GET /api/weather/area/:areaId`: (Tương thích ngược) Lấy dữ liệu thời tiết theo khu canh tác cụ thể.
 
+- Thời tiết dùng OpenWeather Current và 5-day/3-hour Forecast; chỉ hiển thị số ngày thực có trong response, không tự tạo thêm ngày dự báo live. Thời gian/nhóm ngày theo Asia/Ho_Chi_Minh, nhiệt độ °C và gió km/h (quy đổi từ m/s).
+- Mọi Weather API yêu cầu phiên hợp lệ. Tọa độ phải đủ cặp và hợp lệ; khu phải thuộc người dùng, chưa archive. Lỗi đầu vào trả 400, khu/địa danh không tồn tại trả 404, lỗi DB trả 500 và lỗi dịch vụ tìm địa điểm trả 502 với thông báo công khai an toàn.
+- Provenance nằm trong `data.location`: `dataSource=live|mixed|mock`, `currentSource=live|mock`, `forecastSource=live|mock`, `isFallback`. Thiếu key, provider lỗi hoặc payload hỏng vẫn dùng fallback mô phỏng theo hợp đồng (200); nhánh mixed giữ current live nhưng đánh dấu forecast mock và có warning. Không coi mock là dự báo thật.
+- Không có cache dữ liệu thời tiết trong service hiện tại. localStorage chỉ lưu lựa chọn vị trí theo người dùng, không lưu số liệu thời tiết. Đổi phiên/unmount/vị trí vô hiệu hóa request cũ; cùng vị trí chỉ có một lượt tải đang chờ.
+- `GET /api/weather/geocode?q=...`: tìm địa điểm qua Nominatim tại backend; query chuỗi không rỗng, tối đa 255 ký tự theo giới hạn địa chỉ model.
+- Khuyến cáo dùng chung điều kiện mưa (xác suất ≥60% hoặc lượng mưa ≥15 mm), nắng nóng (nhiệt độ ≥35°C hoặc cảm nhận ≥38°C) và gió (≥20 km/h); giữ nguyên ngưỡng và cách làm tròn hiện có. Không đưa khuyến cáo thuận lợi khi điều kiện mưa/nắng nóng/gió này đang cảnh báo; xác suất 0% không vô hiệu hóa lượng mưa 30 mm.
+- `alerts` tổng hợp mọi khuyến cáo mức medium/high, giữ mức ưu tiên của khuyến cáo, gồm gió và độ ẩm. Chỉ trả “Thời tiết ổn định” khi không có khuyến cáo rủi ro medium/high.
+- Sai lệch tài liệu cần QA/product chốt riêng: PRD mô tả độ ẩm kèm mưa nhiều/nắng nóng kéo dài, còn source hiện đánh giá ngưỡng hiện tại; vòng sửa tính nhất quán không thêm các điều kiện nghiệp vụ này.
+
 ### 3.8. AI Diagnosis APIs (Chẩn đoán sâu bệnh)
 - `GET /api/ai-diagnosis` (alias: `GET /api/diagnoses`): Lấy lịch sử chẩn đoán của user.
 - `POST /api/ai-diagnosis` (alias: `POST /api/diagnoses`): Gửi tối đa 3 ảnh và mô tả triệu chứng. Áp dụng Rate Limiter (tối đa 10 request/giờ/user). Backend gọi Cloudinary lưu ảnh và gọi Gemini AI phân tích bệnh. Trả về kết quả chẩn đoán, tỉ lệ tin cậy và gợi ý xử lý.
