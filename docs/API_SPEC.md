@@ -66,6 +66,15 @@ Hệ thống sử dụng cấu trúc JSON trả về thống nhất cho mọi AP
 - `PUT /api/cultivation-areas/:cultivationAreaId/seasons/:id`: Cập nhật thông tin mùa vụ.
 - `PATCH /api/cultivation-areas/:cultivationAreaId/seasons/:id/archive` hoặc `DELETE .../:id`: Xóa mềm mùa vụ.
 
+#### Hợp đồng CRUD mùa vụ thực tế (2026-10-20)
+
+- Model Season dùng collection seasons với user/cultivationArea; khác bản schema đề xuất crop_seasons trong DATABASE. Mọi thao tác yêu cầu khu thuộc user và chưa archived; khu/vụ khác chủ hoặc không tồn tại trả 404, ID sai trả 400.
+- Bắt buộc name 2–120 ký tự sau trim, startDate và expectedEndDate. Ngày phải tồn tại; expectedEndDate/actualEndDate không trước startDate, bằng nhau hợp lệ. actualEndDate tùy chọn/null. seasonCode tối đa50, note tối đa1000. expectedYield/estimatedBudget là số hữu hạn không âm; không ép boolean/object/array thành số. Đơn vị lưu kg/ton/quintal/bag/piece/other, UI hiển thị nhãn tiếng Việt.
+- Tạo chỉ planned/active (API mặc định planned); cropType bỏ qua lấy từ khu. Sửa cho phép cả planned/active/completed/cancelled; chưa có ma trận cấm chuyển trạng thái, không tự ghi actualEndDate khi completed. UI hiện chưa có ô nhập actualEndDate. Không nhận owner/khu/archive hoặc trường bảo mật từ body.
+- Danh sách lọc search literal/status/cropType trên toàn bộ dữ liệu; page/limit nguyên dương, mặc định10/tối đa50. Sort thêm _id để ổn định qua trang. UI có phân trang, search/status từ server. Optimistic save cạnh tranh thua trả409, không lộ lỗi Mongoose/DB.
+- PATCH archive và DELETE đều chỉ ghi archivedAt, không xóa vật lý hoặc cascade nhật ký/chi phí/thu hoạch. Liên kết cũ giữ nguyên; không tạo liên kết mới đến vụ archived.
+- Guard UI theo mounted/sequence/phiên/khu/vụ, khóa submit đồng bộ đến hết delay thành công700ms; hủy timer khi rời ngữ cảnh. Timeout/mất response không chứng minh chưa lưu: form báo chưa xác nhận, cần đối chiếu danh sách trước khi gửi lại. Chưa có idempotency cho tạo mùa vụ.
+
 ### 3.5. Expense & Harvest APIs (Chi phí và Thu hoạch)
 *Được thiết kế dưới dạng Sub-resource của Cultivation Area, hỗ trợ liên kết với Season.*
 - `GET /api/cultivation-areas/:id/expenses`: Lấy danh sách chi phí của 1 khu (hỗ trợ lọc theo `category`, `paymentStatus`, `seasonId`, `fromDate`, `toDate`, `q`).

@@ -1,3 +1,9 @@
+## [2026-10-20] - CRUD mùa vụ
+
+- Kiểm khu cha trước chi tiết/sửa/archive, validation kiểu/ngày/enum theo model, lỗi công khai an toàn và conflict409; giữ chính sách trạng thái/xóa mềm hiện có.
+- Phân trang/filter server, sort ổn định, enum đơn vị/cây mặc định khớp API; guard request/timer và khóa submit đúng ngữ cảnh. Giữ runtime FAIL và tách lỗi harness latch StrictMode; QA tái sử dụng hạ tầng cách ly.
+- Hợp đồng/giới hạn tại API_SPEC3.4; không cascade dữ liệu liên quan, không thêm idempotency hay quy tắc khóa vụ completed.
+
 ## [2026-10-20] - Kiểm chứng và sửa Chatbot
 
 - Phạm vi: chatbotController, chatbotService và FloatingChatbot; tái sử dụng guard/DB QA/Vite/Chromium. Bổ sung chat limiter/router riêng; giữ shared Auth, model manager, dependency và chức năng khác.

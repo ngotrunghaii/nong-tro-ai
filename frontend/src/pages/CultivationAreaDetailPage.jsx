@@ -408,7 +408,7 @@ export default function CultivationAreaDetailPage() {
       <FarmingLogListSection area={area} />
 
       {/* ── Seasons Section ───────────────────────────────────────── */}
-      <SeasonListSection cultivationAreaId={area.id || area._id} />
+      <SeasonListSection cultivationAreaId={area.id || area._id} defaultCropType={area.cropType} />
 
       {/* ── Stage Update Modal ────────────────────────────────────── */}
       {showStageModal && (

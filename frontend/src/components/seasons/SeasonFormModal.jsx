@@ -1,30 +1,52 @@
 import DateInput from '../ui/DateInput';
 import { todayDateOnly, toDateOnly } from '../../utils/dateInput';
-import React, { useState, useEffect } from 'react';
-import { X, Sprout, Calendar, DollarSign, TrendingUp, AlertCircle, Loader2 } from 'lucide-react';
+import { useState } from 'react';
+import { useLedgerRequestScope } from '../../hooks/useLedgerRequestScope';
+import { HARVEST_UNIT_LABELS } from '../../utils/harvestUnits';
+import { X, Sprout, AlertCircle, Loader2 } from 'lucide-react';
 import apiClient from '../../services/apiClient';
-
-const CROP_TYPE_OPTIONS = [
-  { value: 'durian', label: 'Sầu riêng' },
-  { value: 'rice', label: 'Lúa' },
-  { value: 'cassava', label: 'Mì / sắn' },
-  { value: 'corn', label: 'Bắp' },
-  { value: 'vegetable', label: 'Rau màu' },
-  { value: 'fruit', label: 'Cây ăn trái' },
-  { value: 'coffee', label: 'Cà phê' },
-  { value: 'pepper', label: 'Hồ tiêu' },
-  { value: 'other', label: 'Khác' },
-];
-
-const STATUS_OPTIONS = [
-  { value: 'planned', label: 'Đang kế hoạch' },
-  { value: 'active', label: 'Đang thực hiện' },
-  { value: 'completed', label: 'Đã hoàn thành' },
-  { value: 'cancelled', label: 'Đã hủy' },
-];
-
+const CROP_TYPE_OPTIONS = [{
+  value: 'durian',
+  label: 'Sầu riêng'
+}, {
+  value: 'rice',
+  label: 'Lúa'
+}, {
+  value: 'cassava',
+  label: 'Mì / sắn'
+}, {
+  value: 'corn',
+  label: 'Bắp'
+}, {
+  value: 'vegetable',
+  label: 'Rau màu'
+}, {
+  value: 'fruit',
+  label: 'Cây ăn trái'
+}, {
+  value: 'coffee',
+  label: 'Cà phê'
+}, {
+  value: 'pepper',
+  label: 'Hồ tiêu'
+}, {
+  value: 'other',
+  label: 'Khác'
+}];
+const STATUS_OPTIONS = [{
+  value: 'planned',
+  label: 'Đang kế hoạch'
+}, {
+  value: 'active',
+  label: 'Đang thực hiện'
+}, {
+  value: 'completed',
+  label: 'Đã hoàn thành'
+}, {
+  value: 'cancelled',
+  label: 'Đã hủy'
+}];
 const todayStr = () => todayDateOnly();
-
 const INITIAL_FORM = {
   name: '',
   cropType: 'rice',
@@ -36,135 +58,114 @@ const INITIAL_FORM = {
   expectedYield: '',
   yieldUnit: 'kg',
   estimatedBudget: '',
-  note: '',
+  note: ''
 };
-
 export default function SeasonFormModal({
   isOpen,
   onClose,
   cultivationAreaId,
   editingSeason,
   defaultCropType,
-  onSuccess,
+  onSuccess
 }) {
   const isEditMode = Boolean(editingSeason);
-  const [form, setForm] = useState({ ...INITIAL_FORM, cropType: defaultCropType || 'rice' });
-  const [errors, setErrors] = useState({});
-  const [isSaving, setIsSaving] = useState(false);
-  const [saveError, setSaveError] = useState(null);
-  const [successMsg, setSuccessMsg] = useState('');
-
-  useEffect(() => {
-    if (isOpen) {
-      if (editingSeason) {
-        setForm({
-          name: editingSeason.name || '',
-          cropType: editingSeason.cropType || defaultCropType || 'rice',
-          seasonCode: editingSeason.seasonCode || '',
-          startDate: editingSeason.startDate ? toDateOnly(editingSeason.startDate) : todayStr(),
-          expectedEndDate: editingSeason.expectedEndDate ? toDateOnly(editingSeason.expectedEndDate) : '',
-          actualEndDate: editingSeason.actualEndDate ? toDateOnly(editingSeason.actualEndDate) : '',
-          status: editingSeason.status || 'active',
-          expectedYield: editingSeason.expectedYield !== null && editingSeason.expectedYield !== undefined ? String(editingSeason.expectedYield) : '',
-          yieldUnit: editingSeason.yieldUnit || 'kg',
-          estimatedBudget: editingSeason.estimatedBudget !== null && editingSeason.estimatedBudget !== undefined ? String(editingSeason.estimatedBudget) : '',
-          note: editingSeason.note || '',
-        });
-      } else {
-        setForm({ ...INITIAL_FORM, cropType: defaultCropType || 'rice', startDate: todayStr() });
-      }
-      setErrors({});
-      setSaveError(null);
-      setSuccessMsg('');
-    }
-  }, [isOpen, editingSeason, defaultCropType]);
-
-  if (!isOpen) return null;
-
-  const handleChange = (field) => (e) => {
-    const value = e.target.value;
-    setForm((prev) => ({ ...prev, [field]: value }));
-    if (errors[field]) setErrors((prev) => ({ ...prev, [field]: '' }));
+  const scope = useLedgerRequestScope('season-form:' + cultivationAreaId + '|' + isOpen + '|' + (editingSeason?.id || editingSeason?._id || 'new'));
+  const seed = () => ({
+    ...INITIAL_FORM,
+    startDate: todayStr(),
+    cropType: defaultCropType || 'rice',
+    ...(editingSeason ? {
+      ...editingSeason,
+      seasonCode: editingSeason.seasonCode || '',
+      note: editingSeason.note || '',
+      startDate: toDateOnly(editingSeason.startDate),
+      expectedEndDate: toDateOnly(editingSeason.expectedEndDate),
+      actualEndDate: toDateOnly(editingSeason.actualEndDate),
+      expectedYield: editingSeason.expectedYield ?? '',
+      estimatedBudget: editingSeason.estimatedBudget ?? ''
+    } : {})
+  });
+  const [viewKey, setViewKey] = useState(scope.key),
+    [form, setForm] = useState(seed),
+    [errors, setErrors] = useState({}),
+    [isSaving, setIsSaving] = useState(false),
+    [saveError, setSaveError] = useState(null),
+    [successMsg, setSuccessMsg] = useState('');
+  if (viewKey !== scope.key) {
+    setViewKey(scope.key);
+    setForm(seed());
+    setErrors({});
+    setIsSaving(false);
+    setSaveError(null);
+    setSuccessMsg('');
+  }
+  const handleChange = field => e => {
+    setForm(prev => ({
+      ...prev,
+      [field]: e.target.value
+    }));
+    if (errors[field]) setErrors(prev => ({
+      ...prev,
+      [field]: ''
+    }));
   };
-
   const validate = () => {
     const errs = {};
-    if (!form.name.trim() || form.name.trim().length < 2) {
-      errs.name = 'Tên mùa vụ phải có ít nhất 2 ký tự.';
-    }
-    if (!form.startDate) {
-      errs.startDate = 'Vui lòng chọn ngày bắt đầu.';
-    }
-    if (!form.expectedEndDate) {
-      errs.expectedEndDate = 'Vui lòng chọn ngày dự kiến kết thúc.';
-    } else if (form.startDate && new Date(form.expectedEndDate) < new Date(form.startDate)) {
-      errs.expectedEndDate = 'Ngày kết thúc dự kiến không được trước ngày bắt đầu.';
-    }
-    if (form.expectedYield !== '' && Number(form.expectedYield) < 0) {
-      errs.expectedYield = 'Sản lượng không được âm.';
-    }
-    if (form.estimatedBudget !== '' && Number(form.estimatedBudget) < 0) {
-      errs.estimatedBudget = 'Ngân sách không được âm.';
-    }
+    if (!form.name.trim() || form.name.trim().length < 2 || form.name.trim().length > 120) errs.name = 'T\u00ean m\u00f9a v\u1ee5 ph\u1ea3i c\u00f3 2\u2013120 k\u00fd t\u1ef1.';
+    if (!toDateOnly(form.startDate)) errs.startDate = 'Ng\u00e0y b\u1eaft \u0111\u1ea7u kh\u00f4ng h\u1ee3p l\u1ec7.';
+    if (!toDateOnly(form.expectedEndDate) || form.expectedEndDate < form.startDate) errs.expectedEndDate = 'Ng\u00e0y k\u1ebft th\u00fac d\u1ef1 ki\u1ebfn kh\u00f4ng h\u1ee3p l\u1ec7.';
+    if (form.actualEndDate && form.actualEndDate < form.startDate) errs.actualEndDate = 'Ng\u00e0y k\u1ebft th\u00fac th\u1ef1c t\u1ebf kh\u00f4ng h\u1ee3p l\u1ec7.';
+    for (const field of ['expectedYield', 'estimatedBudget']) if (form[field] !== '' && (!Number.isFinite(Number(form[field])) || Number(form[field]) < 0)) errs[field] = 'Gi\u00e1 tr\u1ecb ph\u1ea3i l\u00e0 s\u1ed1 kh\u00f4ng \u00e2m.';
     return errs;
   };
-
-  const handleSubmit = async (e) => {
+  const handleSubmit = async e => {
     e.preventDefault();
-    setSaveError(null);
-
-    const errs = validate();
-    if (Object.keys(errs).length > 0) {
-      setErrors(errs);
-      return;
-    }
-
-    setIsSaving(true);
+    const ticket = scope.claim('submit');
+    if (!ticket) return;
+    let waiting = false;
     try {
+      setSaveError(null);
+      const errs = validate();
+      if (Object.keys(errs).length) {
+        setErrors(errs);
+        return;
+      }
+      setIsSaving(true);
       const payload = {
         name: form.name.trim(),
         cropType: form.cropType,
-        seasonCode: form.seasonCode.trim() || undefined,
+        seasonCode: form.seasonCode.trim(),
         startDate: form.startDate,
         expectedEndDate: form.expectedEndDate,
-        actualEndDate: form.actualEndDate || undefined,
+        actualEndDate: form.actualEndDate || null,
         status: form.status,
         expectedYield: form.expectedYield !== '' ? Number(form.expectedYield) : null,
-        yieldUnit: form.yieldUnit || 'kg',
+        yieldUnit: form.yieldUnit,
         estimatedBudget: form.estimatedBudget !== '' ? Number(form.estimatedBudget) : 0,
-        note: form.note.trim() || undefined,
+        note: form.note.trim()
       };
-
-      if (isEditMode) {
-        const seasonId = editingSeason.id || editingSeason._id;
-        await apiClient.put(`/cultivation-areas/${cultivationAreaId}/seasons/${seasonId}`, payload);
-        setSuccessMsg('Cập nhật mùa vụ thành công!');
-      } else {
-        await apiClient.post(`/cultivation-areas/${cultivationAreaId}/seasons`, payload);
-        setSuccessMsg('Tạo mùa vụ mới thành công!');
-      }
-
-      setTimeout(() => {
-        setSuccessMsg('');
+      if (isEditMode) await apiClient.put('/cultivation-areas/' + cultivationAreaId + '/seasons/' + (editingSeason.id || editingSeason._id), payload);else await apiClient.post('/cultivation-areas/' + cultivationAreaId + '/seasons', payload);
+      if (!scope.current(ticket)) return;
+      setSuccessMsg('\u0110\u00e3 l\u01b0u m\u00f9a v\u1ee5 th\u00e0nh c\u00f4ng!');
+      waiting = true;
+      scope.delay(ticket, () => {
+        setIsSaving(false);
+        scope.release(ticket);
+        onSuccess?.();
         onClose();
-        if (onSuccess) onSuccess();
       }, 700);
-    } catch (err) {
-      console.error('Lỗi khi lưu mùa vụ:', err);
-      const msg = err.response?.data?.message || 'Không thể lưu mùa vụ. Vui lòng thử lại.';
-      setSaveError(msg);
+    } catch (e) {
+      if (scope.current(ticket)) setSaveError(e.response?.data?.message || 'Ch\u01b0a x\u00e1c nh\u1eadn k\u1ebft qu\u1ea3 l\u01b0u. H\u00e3y ki\u1ec3m tra danh s\u00e1ch tr\u01b0\u1edbc khi g\u1eedi l\u1ea1i.');
     } finally {
-      setIsSaving(false);
+      if (scope.current(ticket) && !waiting) {
+        setIsSaving(false);
+        scope.release(ticket);
+      }
     }
   };
-
-  const fieldCls = (hasErr) =>
-    `w-full px-3.5 py-2.5 bg-slate-50 border rounded-xl text-sm focus:outline-none focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-400/20 transition ${
-      hasErr ? 'border-red-400 bg-red-50/30' : 'border-slate-200'
-    }`;
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs animate-in fade-in">
+  if (!isOpen) return null;
+  const fieldCls = hasErr => `w-full px-3.5 py-2.5 bg-slate-50 border rounded-xl text-sm focus:outline-none focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-400/20 transition ${hasErr ? 'border-red-400 bg-red-50/30' : 'border-slate-200'}`;
+  return <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs animate-in fade-in">
       <div className="bg-white rounded-3xl border border-slate-100 shadow-2xl max-w-lg w-full max-h-[90vh] flex flex-col overflow-hidden">
         {/* Header */}
         <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/50 shrink-0">
@@ -179,43 +180,28 @@ export default function SeasonFormModal({
               <p className="text-xs text-slate-500">Quản lý mục tiêu và kế hoạch sản xuất</p>
             </div>
           </div>
-          <button
-            onClick={onClose}
-            disabled={isSaving}
-            className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
-          >
+          <button onClick={onClose} disabled={isSaving} className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors">
             <X size={18} />
           </button>
         </div>
 
         {/* Form Body */}
         <form onSubmit={handleSubmit} className="p-6 overflow-y-auto space-y-4 flex-1">
-          {successMsg && (
-            <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-700 rounded-xl text-xs font-bold flex items-center gap-2">
+          {successMsg && <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-700 rounded-xl text-xs font-bold flex items-center gap-2">
               <span>✓</span> {successMsg}
-            </div>
-          )}
+            </div>}
 
-          {saveError && (
-            <div className="p-3 bg-red-50 border border-red-200 text-red-600 rounded-xl text-xs font-semibold flex items-center gap-2">
+          {saveError && <div className="p-3 bg-red-50 border border-red-200 text-red-600 rounded-xl text-xs font-semibold flex items-center gap-2">
               <AlertCircle size={15} className="shrink-0" />
               <span>{saveError}</span>
-            </div>
-          )}
+            </div>}
 
           {/* Tên mùa vụ */}
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1">
               Tên mùa vụ <span className="text-red-500">*</span>
             </label>
-            <input
-              type="text"
-              placeholder="Ví dụ: Vụ Đông Xuân 2026"
-              value={form.name}
-              onChange={handleChange('name')}
-              disabled={isSaving}
-              className={fieldCls(errors.name)}
-            />
+            <input type="text" placeholder="Ví dụ: Vụ Đông Xuân 2026" value={form.name} onChange={handleChange('name')} disabled={isSaving} className={fieldCls(errors.name)} />
             {errors.name && <p className="text-xs text-red-500 mt-1">{errors.name}</p>}
           </div>
 
@@ -225,29 +211,15 @@ export default function SeasonFormModal({
               <label className="block text-xs font-bold text-slate-700 mb-1">
                 Loại cây trồng
               </label>
-              <select
-                value={form.cropType}
-                onChange={handleChange('cropType')}
-                disabled={isSaving}
-                className={fieldCls()}
-              >
-                {CROP_TYPE_OPTIONS.map((o) => (
-                  <option key={o.value} value={o.value}>{o.label}</option>
-                ))}
+              <select value={form.cropType} onChange={handleChange('cropType')} disabled={isSaving} className={fieldCls()}>
+                {CROP_TYPE_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
               </select>
             </div>
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1">
                 Mã mùa vụ <span className="text-slate-400 font-normal">(Tùy chọn)</span>
               </label>
-              <input
-                type="text"
-                placeholder="VD: DX-2026"
-                value={form.seasonCode}
-                onChange={handleChange('seasonCode')}
-                disabled={isSaving}
-                className={fieldCls()}
-              />
+              <input type="text" placeholder="VD: DX-2026" value={form.seasonCode} onChange={handleChange('seasonCode')} disabled={isSaving} className={fieldCls()} />
             </div>
           </div>
 
@@ -257,26 +229,14 @@ export default function SeasonFormModal({
               <label className="block text-xs font-bold text-slate-700 mb-1">
                 Ngày bắt đầu <span className="text-red-500">*</span>
               </label>
-              <DateInput
-                required
-                value={form.startDate}
-                onChange={handleChange('startDate')}
-                disabled={isSaving}
-                className={fieldCls(errors.startDate)}
-              />
+              <DateInput required value={form.startDate} onChange={handleChange('startDate')} disabled={isSaving} className={fieldCls(errors.startDate)} />
               {errors.startDate && <p className="text-xs text-red-500 mt-1">{errors.startDate}</p>}
             </div>
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1">
                 Dự kiến kết thúc <span className="text-red-500">*</span>
               </label>
-              <DateInput
-                required
-                value={form.expectedEndDate}
-                onChange={handleChange('expectedEndDate')}
-                disabled={isSaving}
-                className={fieldCls(errors.expectedEndDate)}
-              />
+              <DateInput required value={form.expectedEndDate} onChange={handleChange('expectedEndDate')} disabled={isSaving} className={fieldCls(errors.expectedEndDate)} />
               {errors.expectedEndDate && <p className="text-xs text-red-500 mt-1">{errors.expectedEndDate}</p>}
             </div>
           </div>
@@ -286,15 +246,8 @@ export default function SeasonFormModal({
             <label className="block text-xs font-bold text-slate-700 mb-1">
               Trạng thái mùa vụ
             </label>
-            <select
-              value={form.status}
-              onChange={handleChange('status')}
-              disabled={isSaving}
-              className={fieldCls()}
-            >
-              {STATUS_OPTIONS.map((o) => (
-                <option key={o.value} value={o.value}>{o.label}</option>
-              ))}
+            <select value={form.status} onChange={handleChange('status')} disabled={isSaving} className={fieldCls()}>
+              {STATUS_OPTIONS.filter(o => isEditMode || ['planned', 'active'].includes(o.value)).map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
             </select>
           </div>
 
@@ -304,33 +257,15 @@ export default function SeasonFormModal({
               <label className="block text-xs font-bold text-slate-700 mb-1">
                 Sản lượng dự kiến
               </label>
-              <input
-                type="number"
-                min="0"
-                step="0.1"
-                placeholder="VD: 5000"
-                value={form.expectedYield}
-                onChange={handleChange('expectedYield')}
-                disabled={isSaving}
-                className={fieldCls(errors.expectedYield)}
-              />
+              <input type="number" min="0" step="0.1" placeholder="VD: 5000" value={form.expectedYield} onChange={handleChange('expectedYield')} disabled={isSaving} className={fieldCls(errors.expectedYield)} />
               {errors.expectedYield && <p className="text-xs text-red-500 mt-1">{errors.expectedYield}</p>}
             </div>
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1">
                 Đơn vị
               </label>
-              <select
-                value={form.yieldUnit}
-                onChange={handleChange('yieldUnit')}
-                disabled={isSaving}
-                className={fieldCls()}
-              >
-                <option value="kg">kg</option>
-                <option value="tấn">tấn</option>
-                <option value="tạ">tạ</option>
-                <option value="bao">bao</option>
-                <option value="trái">trái</option>
+              <select value={form.yieldUnit} onChange={handleChange('yieldUnit')} disabled={isSaving} className={fieldCls()}>
+                {Object.entries(HARVEST_UNIT_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
               </select>
             </div>
           </div>
@@ -339,16 +274,7 @@ export default function SeasonFormModal({
             <label className="block text-xs font-bold text-slate-700 mb-1">
               Dự toán ngân sách (VND)
             </label>
-            <input
-              type="number"
-              min="0"
-              step="10000"
-              placeholder="VD: 15000000"
-              value={form.estimatedBudget}
-              onChange={handleChange('estimatedBudget')}
-              disabled={isSaving}
-              className={fieldCls(errors.estimatedBudget)}
-            />
+            <input type="number" min="0" step="10000" placeholder="VD: 15000000" value={form.estimatedBudget} onChange={handleChange('estimatedBudget')} disabled={isSaving} className={fieldCls(errors.estimatedBudget)} />
             {errors.estimatedBudget && <p className="text-xs text-red-500 mt-1">{errors.estimatedBudget}</p>}
           </div>
 
@@ -357,45 +283,22 @@ export default function SeasonFormModal({
             <label className="block text-xs font-bold text-slate-700 mb-1">
               Ghi chú thêm
             </label>
-            <textarea
-              rows={2}
-              placeholder="Mục tiêu năng suất, lưu ý thổ nhưỡng, giống lúa..."
-              value={form.note}
-              onChange={handleChange('note')}
-              disabled={isSaving}
-              className={fieldCls()}
-            />
+            <textarea rows={2} placeholder="Mục tiêu năng suất, lưu ý thổ nhưỡng, giống lúa..." value={form.note} onChange={handleChange('note')} disabled={isSaving} className={fieldCls()} />
           </div>
 
           {/* Buttons */}
           <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2.5">
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={isSaving}
-              className="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 transition-colors"
-            >
+            <button type="button" onClick={onClose} disabled={isSaving} className="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 transition-colors">
               Hủy
             </button>
-            <button
-              type="submit"
-              disabled={isSaving}
-              className="flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition-colors shadow-sm disabled:opacity-60 cursor-pointer"
-            >
-              {isSaving ? (
-                <>
+            <button type="submit" disabled={isSaving} className="flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition-colors shadow-sm disabled:opacity-60 cursor-pointer">
+              {isSaving ? <>
                   <Loader2 size={16} className="animate-spin" />
                   Đang lưu...
-                </>
-              ) : isEditMode ? (
-                'Cập nhật'
-              ) : (
-                'Tạo mùa vụ'
-              )}
+                </> : isEditMode ? 'Cập nhật' : 'Tạo mùa vụ'}
             </button>
           </div>
         </form>
       </div>
-    </div>
-  );
+    </div>;
 }
