@@ -1,3 +1,4 @@
+import { useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useLedgerRequestScope } from '../hooks/useLedgerRequestScope';
 import { useState, useEffect, useRef, useLayoutEffect, useCallback } from 'react';
@@ -111,14 +112,16 @@ const PaginationControls = ({ pagination, onPageChange }) => {
 };
 
 export default function CostsHarvestsPageRoute() {
- const { sessionRevision } = useAuth();
- return <CostsHarvestsPage key={sessionRevision} />;
+ const { sessionRevision, user } = useAuth();
+ const location = useLocation();
+ const resumeType = location.state?.draftUserId === String(user?.id || user?._id || '') ? location.state?.draftType : null;
+ return <CostsHarvestsPage key={sessionRevision + '|' + location.key} resumeType={resumeType} />;
 }
 
 const emptyExpenses={items:[],summary:{totalAmount:0,totalItems:0}};
 const emptyHarvests={items:[],summary:{totalQuantity:0,totalRevenue:0,totalItems:0,quantities:[]}};
 
-function CostsHarvestsPage() {
+function CostsHarvestsPage({ resumeType }) {
  const scope=useLedgerRequestScope();
  const [search,setSearch]=useState(''),[areas,setAreas]=useState([]),[selectedAreaId,setSelectedAreaId]=useState('');
  const [expenses,setExpenses]=useState(emptyExpenses),[harvests,setHarvests]=useState(emptyHarvests);
@@ -126,7 +129,7 @@ function CostsHarvestsPage() {
  const expensePageRef=useRef(1),harvestPageRef=useRef(1),viewRef=useRef('');
  useLayoutEffect(() => { viewRef.current=selectedAreaId+'|'+search; }, [selectedAreaId, search]);
  const [isLoading,setIsLoading]=useState(true),[apiError,setApiError]=useState(null);
- const [isExpenseModalOpen,setIsExpenseModalOpen]=useState(false),[isHarvestModalOpen,setIsHarvestModalOpen]=useState(false);
+ const [isExpenseModalOpen,setIsExpenseModalOpen]=useState(resumeType === 'EXPENSE'),[isHarvestModalOpen,setIsHarvestModalOpen]=useState(resumeType === 'HARVEST');
  const [editingExpense,setEditingExpense]=useState(null),[editingHarvest,setEditingHarvest]=useState(null),[successToast,setSuccessToast]=useState('');
  const reloadAreas=useCallback((reset=false)=>{
   const ticket=scope.begin('areas');

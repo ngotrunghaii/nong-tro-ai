@@ -47,11 +47,20 @@ module.exports = async () => {
     return { result: 'ok' };
   };
 
-  // Mongo Memory Server
+  // QA-only external database attachment for process-restart tests. No application config.
+  let uri, port;
+  if (s.externalMongoUri) {
+    const target = new URL(s.externalMongoUri);
+    s.assert.equal(target.hostname, '127.0.0.1');
+    s.assert.equal(target.pathname, '/codex_profile_fix');
+    port = Number(target.port); s.assert.notEqual(port, 27017); s.ports.add(port);
+    uri = s.externalMongoUri;
+  } else {
+    // Mongo Memory Server
   s.assert.ok(s.fs.existsSync(process.env.MONGOMS_SYSTEM_BINARY), 'Cached Mongo binary required; download forbidden');
   const probe = net.createServer();
   await new Promise(r => probe.listen(0, '127.0.0.1', r));
-  const port = probe.address().port;
+  port = probe.address().port;
   await new Promise(r => probe.close(r));
   s.ports.add(port);
 
@@ -63,7 +72,8 @@ module.exports = async () => {
     instance: { ip: '127.0.0.1', port, dbName: 'codex_profile_fix', dbPath, args: ['--setParameter', 'enableTestCommands=1'] }
   });
 
-  const uri = s.mongo.getUri('codex_profile_fix');
+    uri = s.mongo.getUri('codex_profile_fix');
+  }
   s.assert.equal(new URL(uri).hostname, '127.0.0.1');
   process.env.MONGODB_URI = uri;
 

@@ -1,3 +1,4 @@
+import DraftSubmissionStatus from '../ui/DraftSubmissionStatus';
 import { useLedgerRequestScope } from '../../hooks/useLedgerRequestScope';
 import DateInput from '../ui/DateInput';
 import { todayDateOnly, toDateOnly } from '../../utils/dateInput';
@@ -106,12 +107,14 @@ export default function ExpenseFormModal({
   const [errors, setErrors] = useState({});
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState(null);
+  const [submissionRecovery, setSubmissionRecovery] = useState(null);
   const [successMsg, setSuccessMsg] = useState('');
   const isOnline = useNetworkStatus();
   const scope = useLedgerRequestScope([isOpen, defaultAreaId, editingExpense?.id || editingExpense?._id || 'new', form.cultivationAreaId].join('|'));
   const [submitScope, setSubmitScope] = useState(scope.key);
   if (submitScope !== scope.key) {
     setSubmitScope(scope.key);
+    setSubmissionRecovery(null);
     setIsSaving(false);
     setSaveError(null);
     setSuccessMsg('');
@@ -126,7 +129,7 @@ export default function ExpenseFormModal({
   const [areaCreateError, setAreaCreateError] = useState(null);
 
   // Draft integration
-  const { draftStatus, hasUnsyncedDraft, draftData, saveDraftDebounced, deleteDraft } = useDraft('EXPENSE', 'EXPENSE_FORM');
+  const { draftStatus, hasUnsyncedDraft, draftData, canAutosave, retryLoadDraft, markDraftDirty, getSubmissionKey, saveDraft, saveDraftDebounced, deleteDraft } = useDraft('EXPENSE', 'EXPENSE_FORM');
   const [showDraftPrompt, setShowDraftPrompt] = useState(false);
   const [draftPromptDismissed, setDraftPromptDismissed] = useState(false);
   const hasUserEditedRef = useRef(false);
@@ -166,17 +169,17 @@ export default function ExpenseFormModal({
 
   // Auto-save draft on form change (only in create mode)
   useEffect(() => {
-    if (!isEditMode && !showDraftPrompt && !isSaving && isOpen) {
-      const isModified = Object.keys(form).some(k => form[k] && form[k] !== INITIAL_EXPENSE_FORM[k]);
+    if (canAutosave && (!hasUnsyncedDraft || draftPromptDismissed) && !isEditMode && !showDraftPrompt && !isSaving && isOpen) {
+      const isModified = Object.keys(form).some(k => form[k] && form[k] !== (k === 'cultivationAreaId' ? defaultAreaId || '' : INITIAL_EXPENSE_FORM[k]));
       if (isModified) {
         saveDraftDebounced(form, [], form.cultivationAreaId);
       }
     }
-  }, [form, isEditMode, showDraftPrompt, isSaving, isOpen, saveDraftDebounced]);
+  }, [canAutosave, hasUnsyncedDraft, draftPromptDismissed, defaultAreaId, form, isEditMode, showDraftPrompt, isSaving, isOpen, saveDraftDebounced]);
 
   // Đồng bộ khi modal mở — điền dữ liệu cũ nếu đang sửa
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) { hasUserEditedRef.current = false; return; }
     if (isEditMode && editingExpense) {
       setForm({
         cultivationAreaId: String(editingExpense.cultivationArea || defaultAreaId || ''),
@@ -190,7 +193,7 @@ export default function ExpenseFormModal({
         supplier: editingExpense.supplier || '',
         note: editingExpense.note || '',
       });
-    } else if (!hasUnsyncedDraft && !hasUserEditedRef.current) {
+    } else if (!hasUserEditedRef.current) {
       setForm({ ...INITIAL_EXPENSE_FORM, cultivationAreaId: defaultAreaId || '' });
     }
     setErrors({});
@@ -200,8 +203,8 @@ export default function ExpenseFormModal({
     setAreaForm({ ...INITIAL_AREA_FORM });
     setAreaErrors({});
     setAreaCreateError(null);
-    hasUserEditedRef.current = false;
-  }, [isOpen, isEditMode, editingExpense, defaultAreaId, showDraftPrompt, hasUnsyncedDraft]);
+
+  }, [isOpen, isEditMode, editingExpense, defaultAreaId]);
 
   // Đóng bằng phím Escape
   useEffect(() => {
@@ -217,6 +220,7 @@ export default function ExpenseFormModal({
 
   const setExpense = (field) => (e) => {
     hasUserEditedRef.current = true;
+    if (!isEditMode) markDraftDirty();
     setForm((prev) => ({ ...prev, [field]: e.target.value, ...(field === 'cultivationAreaId' ? { seasonId: '' } : {}) }));
   };
 
@@ -225,20 +229,22 @@ export default function ExpenseFormModal({
 
   // ── Draft Actions ──────────────────────────────────────────────────────────
   const handleRestoreDraft = () => {
+    hasUserEditedRef.current = true;
+    if (!isEditMode) markDraftDirty();
     if (draftData && draftData.formData) {
-      setForm(draftData.formData);
+      setForm(previous => ({ ...previous, ...draftData.formData }));
     }
     setDraftPromptDismissed(true);
     setShowDraftPrompt(false);
   };
 
   const handleDiscardDraft = async () => {
-    setDraftPromptDismissed(true);
-    await deleteDraft();
-    setShowDraftPrompt(false);
-    if (!hasUserEditedRef.current) {
-      setForm({ ...INITIAL_EXPENSE_FORM, cultivationAreaId: defaultAreaId || '' });
-    }
+    const ticket = scope.begin('discard');
+    const removed = await deleteDraft();
+    if (!removed || !scope.current(ticket)) return;
+    setDraftPromptDismissed(true); setShowDraftPrompt(false);
+    hasUserEditedRef.current = false;
+    setForm({ ...INITIAL_EXPENSE_FORM, cultivationAreaId: defaultAreaId || '' });
   };
 
   // ── Expense validation & submit ──────────────────────────────────────────
@@ -260,6 +266,8 @@ export default function ExpenseFormModal({
     const attempt = scope.claim('submit');
     if (!attempt) return;
     const isCurrent = () => scope.current(attempt);
+    let sentSubmission = null;
+    setSubmissionRecovery(null);
     let succeeded = false;
     setSaveError(null);
 
@@ -287,6 +295,11 @@ export default function ExpenseFormModal({
 
     setIsSaving(true);
     try {
+      const submittedDraft = !isEditMode ? await saveDraft(form, [], form.cultivationAreaId) : null;
+      if (!isEditMode && !submittedDraft) throw new Error("Chưa lưu được bản nháp. Vui lòng thử lại trước khi gửi.");
+      const submissionKey = getSubmissionKey();
+      if (!isCurrent()) return;
+      if (!isEditMode) sentSubmission = { areaId: form.cultivationAreaId, submissionKey };
       const body = {
         title: form.title.trim(),
         category: form.category,
@@ -311,11 +324,12 @@ export default function ExpenseFormModal({
         const payload = { ...body, cultivationAreaId: form.cultivationAreaId };
         await apiClient.post(
           `/cultivation-areas/${form.cultivationAreaId}/expenses`,
-          payload
+          payload,
+          { headers: { 'Idempotency-Key': submissionKey } }
         );
         if (!isCurrent()) return;
         setSuccessMsg('Đã ghi chi phí mới.');
-        await deleteDraft();
+        await deleteDraft(submittedDraft);
       }
 
       if (!isCurrent()) return;
@@ -328,6 +342,7 @@ export default function ExpenseFormModal({
       }, 700);
     } catch (err) {
       if (!isCurrent()) return;
+      if (sentSubmission) setSubmissionRecovery(sentSubmission);
       console.error('Lỗi khi lưu chi phí:', err);
       setSaveError(err.response?.data?.message || 'Lưu chi phí thất bại. Vui lòng thử lại.');
     } finally {
@@ -378,6 +393,7 @@ export default function ExpenseFormModal({
       if (onAreasRefresh) await onAreasRefresh();
 
       setAreas((prev) => [...prev, { id: newId, _id: newId, name: newArea.name }]);
+      markDraftDirty();
       setForm((prev) => ({ ...prev, cultivationAreaId: String(newId) }));
 
       setAreaForm({ ...INITIAL_AREA_FORM });
@@ -432,6 +448,8 @@ export default function ExpenseFormModal({
             </div>
           )}
 
+          {submissionRecovery && <DraftSubmissionStatus key={scope.key + submissionRecovery.submissionKey} {...submissionRecovery} flow='expenses' />}
+
           {saveError && (
             <div className="flex items-start gap-2 bg-red-50 text-red-600 border border-red-200 rounded-xl px-4 py-3 text-sm">
               <AlertCircle size={16} className="mt-0.5 shrink-0" />
@@ -447,6 +465,15 @@ export default function ExpenseFormModal({
             </div>
           )}
 
+          {(draftStatus === 'ERROR' || draftStatus === 'LOAD_ERROR' || draftStatus === 'INVALID') && (
+            <div role="alert" className="text-sm text-amber-800">
+              {draftStatus === 'INVALID' ? 'Bản nháp không hợp lệ; dữ liệu gốc vẫn được giữ trên thiết bị.' : 'Không thể lưu hoặc đọc bản nháp trên thiết bị. Chưa xác nhận đã lưu.'}
+              {draftStatus === 'ERROR' && <button type="button" onClick={() => saveDraft(form, [], form.cultivationAreaId)}>Thử lưu lại bản nháp</button>}
+              {draftStatus === 'LOAD_ERROR' && <button type="button" onClick={retryLoadDraft}>Thử đọc lại bản nháp</button>}
+              {draftStatus === 'INVALID' && <button type="button" onClick={handleDiscardDraft}>Xóa bản nháp hỏng</button>}
+            </div>
+          )}
+
           {/* Draft status indicator */}
           {!isEditMode && draftStatus && !showDraftPrompt && (
             <div className="flex items-center justify-end text-xs text-slate-500 gap-1.5">
@@ -456,7 +483,7 @@ export default function ExpenseFormModal({
           )}
 
           {/* Draft Prompt Overlay */}
-          {showDraftPrompt && (
+          {showDraftPrompt && draftData && (
             <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-5 text-center my-4">
               <div className="w-12 h-12 bg-white rounded-full flex items-center justify-center mx-auto mb-3 shadow-sm text-emerald-600">
                 <RefreshCw size={20} />
@@ -649,6 +676,7 @@ export default function ExpenseFormModal({
                 id="field-amount"
                 value={form.amount}
                 onValueChange={(val) => {
+                  if (!isEditMode) markDraftDirty();
                   setForm(prev => ({ ...prev, amount: val }));
                   setErrors(prev => ({ ...prev, amount: undefined }));
                 }}

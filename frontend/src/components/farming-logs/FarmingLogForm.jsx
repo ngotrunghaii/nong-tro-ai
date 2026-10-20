@@ -1,3 +1,4 @@
+import DraftSubmissionStatus from '../ui/DraftSubmissionStatus';
 import { useLedgerRequestScope } from '../../hooks/useLedgerRequestScope';
 import DateInput from '../ui/DateInput';
 import { todayDateOnly, toDateOnly } from '../../utils/dateInput';
@@ -84,15 +85,18 @@ const buildDefault = (areas, defaultAreaId) => ({
 // ─── Component ───────────────────────────────────────────────────────────────
 export default function FarmingLogForm({ areas = [], defaultAreaId = '', editingLog = null, onCancel, onSave }) {
   const [form, setForm]           = useState(() => buildDefault(areas, defaultAreaId));
+  const hasUserEditedRef = useRef(false);
   const [seasons, setSeasons]     = useState([]);
   const [errors, setErrors]       = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError]   = useState('');
+  const [submissionRecovery, setSubmissionRecovery] = useState(null);
   const isOnline = useNetworkStatus();
   const scope = useLedgerRequestScope([defaultAreaId, editingLog?.id || editingLog?._id || 'new', form.areaId].join('|'));
   const [submitScope, setSubmitScope] = useState(scope.key);
   if (submitScope !== scope.key) {
     setSubmitScope(scope.key);
+    setSubmissionRecovery(null);
     setIsSubmitting(false);
     setSubmitError('');
 
@@ -132,7 +136,7 @@ export default function FarmingLogForm({ areas = [], defaultAreaId = '', editing
   const fileInputRef = useRef(null);
 
   // ── Draft integration ─────────────────────────────────────────────────────
-  const { draftStatus, hasUnsyncedDraft, draftData, saveDraftDebounced, deleteDraft } = useDraft('FARMING_LOG', 'FARMING_LOG_FORM');
+  const { draftStatus, hasUnsyncedDraft, draftData, canAutosave, retryLoadDraft, markDraftDirty, getSubmissionKey, saveDraft, saveDraftDebounced, deleteDraft } = useDraft('FARMING_LOG', 'FARMING_LOG_FORM');
   const [showDraftPrompt, setShowDraftPrompt] = useState(false);
   const [draftPromptDismissed, setDraftPromptDismissed] = useState(false);
 
@@ -147,7 +151,7 @@ export default function FarmingLogForm({ areas = [], defaultAreaId = '', editing
 
   // Auto-save draft on form change or image change
   useEffect(() => {
-    if (!isEditing && !showDraftPrompt && !isSubmitting) {
+    if (canAutosave && (!hasUnsyncedDraft || draftPromptDismissed) && !isEditing && !showDraftPrompt && !isSubmitting) {
       const isModified = Object.keys(form).some(k => form[k] && form[k] !== buildDefault(areas, defaultAreaId)[k]);
       const hasImages = imageFiles.length > 0;
       if (isModified || hasImages) {
@@ -155,10 +159,10 @@ export default function FarmingLogForm({ areas = [], defaultAreaId = '', editing
         saveDraftDebounced(form, filesToSave, form.areaId);
       }
     }
-  }, [form, imageFiles, isEditing, showDraftPrompt, isSubmitting, areas, defaultAreaId, saveDraftDebounced]);
+  }, [canAutosave, hasUnsyncedDraft, draftPromptDismissed, form, imageFiles, isEditing, showDraftPrompt, isSubmitting, areas, defaultAreaId, saveDraftDebounced]);
 
   useEffect(() => {
-    if (!showDraftPrompt) {
+    {
       if (editingLog) {
         setForm({
           areaId:       editingLog.cultivationArea || defaultAreaId,
@@ -171,15 +175,17 @@ export default function FarmingLogForm({ areas = [], defaultAreaId = '', editing
         });
         // Clear any previous images when switching to edit mode
         setImageFiles([]);
-      } else if (!hasUnsyncedDraft) {
+      } else if (!hasUserEditedRef.current) {
         setForm(buildDefault(areas, defaultAreaId));
       }
       setErrors({});
       setSubmitError('');
     }
-  }, [editingLog, areas, defaultAreaId, showDraftPrompt, hasUnsyncedDraft]);
+  }, [editingLog, areas, defaultAreaId]);
 
   const handleChange = (field, value) => {
+    hasUserEditedRef.current = true;
+    if (!isEditing) markDraftDirty();
     setForm((prev) => ({ ...prev, [field]: value, ...(field === 'areaId' ? { seasonId: '' } : {}) }));
     if (errors[field]) setErrors((prev) => ({ ...prev, [field]: '' }));
     if (submitError)   setSubmitError('');
@@ -213,10 +219,12 @@ export default function FarmingLogForm({ areas = [], defaultAreaId = '', editing
       file,
       previewUrl: URL.createObjectURL(file),
     }));
+    if (!isEditing && newItems.length) markDraftDirty();
     setImageFiles((prev) => [...prev, ...newItems]);
   };
 
   const removeImage = (index) => {
+    if (!isEditing) markDraftDirty();
     setImageFiles((prev) => {
       URL.revokeObjectURL(prev[index].previewUrl);
       return prev.filter((_, i) => i !== index);
@@ -225,9 +233,11 @@ export default function FarmingLogForm({ areas = [], defaultAreaId = '', editing
   };
 
   // ── Draft Actions ──────────────────────────────────────────────────────────
-  const handleRestoreDraft = async () => {
+  const handleRestoreDraft = () => {
+    hasUserEditedRef.current = true;
+    if (!isEditing) markDraftDirty();
     if (draftData) {
-      if (draftData.formData) setForm(draftData.formData);
+      if (draftData.formData) setForm(previous => ({ ...previous, ...draftData.formData }));
       if (draftData.images && Array.isArray(draftData.images)) {
         const restoredImages = draftData.images.map(file => ({
           file,
@@ -237,17 +247,17 @@ export default function FarmingLogForm({ areas = [], defaultAreaId = '', editing
       }
     }
     setDraftPromptDismissed(true);
-    await deleteDraft();
     setShowDraftPrompt(false);
   };
 
   const handleDiscardDraft = async () => {
-    setDraftPromptDismissed(true);
-    await deleteDraft();
-    setShowDraftPrompt(false);
+    const ticket = scope.begin('discard');
+    const removed = await deleteDraft();
+    if (!removed || !scope.current(ticket)) return;
+    setDraftPromptDismissed(true); setShowDraftPrompt(false);
+    hasUserEditedRef.current = false;
     setForm(buildDefault(areas, defaultAreaId));
-    imageFiles.forEach(({ previewUrl }) => URL.revokeObjectURL(previewUrl));
-    setImageFiles([]);
+    imageFiles.forEach(({ previewUrl }) => URL.revokeObjectURL(previewUrl)); setImageFiles([]);
   };
 
   // ── Validate ──────────────────────────────────────────────────────────────
@@ -267,6 +277,8 @@ export default function FarmingLogForm({ areas = [], defaultAreaId = '', editing
     const attempt = scope.claim('submit');
     if (!attempt) return;
     const isCurrent = () => scope.current(attempt);
+    let sentSubmission = null;
+    setSubmissionRecovery(null);
 
     const errs = validate();
     if (Object.keys(errs).length > 0) { setErrors(errs); scope.release(attempt); return; }
@@ -290,6 +302,11 @@ export default function FarmingLogForm({ areas = [], defaultAreaId = '', editing
     setIsSubmitting(true);
 
     try {
+      const submittedDraft = !isEditing ? await saveDraft(form, imageFiles.map(item => item.file), form.areaId) : null;
+      if (!isEditing && !submittedDraft) throw new Error("Chưa lưu được bản nháp. Vui lòng thử lại trước khi gửi.");
+      const submissionKey = getSubmissionKey();
+      if (!isCurrent()) return;
+      if (!isEditing) sentSubmission = { areaId: form.areaId, submissionKey };
       let response;
 
       if (isEditing) {
@@ -319,7 +336,7 @@ export default function FarmingLogForm({ areas = [], defaultAreaId = '', editing
         response = await apiClient.post(
           `/cultivation-areas/${form.areaId}/farming-logs`,
           fd,
-          { headers: { 'Content-Type': undefined } }
+          { headers: { 'Content-Type': undefined, 'Idempotency-Key': submissionKey } }
         );
       } else {
         // Plain JSON — no images
@@ -332,12 +349,13 @@ export default function FarmingLogForm({ areas = [], defaultAreaId = '', editing
             performer:    form.performer.trim(),
             note:         form.note.trim(),
             seasonId:     form.seasonId || undefined,
-          }
+          },
+          { headers: { 'Idempotency-Key': submissionKey } }
         );
       }
 
       if (!isCurrent()) return;
-      await deleteDraft();
+      if (!isEditing) await deleteDraft(submittedDraft);
       if (!isCurrent()) return; // Xóa bản nháp sau khi gửi thành công
 
       // Clean up object URLs
@@ -351,6 +369,7 @@ export default function FarmingLogForm({ areas = [], defaultAreaId = '', editing
       if (onSave) onSave(response.data?.data);
     } catch (err) {
       if (!isCurrent()) return;
+      if (sentSubmission) setSubmissionRecovery(sentSubmission);
       console.error('[FarmingLogForm] submit error:', err);
       const msg = err.response?.data?.message || 'Không thể tạo nhật ký canh tác. Vui lòng thử lại.';
       setSubmitError(msg);
@@ -381,6 +400,8 @@ export default function FarmingLogForm({ areas = [], defaultAreaId = '', editing
       <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
         <div className="flex-1 overflow-y-auto px-6 py-5 space-y-4">
 
+          {submissionRecovery && <DraftSubmissionStatus key={scope.key + submissionRecovery.submissionKey} {...submissionRecovery} flow='farming-logs' />}
+
           {/* API submit error */}
           {submitError && (
             <div className="bg-red-50 border border-red-200 text-red-600 text-xs font-semibold px-3 py-2.5 rounded-xl">
@@ -396,6 +417,15 @@ export default function FarmingLogForm({ areas = [], defaultAreaId = '', editing
             </div>
           )}
 
+          {(draftStatus === 'ERROR' || draftStatus === 'LOAD_ERROR' || draftStatus === 'INVALID') && (
+            <div role="alert" className="text-sm text-amber-800">
+              {draftStatus === 'INVALID' ? 'Bản nháp không hợp lệ; dữ liệu gốc vẫn được giữ trên thiết bị.' : 'Không thể lưu hoặc đọc bản nháp trên thiết bị. Chưa xác nhận đã lưu.'}
+              {draftStatus === 'ERROR' && <button type="button" onClick={() => saveDraft(form, imageFiles.map(item => item.file), form.areaId)}>Thử lưu lại bản nháp</button>}
+              {draftStatus === 'LOAD_ERROR' && <button type="button" onClick={retryLoadDraft}>Thử đọc lại bản nháp</button>}
+              {draftStatus === 'INVALID' && <button type="button" onClick={handleDiscardDraft}>Xóa bản nháp hỏng</button>}
+            </div>
+          )}
+
           {/* Draft status indicator */}
           {!isEditing && draftStatus && !showDraftPrompt && (
             <div className="flex items-center justify-end text-xs text-slate-500 gap-1.5">
@@ -405,7 +435,7 @@ export default function FarmingLogForm({ areas = [], defaultAreaId = '', editing
           )}
 
           {/* Draft Prompt Overlay */}
-          {showDraftPrompt && (
+          {showDraftPrompt && draftData && (
             <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-5 text-center my-2">
               <div className="w-12 h-12 bg-white rounded-full flex items-center justify-center mx-auto mb-3 shadow-sm text-emerald-600">
                 <RefreshCw size={20} />

@@ -1,3 +1,4 @@
+import { useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useLedgerRequestScope } from '../hooks/useLedgerRequestScope';
 import DateInput from '../components/ui/DateInput';
@@ -87,11 +88,13 @@ function mapLogToRow(log, areaName) {
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 export default function FarmingLogsPageRoute() {
- const { sessionRevision } = useAuth();
- return <FarmingLogsPage key={sessionRevision} />;
+ const { sessionRevision, user } = useAuth();
+ const location = useLocation();
+ const resumeType = location.state?.draftUserId === String(user?.id || user?._id || '') ? location.state?.draftType : null;
+ return <FarmingLogsPage key={sessionRevision + '|' + location.key} resumeType={resumeType} />;
 }
 
-function FarmingLogsPage() {
+function FarmingLogsPage({ resumeType }) {
   const scope = useLedgerRequestScope();
   const viewRef = useRef('');
   const [logPage, setLogPage] = useState(1);
@@ -104,7 +107,7 @@ function FarmingLogsPage() {
   const [apiError, setApiError]         = useState('');
 
   // ── UI state ──────────────────────────────────────────────────────────────
-  const [showForm, setShowForm]         = useState(false);
+  const [showForm, setShowForm]         = useState(resumeType === 'FARMING_LOG');
   const [editingLog, setEditingLog]     = useState(null);
   const [successMsg, setSuccessMsg]     = useState('');
 

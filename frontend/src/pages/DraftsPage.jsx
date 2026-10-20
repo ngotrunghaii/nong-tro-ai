@@ -1,66 +1,77 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { indexedDBService } from '../utils/indexedDB';
+import { indexedDBService, isValidDraft, draftRevision } from '../utils/indexedDB';
+import { useLedgerRequestScope } from '../hooks/useLedgerRequestScope';
 import { useAuth } from '../contexts/AuthContext';
 import { useNetworkStatus } from '../hooks/useNetworkStatus';
 import { Save, Trash2, ArrowRight, Wallet, Wheat, BookOpen, WifiOff, Clock } from 'lucide-react';
 
-export default function DraftsPage() {
+export default function DraftsPageRoute() {
+  const { sessionRevision } = useAuth();
+  return <DraftsPage key={sessionRevision} />;
+}
+
+function DraftsPage() {
   const { user } = useAuth();
-  const userId = user?.id || user?._id;
+  const userId = String(user?.id || user?._id || '');
   const isOnline = useNetworkStatus();
   const navigate = useNavigate();
 
   const [drafts, setDrafts] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
 
-  const loadDrafts = async () => {
+  const scope = useLedgerRequestScope('draft-list|' + userId);
+  const [loadError, setLoadError] = useState('');
+  const [action, setAction] = useState(null);
+  const loadDrafts = useCallback(async () => {
+    const ticket = scope.begin('load');
     setIsLoading(true);
+    setLoadError('');
     try {
-      const data = await indexedDBService.getDraftsByUser(userId);
-      setDrafts(data.sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt)));
-    } catch (error) {
-      console.error('Lỗi khi tải bản nháp:', error);
+      const data = await indexedDBService.getDraftsByUser(userId, { isCurrent: () => scope.current(ticket) });
+      if (scope.current(ticket)) setDrafts((data || []).sort((a, b) => (Date.parse(b.updatedAt) || 0) - (Date.parse(a.updatedAt) || 0)));
+    } catch {
+      if (scope.current(ticket)) setLoadError('Không thể đọc bản nháp trên thiết bị. Vui lòng thử lại.');
     } finally {
-      setIsLoading(false);
+      if (scope.current(ticket)) setIsLoading(false);
     }
-  };
-
+  }, [scope, userId]);
   useEffect(() => {
-    if (userId) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      loadDrafts();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userId]);
-
-  const handleDelete = async (draftId) => {
+    const ticket = scope.capture();
+    Promise.resolve().then(() => { if (scope.current(ticket) && userId) loadDrafts(); });
+  }, [scope, userId, loadDrafts]);
+  const handleDelete = async (draft) => {
     if (!window.confirm('Bạn có chắc muốn xóa bản nháp này?')) return;
+    const ticket = scope.claim('mutation');
+    if (!ticket) return;
+    setAction(draft.draftId);
     try {
-      await indexedDBService.deleteDraft(draftId);
-      loadDrafts();
-    } catch (error) {
-      console.error('Lỗi khi xóa bản nháp:', error);
+      await indexedDBService.deleteDraft(draft.draftId, { userId, revision: draftRevision(draft), isCurrent: () => scope.current(ticket) });
+      if (scope.current(ticket)) await loadDrafts();
+    } catch {
+      if (scope.current(ticket)) setLoadError('Không thể xóa bản nháp. Dữ liệu trên thiết bị được giữ lại.');
+    } finally {
+      if (scope.current(ticket)) { scope.release(ticket); setAction(null); }
     }
   };
-
   const handleClearAll = async () => {
     if (!window.confirm('Bạn có chắc muốn xóa TẤT CẢ bản nháp? Hành động này không thể hoàn tác.')) return;
+    const ticket = scope.claim('mutation');
+    if (!ticket) return;
+    setAction('all');
     try {
-      await indexedDBService.clearUserDrafts(userId);
-      loadDrafts();
-    } catch (error) {
-      console.error('Lỗi khi xóa tất cả bản nháp:', error);
+      await indexedDBService.clearUserDrafts(userId, { snapshots: drafts.map(draft => ({ draftId: draft.draftId, revision: draftRevision(draft) })), isCurrent: () => scope.current(ticket) });
+      if (scope.current(ticket)) await loadDrafts();
+    } catch {
+      if (scope.current(ticket)) setLoadError('Không thể xóa bản nháp. Dữ liệu trên thiết bị được giữ lại.');
+    } finally {
+      if (scope.current(ticket)) { scope.release(ticket); setAction(null); }
     }
   };
-
-  const handleContinue = (type) => {
-    // Navigate to the respective page
-    if (type === 'EXPENSE' || type === 'HARVEST') {
-      navigate('/costs-harvests');
-    } else if (type === 'FARMING_LOG') {
-      navigate('/farming-logs');
-    }
+  const handleContinue = (draft) => {
+    if (!isValidDraft(draft) || draft.userId !== userId) return;
+    navigate(draft.type === 'FARMING_LOG' ? '/farming-logs' : '/costs-harvests',
+      { state: { draftType: draft.type, draftUserId: userId } });
   };
 
   const getDraftMeta = (type) => {
@@ -95,6 +106,7 @@ export default function DraftsPage() {
           {drafts.length > 0 && (
             <button
               onClick={handleClearAll}
+              disabled={!!action}
               className="flex items-center justify-center gap-2 px-4 py-2.5 bg-white border border-red-200 text-red-600 hover:bg-red-50 rounded-xl text-xs sm:text-sm font-bold transition-colors shadow-xs shrink-0 w-full sm:w-auto min-h-[44px]"
             >
               <Trash2 size={16} />
@@ -107,21 +119,22 @@ export default function DraftsPage() {
       {!isOnline && (
         <div className="bg-amber-50 border border-amber-200 text-amber-800 text-xs sm:text-sm font-semibold px-4 py-3 rounded-2xl flex items-center gap-2">
           <WifiOff size={18} className="shrink-0" />
-          Bạn đang ngoại tuyến. Hãy kết nối Internet để đồng bộ các bản nháp này.
+          Bạn đang ngoại tuyến. Khi có mạng, mở từng bản nháp để kiểm tra và gửi. Ứng dụng không tự đồng bộ.
         </div>
       )}
 
+      {loadError && <div role="alert">{loadError}<button type="button" onClick={loadDrafts}>Thử lại</button></div>}
       {isLoading ? (
         <div className="py-12 text-center text-slate-500">
           <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-emerald-600 mx-auto mb-4"></div>
           Đang tải danh sách bản nháp...
         </div>
-      ) : drafts.length === 0 ? (
+      ) : loadError ? null : drafts.length === 0 ? (
         <div className="py-20 px-6 text-center bg-white rounded-3xl border border-slate-200 shadow-sm">
           <Save size={48} className="mx-auto text-slate-200 mb-4" />
           <p className="font-semibold text-slate-700 text-lg mb-2">Không có bản nháp nào</p>
           <p className="text-sm text-slate-500 max-w-sm mx-auto">
-            Tất cả dữ liệu của bạn đã được đồng bộ an toàn với máy chủ.
+            Không có bản nháp trên thiết bị cho tài khoản này.
           </p>
         </div>
       ) : (
@@ -137,7 +150,8 @@ export default function DraftsPage() {
                     <Icon size={24} className={meta.color} />
                   </div>
                   <button
-                    onClick={() => handleDelete(draft.draftId)}
+                    onClick={() => handleDelete(draft)}
+                    disabled={!!action}
                     className="p-2 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors"
                     title="Xóa bản nháp này"
                   >
@@ -154,17 +168,18 @@ export default function DraftsPage() {
                   
                   {/* Tóm tắt nội dung form */}
                   <div className="bg-slate-50 rounded-xl p-3 text-sm text-slate-600 space-y-1 mb-5">
-                    {draft.formData?.title && <p><span className="font-medium text-slate-700">Tiêu đề:</span> {draft.formData.title}</p>}
-                    {draft.formData?.content && <p className="truncate"><span className="font-medium text-slate-700">Nội dung:</span> {draft.formData.content}</p>}
-                    {draft.formData?.amount && <p><span className="font-medium text-slate-700">Số tiền:</span> {Number(draft.formData.amount).toLocaleString('vi-VN')} đ</p>}
-                    {draft.images && draft.images.length > 0 && (
+                    {typeof draft.formData?.title === 'string' && draft.formData.title && <p><span className="font-medium text-slate-700">Tiêu đề:</span> {draft.formData.title}</p>}
+                    {typeof draft.formData?.content === 'string' && draft.formData.content && <p className="truncate"><span className="font-medium text-slate-700">Nội dung:</span> {draft.formData.content}</p>}
+                    {(typeof draft.formData?.amount === 'string' || typeof draft.formData?.amount === 'number') && draft.formData.amount && <p><span className="font-medium text-slate-700">Số tiền:</span> {Number(draft.formData.amount).toLocaleString('vi-VN')} đ</p>}
+                    {Array.isArray(draft.images) && draft.images.length > 0 && (
                       <p><span className="font-medium text-emerald-600">+ {draft.images.length} hình ảnh đính kèm</span></p>
                     )}
                   </div>
                 </div>
 
                 <button
-                  onClick={() => handleContinue(draft.type)}
+                  onClick={() => handleContinue(draft)}
+                  disabled={!isValidDraft(draft) || !!action}
                   className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-slate-100 hover:bg-emerald-50 text-slate-700 hover:text-emerald-700 rounded-xl text-sm font-semibold transition-colors"
                 >
                   Mở form tiếp tục <ArrowRight size={14} />

@@ -1,3 +1,4 @@
+import { withDraftCreation } from '../utils/draftSubmission.js';
 import { validateLedgerBody, validateLedgerQuery, escapeLedgerSearch, ledgerDateEnd } from '../utils/ledgerValidation.js';
 import mongoose from 'mongoose';
 import Harvest from '../models/Harvest.js';
@@ -12,7 +13,7 @@ import { HARVEST_UNIT_KG_FACTORS, buildQuantityInKgExpression } from '../utils/h
  * @route   POST /api/cultivation-areas/:cultivationAreaId/harvests
  * @access  Private
  */
-export const createHarvest = async (req, res, next) => {
+export const createHarvest = withDraftCreation(Harvest, 'HARVEST', async (req, res, next) => {
   try {
     if (Object.values(req.params).some(value => !/^[a-f0-9]{24}$/i.test(value))) return res.status(400).json({ success: false, message: 'Invalid resource ID.' });
     const bodyError = validateLedgerBody(req.body, { dateField: 'harvestDate', textFields: ["title","buyer","note"], partial: false });
@@ -86,6 +87,7 @@ export const createHarvest = async (req, res, next) => {
 
     // 3. Create harvest
     const harvest = new Harvest({
+      ...(req.draftSubmission ? { _id: req.draftSubmission.recordId } : {}),
       user: userId,
       cultivationArea: cultivationAreaId,
       season: selectedSeason.value,
@@ -119,7 +121,7 @@ export const createHarvest = async (req, res, next) => {
     }
     next(error);
   }
-};
+});
 
 /**
  * @desc    Get harvests for a specific cultivation area

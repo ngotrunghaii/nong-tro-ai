@@ -1,3 +1,4 @@
+import { withDraftCreation } from '../utils/draftSubmission.js';
 import { validateLedgerBody, validateLedgerQuery, escapeLedgerSearch, ledgerDateEnd } from '../utils/ledgerValidation.js';
 import mongoose from 'mongoose';
 import Expense from '../models/Expense.js';
@@ -54,7 +55,7 @@ const verifyExpense = async (res, expenseId, cultivationAreaId, userId) => {
  * @route   POST /api/cultivation-areas/:cultivationAreaId/expenses
  * @access  Private
  */
-export const createExpense = async (req, res, next) => {
+export const createExpense = withDraftCreation(Expense, 'EXPENSE', async (req, res, next) => {
   try {
     if (Object.values(req.params).some(value => !/^[a-f0-9]{24}$/i.test(value))) return res.status(400).json({ success: false, message: 'Invalid resource ID.' });
     const bodyError = validateLedgerBody(req.body, { dateField: 'expenseDate', textFields: ["title","supplier","note"], partial: false });
@@ -92,6 +93,7 @@ export const createExpense = async (req, res, next) => {
     }
 
     const expense = new Expense({
+      ...(req.draftSubmission ? { _id: req.draftSubmission.recordId } : {}),
       user: userId,
       cultivationArea: cultivationAreaId,
       season: selectedSeason.value,
@@ -120,7 +122,7 @@ export const createExpense = async (req, res, next) => {
     }
     next(error);
   }
-};
+});
 
 /**
  * @desc    Get expenses for a specific cultivation area

@@ -1,3 +1,4 @@
+import { withDraftCreation } from '../utils/draftSubmission.js';
 import { validateLedgerBody, validateLedgerQuery, escapeLedgerSearch, ledgerDateEnd } from '../utils/ledgerValidation.js';
 import mongoose from 'mongoose';
 import FarmingLog, { FARMING_LOG_ACTIVITY_TYPES } from '../models/FarmingLog.js';
@@ -39,7 +40,7 @@ const verifyCultivationArea = async (res, cultivationAreaId, userId) => {
  * @route   POST /api/cultivation-areas/:cultivationAreaId/farming-logs
  * @access  Private
  */
-export const createFarmingLog = async (req, res, next) => {
+export const createFarmingLog = withDraftCreation(FarmingLog, 'FARMING_LOG', async (req, res, next) => {
   const uploadedImages = []; // track for rollback
 
   try {
@@ -120,6 +121,7 @@ export const createFarmingLog = async (req, res, next) => {
 
     // 4. Create document
     const farmingLog = new FarmingLog({
+      ...(req.draftSubmission ? { _id: req.draftSubmission.recordId } : {}),
       user: userId,
       cultivationArea: cultivationAreaId,
       season: selectedSeason.value,
@@ -141,8 +143,13 @@ export const createFarmingLog = async (req, res, next) => {
   } catch (error) {
     console.error('[FarmingLog] createFarmingLog error:', error);
 
-    // Cleanup uploaded images if DB save failed
-    for (const img of uploadedImages) {
+    // An insert may have committed even if its acknowledgement failed.
+    let safeToCleanup = !req.draftSubmission;
+    if (req.draftSubmission) {
+      try { safeToCleanup = !await FarmingLog.exists({ _id: req.draftSubmission.recordId, user: req.user._id }); }
+      catch { safeToCleanup = false; }
+    }
+    if (safeToCleanup) for (const img of uploadedImages) {
       if (img.publicId) await deleteImageByPublicId(img.publicId).catch(() => {});
     }
 
@@ -153,7 +160,7 @@ export const createFarmingLog = async (req, res, next) => {
 
     next(error);
   }
-};
+});
 
 /**
  * @desc    Lấy danh sách nhật ký canh tác của một khu canh tác

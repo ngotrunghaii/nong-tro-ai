@@ -1257,3 +1257,23 @@ Khi thêm hoặc thay đổi collection, cần cập nhật:
 * docs/API_SPEC.md nếu ảnh hưởng API
 * docs/ARCHITECTURE.md nếu ảnh hưởng kiến trúc tổng thể
 * docs/CHANGELOG.md để ghi nhận thay đổi
+
+## 21. Collection draftsubmissions — bảo đảm gửi lại nháp
+
+| Trường | Ý nghĩa |
+|---|---|
+| `_id` | SHA-256 của user + kind + UUID gửi nháp; unique bằng index _id mặc định MongoDB |
+| `user`, `kind` | Chủ tài khoản và EXPENSE / HARVEST / FARMING_LOG |
+| `area` | ObjectId khu, optional cho claim legacy; ràng buộc đối soát đúng khu |
+| `recordId` | ObjectId cấp trước cho bản ghi expenses / harvests / farminglogs |
+| `requestHash` | Fingerprint khu + body canonical + metadata/hash nội dung file; không lưu body/file trong claim |
+| `owner`, `state` | Chủ lượt claim và processing / retryable; chuyển retryable có điều kiện theo owner |
+| `createdAt`, `updatedAt` | Thời điểm tạo/cập nhật claim |
+
+- Nhận claim bằng insert _id duy nhất trước upload và tạo bản ghi. Bản ghi đích tồn tại là bằng chứng commit, kể cả chưa nhận ACK; lookup/replay luôn kiểm user. Không cần MongoDB transaction nhiều collection hay replica set.
+- Không có TTL: xóa claim tự động sẽ làm mất bảo đảm chống gửi trùng nháp cũ. Claim chưa rõ kết quả giữ processing, không tự chiếm quyền. Tiến trình dừng trước commit cần đối soát riêng; chưa tự phục hồi claim dạng này.
+- IndexedDB local vẫn dùng store drafts/version 1; thêm metadata `submissionIds` (khu → UUID v4) và `submissionId` cho khu hiện tại, bền qua autosave/reload, tách khỏi `revision` cho CAS ghi/xóa. Đổi A→B→A giữ mã A cũ và dùng mã B độc lập. Nháp legacy được cấp mã trong transaction lưu trước lần POST tiếp theo.
+
+- Triển khai: tạo/kiểm tra collection draftsubmissions và ba collection đích trước mở traffic tạo từ nháp. Collection MongoDB thông thường tự có index unique `_id_` (`{_id:1}`); phải kiểm bằng listIndexes và duplicate-key probe trong môi trường triển khai thử, không chỉ dựa trên khai báo Mongoose. QA xác nhận duplicate claim trả 11000 và các collection đích có _id_. Không chạy syncIndexes để xóa index khác. Không có TTL, không xóa hay chuyển retryable theo tuổi claim. Với sharding phải bảo đảm uniqueness của _id trên toàn phạm vi claim trước dùng cơ chế này; cấu hình đó chưa được kiểm chứng.
+- Thêm `area: ObjectId` cho claim mới/claim retryable được nhận lại, để đối soát đúng khu. Optional cho dữ liệu trước thay đổi này; claim legacy chỉ có thể đối soát qua khu của bản ghi đích đã tồn tại, nếu chưa có bản ghi phải giữ chưa xác định.
+- GET đối soát chỉ quan sát recordId + user + area và trạng thái claim: saved / not_saved_retryable / unknown, kèm recordObserved và checkedAt. Bản ghi đích là bằng chứng đã lưu; không thấy bản ghi khi processing không phải quyền mở lại claim. Xem API_SPEC 3.5.1 cho quy trình dừng writer và đối soát ảnh an toàn. Không có journal upload bền qua crash; ảnh mồ côi có thể còn, giữ claim thay vì tự upload lần nữa.

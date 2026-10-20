@@ -1,3 +1,24 @@
+## 2026-10-20 — DraftSubmission: restart và đối soát kết quả chưa xác định
+
+- Kiểm index MongoDB thực tế, kill/restart đúng backend QA tại claim, provider upload trước ACK, upload đã ACK và record đã commit trước response. MongoDB và mock provider được giữ qua restart; không dùng DB/dịch vụ thật.
+- Sửa thông báo pending thành chưa xác định; thêm GET đối soát chỉ đọc, kiểm quyền user/khu/loại, không cache. Ba form giữ nháp và mã gửi, cho kiểm tra kết quả, không tự coi đối soát là submit thành công; guard response đối soát qua phiên/unmount.
+- Không mở/xóa claim theo thời gian. Chưa tự phục hồi claim processing không có bản ghi, chưa tự cleanup ảnh mồ côi sau crash; bổ sung yêu cầu index triển khai và quy trình đối soát an toàn tại API_SPEC 3.5.1 / DATABASE 21. Giữ bằng chứng FAIL, không đổi dependency, Auth hay chức năng khác.
+
+## [2026-10-19] - Chốt retry nháp và trạng thái autosave
+
+- Backend: claim idempotency MongoDB trước upload cho Chi phí/Thu hoạch/Nhật ký; replay trả cùng bản ghi, chống trùng khi mất response/ACK, request đồng thời và reload. Giữ ảnh đã commit; nháp độc lập có mã mới. Không đổi package/lock hay Auth.
+- Frontend: submissionId được lưu trước POST và bền qua autosave/reload; sửa tiếp chuyển trạng thái ngay, chỉ báo Đã lưu sau transaction commit; quota/abort có nút thử lưu lại. Khi storage không lưu được mã, chưa gửi POST.
+- Metadata giữ mã riêng theo khu trong cùng transaction: B gửi độc lập khi A pending, quay lại A vẫn replay mã A; cả tự điền khu vừa tạo nhanh cũng đánh dấu dirty ngay. Giữ assertion và runtime hồi quy FAIL.
+- Hợp đồng và giới hạn chi tiết bổ sung trong API_SPEC.md và DATABASE.md. Giữ các lượt FAIL, kiểm DB + UI + pageerror trong môi trường cách ly; không đồng bộ offline tự động hay bảo đảm crash/mất điện.
+
+## [2026-10-19] - Bản nháp trên thiết bị: cách ly phiên và transaction
+
+- Phạm vi: useDraft, indexedDBService, DraftsPage và form/trang Chi phí, Thu hoạch, Nhật ký. Nháp lưu bằng IndexedDB theo tài khoản và loại form; Chi phí/Thu hoạch giữ dữ liệu form, Nhật ký giữ cả File ảnh và khôi phục preview.
+- Autosave debounce 1 giây; chỉ xác nhận đã lưu khi transaction commit. Đọc storage lỗi chặn autosave cho đến khi đọc lại; nháp sai kiểu được giữ và báo lỗi, không đưa dữ liệu hỏng vào form. Khôi phục không xóa nháp.
+- Sau API thành công, xóa nháp theo chủ sở hữu và revision trong cùng transaction; thao tác ghi/xóa/tải cũ bị guard theo phiên, mounted và sequence. Bỏ nháp không tự tạo lại form trống; Mở form tiếp tục chọn đúng loại form.
+- Đây là lưu trên thiết bị, không có đồng bộ tự động. Trước khi trạng thái Đã lưu xuất hiện, reload/unmount có thể chưa giữ thay đổi cuối trong cửa sổ debounce. Nháp phụ thuộc dung lượng/quyền lưu trữ của trình duyệt.
+- Timeout sau khi server commit vẫn giữ nháp vì chưa có xác nhận thành công; không tự retry, không tuyên bố có idempotency cho lần gửi lại. Chưa kiểm chứng trình duyệt/thiết bị khác hoặc mất điện/crash tiến trình trình duyệt.
+
 ## [2026-10-18] - Reset email: safe logging and fail-closed activation
 
 - Replaces the previous cleanup-error500 contract: SMTP/activation/cleanup failures return the same generic200 as unknown email. Initial database issuance errors retain the existing generic500 contract.

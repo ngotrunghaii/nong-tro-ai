@@ -1,3 +1,4 @@
+import DraftSubmissionStatus from '../ui/DraftSubmissionStatus';
 import { useLedgerRequestScope } from '../../hooks/useLedgerRequestScope';
 import DateInput from '../ui/DateInput';
 import { todayDateOnly } from '../../utils/dateInput';
@@ -77,12 +78,14 @@ export default function HarvestFormModal({ isOpen, onClose, areas, defaultAreaId
   const [errors, setErrors] = useState({});
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState(null);
+  const [submissionRecovery, setSubmissionRecovery] = useState(null);
   const [successMsg, setSuccessMsg] = useState('');
   const isOnline = useNetworkStatus();
   const scope = useLedgerRequestScope([isOpen, defaultAreaId, editingHarvest?.id || editingHarvest?._id || 'new', form.cultivationAreaId].join('|'));
   const [submitScope, setSubmitScope] = useState(scope.key);
   if (submitScope !== scope.key) {
     setSubmitScope(scope.key);
+    setSubmissionRecovery(null);
     setIsSaving(false);
     setSaveError(null);
     setSuccessMsg('');
@@ -112,7 +115,7 @@ export default function HarvestFormModal({ isOpen, onClose, areas, defaultAreaId
   }, [form.cultivationAreaId, isOpen, scope]);
 
   // Draft integration
-  const { draftStatus, hasUnsyncedDraft, draftData, saveDraftDebounced, deleteDraft } = useDraft('HARVEST', 'HARVEST_FORM');
+  const { draftStatus, hasUnsyncedDraft, draftData, canAutosave, retryLoadDraft, markDraftDirty, getSubmissionKey, saveDraft, saveDraftDebounced, deleteDraft } = useDraft('HARVEST', 'HARVEST_FORM');
   const [showDraftPrompt, setShowDraftPrompt] = useState(false);
   const [draftPromptDismissed, setDraftPromptDismissed] = useState(false);
   const isEditMode = Boolean(editingHarvest);
@@ -129,17 +132,18 @@ export default function HarvestFormModal({ isOpen, onClose, areas, defaultAreaId
 
   // Auto-save draft on form change
   useEffect(() => {
-    if (!isEditMode && !showDraftPrompt && !isSaving && isOpen) {
-      const isModified = Object.keys(form).some(k => form[k] && form[k] !== INITIAL_FORM[k]);
+    if (canAutosave && (!hasUnsyncedDraft || draftPromptDismissed) && !isEditMode && !showDraftPrompt && !isSaving && isOpen) {
+      const isModified = Object.keys(form).some(k => form[k] && form[k] !== (k === 'cultivationAreaId' ? defaultAreaId || '' : INITIAL_FORM[k]));
       if (isModified) {
         saveDraftDebounced(form, [], form.cultivationAreaId);
       }
     }
-  }, [form, isEditMode, showDraftPrompt, isSaving, isOpen, saveDraftDebounced]);
+  }, [canAutosave, hasUnsyncedDraft, draftPromptDismissed, defaultAreaId, form, isEditMode, showDraftPrompt, isSaving, isOpen, saveDraftDebounced]);
 
   // Đồng bộ khu mặc định khi modal mở lại hoặc khi có editingHarvest
   useEffect(() => {
-    if (isOpen && !showDraftPrompt) {
+    if (!isOpen) { hasUserEditedRef.current = false; return; }
+    {
       if (editingHarvest) {
 
         let price = editingHarvest.unitPrice !== undefined ? editingHarvest.unitPrice : '';
@@ -157,15 +161,15 @@ export default function HarvestFormModal({ isOpen, onClose, areas, defaultAreaId
           paymentStatus: editingHarvest.paymentStatus || 'paid',
           note: editingHarvest.note || '',
         });
-      } else if (!hasUnsyncedDraft && !hasUserEditedRef.current) {
+      } else if (!hasUserEditedRef.current) {
         setForm({ ...INITIAL_FORM, cultivationAreaId: defaultAreaId || '' });
       }
       setErrors({});
       setSaveError(null);
       setSuccessMsg('');
-      hasUserEditedRef.current = false;
+
     }
-  }, [isOpen, defaultAreaId, editingHarvest, showDraftPrompt, hasUnsyncedDraft]);
+  }, [isOpen, defaultAreaId, editingHarvest]);
 
   // Đóng modal bằng phím Escape
   useEffect(() => {
@@ -181,6 +185,7 @@ export default function HarvestFormModal({ isOpen, onClose, areas, defaultAreaId
 
   const set = (field) => (e) => {
     hasUserEditedRef.current = true;
+    if (!isEditMode) markDraftDirty();
     setForm((prev) => ({ ...prev, [field]: e.target.value, ...(field === 'cultivationAreaId' ? { seasonId: '' } : {}) }));
   };
 
@@ -201,21 +206,23 @@ export default function HarvestFormModal({ isOpen, onClose, areas, defaultAreaId
 
   // ── Draft Actions ──────────────────────────────────────────────────────────
   const handleRestoreDraft = () => {
+    hasUserEditedRef.current = true;
+    if (!isEditMode) markDraftDirty();
     if (draftData && draftData.formData) {
       const restored = draftData.formData;
-      setForm(restored);
+      setForm(previous => ({ ...previous, ...restored }));
     }
     setDraftPromptDismissed(true);
     setShowDraftPrompt(false);
   };
 
   const handleDiscardDraft = async () => {
-    setDraftPromptDismissed(true);
-    await deleteDraft();
-    setShowDraftPrompt(false);
-    if (!hasUserEditedRef.current) {
-      setForm({ ...INITIAL_FORM, cultivationAreaId: defaultAreaId || '' });
-    }
+    const ticket = scope.begin('discard');
+    const removed = await deleteDraft();
+    if (!removed || !scope.current(ticket)) return;
+    setDraftPromptDismissed(true); setShowDraftPrompt(false);
+    hasUserEditedRef.current = false;
+    setForm({ ...INITIAL_FORM, cultivationAreaId: defaultAreaId || '' });
   };
 
   // ── Validate ─────────────────────────────────────────────────────────────
@@ -239,6 +246,8 @@ export default function HarvestFormModal({ isOpen, onClose, areas, defaultAreaId
     const attempt = scope.claim('submit');
     if (!attempt) return;
     const isCurrent = () => scope.current(attempt);
+    let sentSubmission = null;
+    setSubmissionRecovery(null);
     let succeeded = false;
     setSaveError(null);
 
@@ -266,6 +275,11 @@ export default function HarvestFormModal({ isOpen, onClose, areas, defaultAreaId
 
     setIsSaving(true);
     try {
+      const submittedDraft = !isEditMode ? await saveDraft(form, [], form.cultivationAreaId) : null;
+      if (!isEditMode && !submittedDraft) throw new Error("Chưa lưu được bản nháp. Vui lòng thử lại trước khi gửi.");
+      const submissionKey = getSubmissionKey();
+      if (!isCurrent()) return;
+      if (!isEditMode) sentSubmission = { areaId: form.cultivationAreaId, submissionKey };
       const body = {
         title: form.title.trim(),
         harvestDate: form.harvestDate,
@@ -290,11 +304,12 @@ export default function HarvestFormModal({ isOpen, onClose, areas, defaultAreaId
       } else {
         await apiClient.post(
           `/cultivation-areas/${form.cultivationAreaId}/harvests`,
-          body
+          body,
+          { headers: { 'Idempotency-Key': submissionKey } }
         );
         if (!isCurrent()) return;
         setSuccessMsg('Đã ghi thu hoạch mới.');
-        await deleteDraft(); // Xóa bản nháp sau khi gửi thành công
+        await deleteDraft(submittedDraft); // Xóa bản nháp sau khi gửi thành công
       }
 
       if (!isCurrent()) return;
@@ -307,6 +322,7 @@ export default function HarvestFormModal({ isOpen, onClose, areas, defaultAreaId
       }, 700);
     } catch (err) {
       if (!isCurrent()) return;
+      if (sentSubmission) setSubmissionRecovery(sentSubmission);
       console.error('Lỗi khi lưu thu hoạch:', err);
       setSaveError(
         err.response?.data?.message || 'Lưu thu hoạch thất bại. Vui lòng thử lại.'
@@ -367,6 +383,8 @@ export default function HarvestFormModal({ isOpen, onClose, areas, defaultAreaId
           )}
 
           {/* Error banner */}
+          {submissionRecovery && <DraftSubmissionStatus key={scope.key + submissionRecovery.submissionKey} {...submissionRecovery} flow='harvests' />}
+
           {saveError && (
             <div className="flex items-start gap-2 bg-red-50 text-red-600 border border-red-200 rounded-xl px-4 py-3 text-sm">
               <AlertCircle size={16} className="mt-0.5 shrink-0" />
@@ -382,6 +400,15 @@ export default function HarvestFormModal({ isOpen, onClose, areas, defaultAreaId
             </div>
           )}
 
+          {(draftStatus === 'ERROR' || draftStatus === 'LOAD_ERROR' || draftStatus === 'INVALID') && (
+            <div role="alert" className="text-sm text-amber-800">
+              {draftStatus === 'INVALID' ? 'Bản nháp không hợp lệ; dữ liệu gốc vẫn được giữ trên thiết bị.' : 'Không thể lưu hoặc đọc bản nháp trên thiết bị. Chưa xác nhận đã lưu.'}
+              {draftStatus === 'ERROR' && <button type="button" onClick={() => saveDraft(form, [], form.cultivationAreaId)}>Thử lưu lại bản nháp</button>}
+              {draftStatus === 'LOAD_ERROR' && <button type="button" onClick={retryLoadDraft}>Thử đọc lại bản nháp</button>}
+              {draftStatus === 'INVALID' && <button type="button" onClick={handleDiscardDraft}>Xóa bản nháp hỏng</button>}
+            </div>
+          )}
+
           {/* Draft status indicator */}
           {!isEditMode && draftStatus && !showDraftPrompt && (
             <div className="flex items-center justify-end text-xs text-slate-500 gap-1.5">
@@ -391,7 +418,7 @@ export default function HarvestFormModal({ isOpen, onClose, areas, defaultAreaId
           )}
 
           {/* Draft Prompt Overlay */}
-          {showDraftPrompt && (
+          {showDraftPrompt && draftData && (
             <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-5 text-center my-4">
               <div className="w-12 h-12 bg-white rounded-full flex items-center justify-center mx-auto mb-3 shadow-sm text-emerald-600">
                 <RefreshCw size={20} />
@@ -548,6 +575,7 @@ export default function HarvestFormModal({ isOpen, onClose, areas, defaultAreaId
                 id="field-unitPrice"
                 value={form.unitPrice}
                 onValueChange={(val) => {
+                  if (!isEditMode) markDraftDirty();
                   setForm(prev => ({ ...prev, unitPrice: val }));
                   setErrors(prev => ({ ...prev, unitPrice: undefined }));
                 }}

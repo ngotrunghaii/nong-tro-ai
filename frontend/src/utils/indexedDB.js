@@ -1,146 +1,116 @@
 const DB_NAME = 'NongTroAIDB';
-const DB_VERSION = 1;
 const STORE_NAME = 'drafts';
 
-// Initialize the database
-const initDB = () => {
+const initDB = () => new Promise((resolve, reject) => {
+  const request = indexedDB.open(DB_NAME, 1);
+  request.onerror = () => reject(request.error);
+  request.onblocked = () => reject(new Error('Draft storage blocked'));
+  request.onupgradeneeded = () => {
+    const store = request.result.createObjectStore(STORE_NAME, { keyPath: 'draftId' });
+    store.createIndex('userId', 'userId', { unique: false });
+    store.createIndex('type', 'type', { unique: false });
+  };
+  request.onsuccess = () => { request.result.onversionchange = () => request.result.close(); resolve(request.result); };
+});
+
+export const draftRevision = draft => draft?.revision ?? draft?.updatedAt ?? null;
+const fields = {
+  EXPENSE: ['cultivationAreaId','seasonId','title','category','amount','expenseDate','paymentStatus','paymentMethod','supplier','note'],
+  HARVEST: ['cultivationAreaId','seasonId','title','quantity','unit','unitPrice','harvestDate','buyer','quality','paymentStatus','note'],
+  FARMING_LOG: ['areaId','seasonId','activityType','date','content','performer','note'],
+};
+export const isValidDraft = draft => !!draft && typeof draft.type === 'string' && Object.hasOwn(fields, draft.type)
+  && typeof draft.userId === 'string' && typeof draft.draftId === 'string'
+  && draft.draftId.startsWith(draft.userId + '_')
+  && !!draft.formData && typeof draft.formData === 'object' && !Array.isArray(draft.formData)
+  && Object.entries(draft.formData).every(([key,value]) => !fields[draft.type].includes(key)
+    || typeof value === 'string'
+    || ['amount','quantity','unitPrice'].includes(key) && typeof value === 'number' && Number.isFinite(value))
+  && (draft.images === undefined || Array.isArray(draft.images) && draft.images.every(file => file instanceof Blob));
+
+// A successful request is not a committed transaction. Resolve only on transaction completion.
+const transaction = async (mode, action, options = {}) => {
+  const db = await initDB();
+  if (options.isCurrent && !options.isCurrent()) { db.close(); return false; }
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open(DB_NAME, DB_VERSION);
-
-    request.onerror = (event) => {
-      console.error('IndexedDB error:', event.target.error);
-      reject(event.target.error);
-    };
-
-    request.onsuccess = (event) => {
-      resolve(event.target.result);
-    };
-
-    request.onupgradeneeded = (event) => {
-      const db = event.target.result;
-      if (!db.objectStoreNames.contains(STORE_NAME)) {
-        const store = db.createObjectStore(STORE_NAME, { keyPath: 'draftId' });
-        store.createIndex('userId', 'userId', { unique: false });
-        store.createIndex('type', 'type', { unique: false });
-      }
-    };
+    let result = false;
+    let tx;
+    try {
+      tx = db.transaction(STORE_NAME, mode);
+      tx.oncomplete = () => { db.close(); resolve(result); };
+      tx.onabort = () => { db.close(); reject(tx.error || new DOMException('Draft transaction aborted', 'AbortError')); };
+      tx.onerror = () => { /* onabort reports failure after rollback. */ };
+      action(tx.objectStore(STORE_NAME), value => { result = value; }, () => !options.isCurrent || options.isCurrent());
+    } catch (error) { if (tx) tx.abort(); else db.close(); reject(error); }
   });
+};
+const owns = (draft, userId) => !!draft && !!userId && draft.userId === String(userId)
+  && typeof draft.draftId === 'string' && draft.draftId.startsWith(String(userId) + '_');
+
+const onSuccess = (request, callback) => {
+  request.onsuccess = () => {
+    try { callback(); } catch { request.transaction.abort(); }
+  };
+};
+
+
+const validSubmissionId = value => typeof value === 'string'
+  && /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(value);
+const submissionMetadata = (previous, draft) => {
+  const submissionIds = Object.create(null);
+  if (previous?.submissionIds && typeof previous.submissionIds === 'object') {
+    for (const [area, key] of Object.entries(previous.submissionIds)) {
+      if (validSubmissionId(key)) submissionIds[area] = key;
+    }
+  }
+  // Upgrade the first implementation/legacy row without changing its issued key.
+  if (validSubmissionId(previous?.submissionId)) {
+    const previousArea = String(previous.areaId || '');
+    if (!submissionIds[previousArea]) submissionIds[previousArea] = previous.submissionId;
+  }
+  const area = String(draft.areaId || '');
+  if (!submissionIds[area]) submissionIds[area] = validSubmissionId(draft.submissionId) ? draft.submissionId : crypto.randomUUID();
+  return { submissionId: submissionIds[area], submissionIds };
 };
 
 export const indexedDBService = {
-  // Save or update a draft
-  saveDraft: async (draftData) => {
-    try {
-      const db = await initDB();
-      return new Promise((resolve, reject) => {
-        const transaction = db.transaction([STORE_NAME], 'readwrite');
-        const store = transaction.objectStore(STORE_NAME);
-
-        const dataToSave = {
-          ...draftData,
-          updatedAt: new Date().toISOString()
-        };
-        
-        if (!dataToSave.createdAt) {
-          dataToSave.createdAt = dataToSave.updatedAt;
-        }
-
-        const request = store.put(dataToSave);
-
-        request.onsuccess = () => resolve(dataToSave);
-        request.onerror = () => reject(request.error);
-      });
-    } catch (error) {
-      console.error('Failed to save draft:', error);
-      throw error;
-    }
-  },
-
-  // Get a draft by ID
-  getDraft: async (draftId) => {
-    try {
-      const db = await initDB();
-      return new Promise((resolve, reject) => {
-        const transaction = db.transaction([STORE_NAME], 'readonly');
-        const store = transaction.objectStore(STORE_NAME);
-        const request = store.get(draftId);
-
-        request.onsuccess = () => resolve(request.result);
-        request.onerror = () => reject(request.error);
-      });
-    } catch (error) {
-      console.error('Failed to get draft:', error);
-      throw error;
-    }
-  },
-
-  // Get all drafts for a specific user
-  getDraftsByUser: async (userId) => {
-    try {
-      const db = await initDB();
-      return new Promise((resolve, reject) => {
-        const transaction = db.transaction([STORE_NAME], 'readonly');
-        const store = transaction.objectStore(STORE_NAME);
-        const index = store.index('userId');
-        const request = index.getAll(userId);
-
-        request.onsuccess = () => resolve(request.result || []);
-        request.onerror = () => reject(request.error);
-      });
-    } catch (error) {
-      console.error('Failed to get user drafts:', error);
-      throw error;
-    }
-  },
-  
-  // Get drafts by user and type
-  getDraftsByUserAndType: async (userId, type) => {
-    try {
-      const drafts = await indexedDBService.getDraftsByUser(userId);
-      return drafts.filter(draft => draft.type === type);
-    } catch (error) {
-      console.error('Failed to get user drafts by type:', error);
-      throw error;
-    }
-  },
-
-  // Delete a specific draft
-  deleteDraft: async (draftId) => {
-    try {
-      const db = await initDB();
-      return new Promise((resolve, reject) => {
-        const transaction = db.transaction([STORE_NAME], 'readwrite');
-        const store = transaction.objectStore(STORE_NAME);
-        const request = store.delete(draftId);
-
-        request.onsuccess = () => resolve();
-        request.onerror = () => reject(request.error);
-      });
-    } catch (error) {
-      console.error('Failed to delete draft:', error);
-      throw error;
-    }
-  },
-
-  // Clear all drafts for a user
-  clearUserDrafts: async (userId) => {
-    try {
-      const drafts = await indexedDBService.getDraftsByUser(userId);
-      const db = await initDB();
-      return new Promise((resolve, reject) => {
-        const transaction = db.transaction([STORE_NAME], 'readwrite');
-        const store = transaction.objectStore(STORE_NAME);
-        
-        drafts.forEach(draft => {
-          store.delete(draft.draftId);
-        });
-
-        transaction.oncomplete = () => resolve();
-        transaction.onerror = () => reject(transaction.error);
-      });
-    } catch (error) {
-      console.error('Failed to clear user drafts:', error);
-      throw error;
-    }
-  }
+  saveDraft: (draft, options = {}) => transaction('readwrite', (store, done, current) => {
+    if (!owns(draft, draft.userId)) throw new Error('Invalid draft owner');
+    const read = store.get(draft.draftId);
+    onSuccess(read, () => {
+      if (!current()) return;
+      const data = { ...draft, ...submissionMetadata(owns(read.result, draft.userId) ? read.result : null, draft),
+        revision: draft.revision || crypto.randomUUID(),
+        createdAt: read.result?.createdAt || draft.createdAt || new Date().toISOString(), updatedAt: new Date().toISOString() };
+      store.put(data); done(data);
+    });
+  }, options),
+  getDraft: (draftId, options = {}) => transaction('readonly', (store, done) => {
+    const read = store.get(draftId);
+    onSuccess(read, () => done(owns(read.result, options.userId) ? read.result : null));
+  }, options),
+  getDraftsByUser: (userId, options = {}) => transaction('readonly', (store, done) => {
+    if (!userId) { done([]); return; }
+    const read = store.index('userId').getAll(String(userId));
+    onSuccess(read, () => done((read.result || []).filter(draft => owns(draft, userId))));
+  }, options),
+  getDraftsByUserAndType: async (userId, type) => (await indexedDBService.getDraftsByUser(userId)).filter(draft => draft.type === type),
+  deleteDraft: (draftId, options = {}) => transaction('readwrite', (store, done, current) => {
+    const read = store.get(draftId);
+    onSuccess(read, () => {
+      if (!current() || !owns(read.result, options.userId)) return;
+      if (Object.hasOwn(options, 'revision') && draftRevision(read.result) !== options.revision) return;
+      store.delete(draftId); done(true);
+    });
+  }, options),
+  clearUserDrafts: (userId, options = {}) => transaction('readwrite', (store, done, current) => {
+    const read = store.index('userId').getAll(String(userId));
+    onSuccess(read, () => {
+      if (!current()) return;
+      for (const draft of read.result || []) {
+        if (owns(draft, userId) && (!options.snapshots || options.snapshots.some(item => item.draftId === draft.draftId && item.revision === draftRevision(draft)))) store.delete(draft.draftId);
+      }
+      done(true);
+    });
+  }, options),
 };
