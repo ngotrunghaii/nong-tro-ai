@@ -1,3 +1,4 @@
+import { adminQuery, adminIdValid, adminBodyValid, adminUserFields, publicAdminUser, publicAdminOwner, escapeAdminSearch, adminDay } from '../utils/adminValidation.js';
 import { feedbackBodyError, feedbackQuery, feedbackIdValid, publicFeedback, escapeFeedbackSearch } from '../utils/feedbackValidation.js';
 import User from '../models/User.js';
 import CultivationArea from '../models/CultivationArea.js';
@@ -26,9 +27,9 @@ export const getDashboardStats = async (req, res, next) => {
       User.countDocuments({ role: { $ne: 'admin' }, isActive: { $ne: false } }), // Active is true or undefined
       User.countDocuments({ role: { $ne: 'admin' }, isActive: false }),
       User.find({ role: { $ne: 'admin' } })
-        .sort({ createdAt: -1 })
+        .sort({ createdAt: -1, _id: -1 })
         .limit(5)
-        .select('-password'),
+        .select(adminUserFields),
       CultivationArea.countDocuments({}),
       Expense.countDocuments({}),
       Harvest.countDocuments({}),
@@ -47,7 +48,7 @@ export const getDashboardStats = async (req, res, next) => {
       harvests: totalHarvests,
       farmingLogs: totalFarmingLogs,
       diagnoses: totalDiagnoses,
-      recentUsers
+      recentUsers: recentUsers.map(publicAdminUser)
     }, 200);
 
   } catch (error) {
@@ -57,21 +58,17 @@ export const getDashboardStats = async (req, res, next) => {
 
 export const getUsers = async (req, res, next) => {
   try {
-    const page = parseInt(req.query.page) || 1;
-    const limit = parseInt(req.query.limit) || 10;
-    const search = req.query.search || '';
-    const status = req.query.status || '';
-    const role = req.query.role || '';
-    const sort = req.query.sort || '-createdAt';
-
+    const parsed = adminQuery(req.query, 'users');
+    if (parsed.error) return errorResponse(res, parsed.error, [], 400);
+    const { page, limit, search, status, role, sort } = parsed;
     const skip = (page - 1) * limit;
     const query = {};
 
     // Search by fullName or email
     if (search) {
       query.$or = [
-        { fullName: { $regex: search, $options: 'i' } },
-        { email: { $regex: search, $options: 'i' } }
+        { fullName: { $regex: escapeAdminSearch(search), $options: 'i' } },
+        { email: { $regex: escapeAdminSearch(search), $options: 'i' } }
       ];
     }
 
@@ -88,7 +85,7 @@ export const getUsers = async (req, res, next) => {
     }
 
     const [users, total] = await Promise.all([
-      User.find(query).select('-password').sort(sort).skip(skip).limit(limit).lean(),
+      User.find(query).select(adminUserFields).sort(sort).skip(skip).limit(limit).lean(),
       User.countDocuments(query)
     ]);
 
@@ -105,7 +102,7 @@ export const getUsers = async (req, res, next) => {
     });
 
     const enrichedUsers = users.map(u => ({
-      ...u,
+      ...publicAdminUser(u),
       cultivationAreaCount: countMap[u._id.toString()] || 0
     }));
 
@@ -115,7 +112,7 @@ export const getUsers = async (req, res, next) => {
         page,
         limit,
         total,
-        totalPages: Math.ceil(total / limit)
+        totalPages: Math.max(1, Math.ceil(total / limit))
       }
     }, 200);
   } catch (error) {
@@ -126,7 +123,8 @@ export const getUsers = async (req, res, next) => {
 export const getUserDetails = async (req, res, next) => {
   try {
     const userId = req.params.id;
-    const user = await User.findById(userId).select('-password').lean();
+    if (!adminIdValid(userId)) return errorResponse(res, 'ID khong hop le.', [], 400);
+    const user = await User.findById(userId).select(adminUserFields).lean();
 
     if (!user) {
       return errorResponse(res, 'Không tìm thấy người dùng', [], 404);
@@ -140,7 +138,7 @@ export const getUserDetails = async (req, res, next) => {
     ]);
 
     const userDetails = {
-      ...user,
+      ...publicAdminUser(user),
       stats: {
         cultivationAreas,
         expenses,
@@ -158,13 +156,15 @@ export const getUserDetails = async (req, res, next) => {
 export const updateUserStatus = async (req, res, next) => {
   try {
     const userId = req.params.id;
+    if (!adminIdValid(userId)) return errorResponse(res, 'ID khong hop le.', [], 400);
+    if (!adminBodyValid(req.body)) return errorResponse(res, 'Du lieu khong hop le.', [], 400);
     const { isActive } = req.body;
 
     if (typeof isActive !== 'boolean') {
       return errorResponse(res, 'Dữ liệu không hợp lệ. isActive phải là boolean.', [], 400);
     }
 
-    if (req.user._id.toString() === userId) {
+    if (req.user._id.toString() === userId.toLowerCase()) {
       return errorResponse(res, 'Bạn không thể khóa hoặc thay đổi trạng thái của chính mình.', [], 403);
     }
 
@@ -211,29 +211,25 @@ export const updateUserStatus = async (req, res, next) => {
 
 export const getCultivationAreas = async (req, res, next) => {
   try {
-    const page = parseInt(req.query.page) || 1;
-    const limit = parseInt(req.query.limit) || 10;
-    const search = req.query.search || '';
-    const status = req.query.status || '';
-    const cropType = req.query.cropType || '';
-    const ownerId = req.query.owner || '';
-    const sort = req.query.sort || '-createdAt';
-
+    const parsed = adminQuery(req.query, 'areas');
+    if (parsed.error) return errorResponse(res, parsed.error, [], 400);
+    const { page, limit, search, status, cropType, sort } = parsed;
+    const ownerId = parsed.owner || '';
     const skip = (page - 1) * limit;
     const query = {};
 
     if (search) {
       const matchingUsers = await User.find({
         $or: [
-          { fullName: { $regex: search, $options: 'i' } },
-          { email: { $regex: search, $options: 'i' } }
+          { fullName: { $regex: escapeAdminSearch(search), $options: 'i' } },
+          { email: { $regex: escapeAdminSearch(search), $options: 'i' } }
         ]
       }).select('_id');
       const userIds = matchingUsers.map(u => u._id);
 
       query.$or = [
-        { name: { $regex: search, $options: 'i' } },
-        { location: { $regex: search, $options: 'i' } },
+        { name: { $regex: escapeAdminSearch(search), $options: 'i' } },
+        { location: { $regex: escapeAdminSearch(search), $options: 'i' } },
         { user: { $in: userIds } }
       ];
     }
@@ -265,7 +261,7 @@ export const getCultivationAreas = async (req, res, next) => {
       createdAt: area.createdAt,
       updatedAt: area.updatedAt,
       status: area.status,
-      owner: area.user
+      owner: publicAdminOwner(area.user)
     }));
 
     return successResponse(res, 'Lấy danh sách khu canh tác thành công.', {
@@ -274,7 +270,7 @@ export const getCultivationAreas = async (req, res, next) => {
         page,
         limit,
         total,
-        totalPages: Math.ceil(total / limit)
+        totalPages: Math.max(1, Math.ceil(total / limit))
       }
     }, 200);
   } catch (error) {
@@ -285,6 +281,7 @@ export const getCultivationAreas = async (req, res, next) => {
 export const getCultivationAreaDetails = async (req, res, next) => {
   try {
     const areaId = req.params.id;
+    if (!adminIdValid(areaId)) return errorResponse(res, 'ID khong hop le.', [], 400);
     const area = await CultivationArea.findById(areaId)
       .populate('user', 'fullName email phone')
       .lean();
@@ -317,8 +314,9 @@ export const getCultivationAreaDetails = async (req, res, next) => {
 
     const areaDetails = {
       ...area,
+      user: undefined,
       description: area.note,
-      owner: area.user,
+      owner: publicAdminOwner(area.user, true),
       stats: {
         totalExpenseCount: expenseCount,
         totalExpenseAmount: expenseSum,
@@ -339,24 +337,18 @@ export const getCultivationAreaDetails = async (req, res, next) => {
 
 export const getActivities = async (req, res, next) => {
   try {
-    const page = parseInt(req.query.page) || 1;
-    const limit = parseInt(req.query.limit) || 20;
-    const search = req.query.search || '';
-    const action = req.query.action || '';
-    const actor = req.query.actor || '';
-    const dateFrom = req.query.dateFrom || '';
-    const dateTo = req.query.dateTo || '';
-    const sort = req.query.sort || '-createdAt';
-
+    const parsed = adminQuery(req.query, 'activities');
+    if (parsed.error) return errorResponse(res, parsed.error, [], 400);
+    const { page, limit, search, action, actor, dateFrom, dateTo, sort } = parsed;
     const skip = (page - 1) * limit;
     const query = {};
 
     if (search) {
       query.$or = [
-        { actorName: { $regex: search, $options: 'i' } },
-        { actorEmail: { $regex: search, $options: 'i' } },
-        { targetName: { $regex: search, $options: 'i' } },
-        { description: { $regex: search, $options: 'i' } }
+        { actorName: { $regex: escapeAdminSearch(search), $options: 'i' } },
+        { actorEmail: { $regex: escapeAdminSearch(search), $options: 'i' } },
+        { targetName: { $regex: escapeAdminSearch(search), $options: 'i' } },
+        { description: { $regex: escapeAdminSearch(search), $options: 'i' } }
       ];
     }
 
@@ -365,13 +357,8 @@ export const getActivities = async (req, res, next) => {
 
     if (dateFrom || dateTo) {
       query.createdAt = {};
-      if (dateFrom) query.createdAt.$gte = new Date(dateFrom);
-      // Ensure we include the whole day for dateTo
-      if (dateTo) {
-        const toDate = new Date(dateTo);
-        toDate.setHours(23, 59, 59, 999);
-        query.createdAt.$lte = toDate;
-      }
+      if (dateFrom) query.createdAt.$gte = adminDay(dateFrom);
+      if (dateTo) query.createdAt.$lte = adminDay(dateTo, true);
     }
 
     const [activities, total] = await Promise.all([
@@ -385,7 +372,7 @@ export const getActivities = async (req, res, next) => {
         page,
         limit,
         total,
-        totalPages: Math.ceil(total / limit)
+        totalPages: Math.max(1, Math.ceil(total / limit))
       }
     }, 200);
   } catch (error) {
@@ -396,6 +383,7 @@ export const getActivities = async (req, res, next) => {
 export const getActivityDetails = async (req, res, next) => {
   try {
     const activityId = req.params.id;
+    if (!adminIdValid(activityId)) return errorResponse(res, 'ID khong hop le.', [], 400);
     const activity = await ActivityLog.findById(activityId).lean();
 
     if (!activity) {

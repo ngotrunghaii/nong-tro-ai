@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import { useLedgerRequestScope } from '../../hooks/useLedgerRequestScope';
+import { useState, useEffect, useCallback } from 'react';
 import { 
   Users, Search, Filter, Eye, Lock, Unlock, 
   ChevronLeft, ChevronRight, X, AlertTriangle, Shield, CheckCircle, AlertCircle, UserCheck
@@ -8,120 +9,70 @@ import { useAuth } from '../../contexts/AuthContext';
 
 export default function AdminUsers() {
   const { user: currentUser } = useAuth();
+  const session = useLedgerRequestScope('admin-users');
   const [users, setUsers] = useState([]);
-  const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0, totalPages: 0 });
+  const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0, totalPages: 1 });
+  const [page, setPage] = useState(1);
+  const [refresh, setRefresh] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-
-  const [filters, setFilters] = useState({
-    search: '',
-    status: '',
-    role: ''
-  });
+  const [filters, setFilters] = useState({ search: '', status: '', role: '' });
   const [searchInput, setSearchInput] = useState('');
-
-  // Modal states
   const [selectedUser, setSelectedUser] = useState(null);
   const [detailsModalOpen, setDetailsModalOpen] = useState(false);
   const [userDetailsLoading, setUserDetailsLoading] = useState(false);
   const [userDetailsData, setUserDetailsData] = useState(null);
-
+  const [detailsError, setDetailsError] = useState('');
   const [confirmModalOpen, setConfirmModalOpen] = useState(false);
   const [actionUser, setActionUser] = useState(null);
-  const [actionType, setActionType] = useState(''); // 'lock' or 'unlock'
+  const [actionType, setActionType] = useState('');
   const [actionLoading, setActionLoading] = useState(false);
-
-  const fetchUsers = React.useCallback(async () => {
-    try {
-      const res = await adminService.getUsers({
-        page: pagination.page,
-        limit: pagination.limit,
-        search: filters.search,
-        status: filters.status,
-        role: filters.role
-      });
-      if (res.success) {
-        setUsers(res.data.users);
-        setPagination(res.data.pagination);
-      }
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
-    }
-  }, [pagination.page, pagination.limit, filters.search, filters.status, filters.role]);
-
-  useEffect(() => {
-    fetchUsers();
-  }, [fetchUsers]);
-
-  const handleSearch = (e) => {
-    e.preventDefault();
-    setLoading(true);
-    setError(null);
-    setFilters(prev => ({ ...prev, search: searchInput }));
-    setPagination(prev => ({ ...prev, page: 1 }));
-  };
-
-  const handleFilterChange = (key, value) => {
-    setLoading(true);
-    setError(null);
-    setFilters(prev => ({ ...prev, [key]: value }));
-    setPagination(prev => ({ ...prev, page: 1 }));
-  };
-
-  const handlePageChange = (newPage) => {
-    if (newPage >= 1 && newPage <= pagination.totalPages) {
-      setLoading(true);
-      setError(null);
-      setPagination(prev => ({ ...prev, page: newPage }));
-    }
-  };
-
-  const openDetails = async (user) => {
-    setSelectedUser(user);
-    setDetailsModalOpen(true);
-    setUserDetailsLoading(true);
+  const [actionError, setActionError] = useState('');
+  const [viewSession, setViewSession] = useState(session.key);
+  const scope = useLedgerRequestScope(JSON.stringify(['admin-users-list', page, filters, refresh]));
+  if (viewSession !== session.key) {
+    setViewSession(session.key); setUsers([]); setPagination({ page: 1, limit: 10, total: 0, totalPages: 1 });
+    setPage(1); setRefresh(0); setLoading(true); setError(null); setFilters({ search: '', status: '', role: '' }); setSearchInput('');
+    setSelectedUser(null); setDetailsModalOpen(false); setUserDetailsLoading(false); setUserDetailsData(null); setDetailsError('');
+    setConfirmModalOpen(false); setActionUser(null); setActionType(''); setActionLoading(false); setActionError('');
+  }
+  const fetchUsers = useCallback(() => {
+    const ticket = scope.begin('list');
+    return adminService.getUsers({ page, limit: 10, ...filters }).then(res => {
+      if (!scope.current(ticket)) return;
+      if (!res.success || !Array.isArray(res.data?.users) || !res.data.pagination) throw new Error('Invalid admin response');
+      setUsers(res.data.users); setPagination(res.data.pagination); setError(null);
+    }).catch(() => { if (scope.current(ticket)) setError('Kh\u00f4ng t\u1ea3i \u0111\u01b0\u1ee3c danh s\u00e1ch ng\u01b0\u1eddi d\u00f9ng.');
+    }).finally(() => { if (scope.current(ticket)) setLoading(false); });
+  }, [scope, page, filters]);
+  useEffect(() => { void fetchUsers(); }, [fetchUsers]);
+  const handleSearch = e => { e.preventDefault(); setLoading(true); setError(null); setFilters(prev => ({ ...prev, search: searchInput.trim() })); setPage(1); setRefresh(v => v + 1); };
+  const handleFilterChange = (key, value) => { setLoading(true); setError(null); setFilters(prev => ({ ...prev, [key]: value })); setPage(1); };
+  const handlePageChange = value => { if (value >= 1 && value <= pagination.totalPages) { setLoading(true); setError(null); setPage(value); } };
+  const openDetails = async user => {
+    const ticket = session.begin('detail');
+    setSelectedUser(user); setDetailsModalOpen(true); setUserDetailsLoading(true); setUserDetailsData(null); setDetailsError('');
     try {
       const res = await adminService.getUserDetails(user._id);
-      if (res.success) {
-        setUserDetailsData(res.data);
-      }
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setUserDetailsLoading(false);
-    }
+      if (!session.current(ticket)) return;
+      if (!res.success || !res.data?.stats) throw new Error('Invalid admin detail');
+      setUserDetailsData(res.data);
+    } catch { if (session.current(ticket)) setDetailsError('Kh\u00f4ng t\u1ea3i \u0111\u01b0\u1ee3c chi ti\u1ebft ng\u01b0\u1eddi d\u00f9ng.');
+    } finally { if (session.current(ticket)) setUserDetailsLoading(false); }
   };
-
-  const closeDetails = () => {
-    setDetailsModalOpen(false);
-    setSelectedUser(null);
-    setUserDetailsData(null);
-  };
-
-  const confirmAction = (user, type) => {
-    setActionUser(user);
-    setActionType(type);
-    setConfirmModalOpen(true);
-  };
-
+  const closeDetails = () => { session.begin('detail'); setDetailsModalOpen(false); setSelectedUser(null); setUserDetailsData(null); setDetailsError(''); };
+  const confirmAction = (user, type) => { setActionUser(user); setActionType(type); setActionError(''); setConfirmModalOpen(true); };
   const executeAction = async () => {
     if (!actionUser) return;
+    const ticket = session.claim('action'); if (!ticket) return;
+    setActionLoading(true); setActionError('');
     try {
-      setActionLoading(true);
-      const newStatus = actionType === 'unlock';
-      const res = await adminService.updateUserStatus(actionUser._id, newStatus);
-      if (res.success) {
-        // Update local state
-        setUsers(users.map(u => u._id === actionUser._id ? { ...u, isActive: res.data.isActive } : u));
-        setConfirmModalOpen(false);
-      }
-    } catch (err) {
-      alert(err.message);
-    } finally {
-      setActionLoading(false);
-    }
+      const res = await adminService.updateUserStatus(actionUser._id, actionType === 'unlock');
+      if (!session.current(ticket)) return;
+      if (!res.success || String(res.data?.id) !== String(actionUser._id)) throw new Error('Invalid status result');
+      setConfirmModalOpen(false); setActionUser(null); setLoading(true); setRefresh(value => value + 1);
+    } catch { if (session.current(ticket)) setActionError('Ch\u01b0a x\u00e1c nh\u1eadn c\u1eadp nh\u1eadt. Vui l\u00f2ng t\u1ea3i l\u1ea1i \u0111\u1ec3 ki\u1ec3m tra ho\u1eb7c th\u1eed l\u1ea1i.');
+    } finally { if (session.current(ticket)) { setActionLoading(false); session.release(ticket); } }
   };
 
   return (
@@ -132,7 +83,7 @@ export default function AdminUsers() {
           <Users className="mr-2 text-emerald-600" />
           Quản lý người dùng
         </h1>
-        <p className="text-slate-500 mt-1">Quản lý tài khoản nông dân và phân quyền hệ thống.</p>
+        <p className="text-slate-500 mt-1">Quản lý tài khoản và trạng thái hoạt động.</p>
       </div>
 
       {/* Filters & Search */}
@@ -182,7 +133,7 @@ export default function AdminUsers() {
         {error ? (
           <div className="p-8 text-center text-red-500">
             <AlertCircle className="mx-auto mb-2" size={32} />
-            <p>{error}</p>
+            <p>{error}</p><button type="button" onClick={() => { setLoading(true); void fetchUsers(); }}>Thử lại</button>
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -312,7 +263,7 @@ export default function AdminUsers() {
             <div className="p-6 overflow-y-auto">
               {userDetailsLoading ? (
                 <div className="flex justify-center p-8 text-slate-500">Đang tải dữ liệu...</div>
-              ) : userDetailsData ? (
+              ) : detailsError ? (<div role="alert">{detailsError}<button type="button" onClick={() => openDetails(selectedUser)}>Thử lại</button></div>) : userDetailsData ? (
                 <div className="space-y-6">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="bg-slate-50 p-4 rounded-lg">
@@ -382,7 +333,7 @@ export default function AdminUsers() {
                 Xác nhận {actionType === 'lock' ? 'khóa' : 'mở khóa'}
               </h2>
             </div>
-            <div className="p-6">
+            <div className="p-6">{actionError && <p role="alert" className="text-red-600">{actionError}</p>}
               <p className="text-slate-700">
                 Bạn có chắc chắn muốn {actionType === 'lock' ? 'khóa' : 'mở khóa'} tài khoản <strong className="break-all">{actionUser.fullName}</strong> (<span className="break-all">{actionUser.email}</span>)?
               </p>

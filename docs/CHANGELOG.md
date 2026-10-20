@@ -1,3 +1,9 @@
+## [2026-10-20] - Kiểm chứng Quản trị
+
+- Phạm vi: bốn trang AdminDashboard/AdminUsers/AdminCultivationAreas/AdminActivities, các hàm quản trị ngoài Phản hồi trong adminController và adminValidation. Không đổi shared Auth, model, router, dependency hay ba hàm Phản hồi.
+- Sửa DTO bảo mật, query/ID validation, regex literal, sort ổn định và ngày lọc UTC+7. Giữ phạm vi thống kê cũ; không thêm đổi quyền hay sửa nhật ký.
+- Sửa response muộn, modal A/B, unmount/đổi phiên và PATCH lặp; có thử lại với lỗi công khai. Giữ runtime FAIL và tách lỗi đồng bộ harness khỏi lỗi ứng dụng. Giới hạn JWT sau mở khóa ghi rõ tại API_SPEC 3.11.
+
 ## [2026-10-20] - Kiểm chứng và sửa Hướng dẫn/Phản hồi trong bản cách ly
 
 - Phạm vi ứng dụng: feedbackController, ba hàm Feedback trong adminController, feedbackValidation, HelpPage, AdminFeedback và FeedbackDetail. Giữ model, router/limiter, shared Auth và dependency hiện có.

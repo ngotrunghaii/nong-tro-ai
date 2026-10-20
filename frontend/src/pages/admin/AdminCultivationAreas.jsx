@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import { useLedgerRequestScope } from '../../hooks/useLedgerRequestScope';
+import { useState, useEffect, useCallback } from 'react';
 import { 
   Map, Search, Filter, Eye, ChevronLeft, ChevronRight, X, AlertCircle
 } from 'lucide-react';
@@ -32,96 +33,59 @@ const STAGE_LABELS = {
 };
 
 export default function AdminCultivationAreas() {
+  const session = useLedgerRequestScope('admin-areas');
+  const [viewSession, setViewSession] = useState(session.key);
+  const [page, setPage] = useState(1);
   const [areas, setAreas] = useState([]);
-  const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0, totalPages: 0 });
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-
-  const [filters, setFilters] = useState({
-    search: '',
-    status: '',
-    cropType: ''
-  });
+  const [error, setError] = useState('');
+  const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0, totalPages: 1 });
+  const [filters, setFilters] = useState({ search: '', status: '', cropType: '' });
   const [searchInput, setSearchInput] = useState('');
-
-  // Modal states
   const [selectedArea, setSelectedArea] = useState(null);
-  const [detailsModalOpen, setDetailsModalOpen] = useState(false);
-  const [areaDetailsLoading, setAreaDetailsLoading] = useState(false);
   const [areaDetailsData, setAreaDetailsData] = useState(null);
-
+  const [areaDetailsLoading, setAreaDetailsLoading] = useState(false);
+  const [detailsError, setDetailsError] = useState('');
+  const [detailsModalOpen, setDetailsModalOpen] = useState(false);
+  const scope = useLedgerRequestScope(JSON.stringify(['admin-areas-list', page, filters]));
+  if (viewSession !== session.key) {
+    setViewSession(session.key); setAreas([]); setPage(1); setLoading(true); setError(''); setFilters({ search: '', status: '', cropType: '' }); setSearchInput('');
+    setPagination({ page: 1, limit: 10, total: 0, totalPages: 1 }); setSelectedArea(null); setAreaDetailsData(null); setAreaDetailsLoading(false); setDetailsError('');
+    setDetailsModalOpen(false);
+  }
   useEffect(() => {
+    const ticket = session.capture();
     const timer = setTimeout(() => {
-      if (searchInput !== filters.search) {
-        setFilters(prev => ({ ...prev, search: searchInput }));
-        setPagination(prev => ({ ...prev, page: 1 }));
-      }
+      if (session.current(ticket) && searchInput !== filters.search) { setLoading(true); setFilters(prev => ({ ...prev, search: searchInput })); setPage(1); }
     }, 500);
     return () => clearTimeout(timer);
-  }, [searchInput]);
-
-  async function fetchAreas() {
-    try {
-      setLoading(true);
-      setError(null);
-      const res = await adminService.getCultivationAreas({
-        page: pagination.page,
-        limit: pagination.limit,
-        search: filters.search,
-        status: filters.status,
-        cropType: filters.cropType
-      });
-      if (res.success) {
-        setAreas(res.data.cultivationAreas);
-        setPagination(res.data.pagination);
-      }
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  useEffect(() => {
-    fetchAreas();
-  }, [filters.search, filters.status, filters.cropType, pagination.page]);
-
-  const handleSearch = (e) => {
-    e.preventDefault();
-  };
-
-  const handleFilterChange = (key, value) => {
-    setFilters(prev => ({ ...prev, [key]: value }));
-    setPagination(prev => ({ ...prev, page: 1 }));
-  };
-
-  const handlePageChange = (newPage) => {
-    if (newPage >= 1 && newPage <= pagination.totalPages) {
-      setPagination(prev => ({ ...prev, page: newPage }));
-    }
-  };
-
-  const openDetails = async (area) => {
-    setSelectedArea(area);
+  }, [searchInput, filters.search, session]);
+  const fetchAreas = useCallback(() => {
+    const ticket = scope.begin('list');
+    return adminService.getCultivationAreas({ page, limit: 10, ...filters }).then(res => {
+      if (!scope.current(ticket)) return;
+      if (!res.success || !Array.isArray(res.data?.cultivationAreas) || !res.data.pagination) throw new Error('Invalid admin list');
+      setAreas(res.data.cultivationAreas); setPagination(res.data.pagination); setError('');
+    }).catch(() => { if (scope.current(ticket)) setError('Kh\u00f4ng t\u1ea3i \u0111\u01b0\u1ee3c d\u1eef li\u1ec7u qu\u1ea3n tr\u1ecb.');
+    }).finally(() => { if (scope.current(ticket)) setLoading(false); });
+  }, [scope, page, filters]);
+  useEffect(() => { void fetchAreas(); }, [fetchAreas]);
+  const handleSearch = e => { e.preventDefault(); };
+  const handleFilterChange = (key, value) => { setLoading(true); setFilters(prev => ({ ...prev, [key]: value })); setPage(1); };
+  const handlePageChange = value => { if (value >= 1 && value <= pagination.totalPages) { setLoading(true); setPage(value); } };
+  const openDetails = async area => {
+    const ticket = session.begin('detail');
+    setSelectedArea(area); setAreaDetailsData(null); setAreaDetailsLoading(true); setDetailsError('');
     setDetailsModalOpen(true);
-    setAreaDetailsLoading(true);
     try {
       const res = await adminService.getCultivationAreaDetails(area._id);
-      if (res.success) {
-        setAreaDetailsData(res.data);
-      }
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setAreaDetailsLoading(false);
-    }
+      if (!session.current(ticket)) return;
+      if (!res.success || !res.data) throw new Error('Invalid admin detail');
+      setAreaDetailsData(res.data);
+    } catch { if (session.current(ticket)) setDetailsError('Kh\u00f4ng t\u1ea3i \u0111\u01b0\u1ee3c chi ti\u1ebft.');
+    } finally { if (session.current(ticket)) setAreaDetailsLoading(false); }
   };
-
-  const closeDetails = () => {
-    setDetailsModalOpen(false);
-    setSelectedArea(null);
-    setAreaDetailsData(null);
-  };
+  const closeDetails = () => { session.begin('detail'); setSelectedArea(null); setAreaDetailsData(null); setDetailsError(''); setDetailsModalOpen(false); };
 
   return (
     <div className="p-6 max-w-7xl mx-auto space-y-6">
@@ -181,7 +145,7 @@ export default function AdminCultivationAreas() {
       {error && (
         <div className="bg-red-50 text-red-600 p-4 rounded-lg flex items-center">
           <AlertCircle className="mr-2" size={20} />
-          {error}
+          {error}<button type="button" onClick={() => { setLoading(true); void fetchAreas(); }}>Thử lại</button>
         </div>
       )}
 
@@ -329,7 +293,7 @@ export default function AdminCultivationAreas() {
                 <div className="flex justify-center items-center h-40">
                   <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-emerald-500"></div>
                 </div>
-              ) : areaDetailsData ? (
+              ) : detailsError ? (<div role="alert">{detailsError}<button type="button" onClick={() => openDetails(selectedArea)}>Thử lại</button></div>) : areaDetailsData ? (
                 <div className="space-y-6">
                   {/* Basic Info */}
                   <div className="bg-slate-50 rounded-xl p-5 border border-slate-100">

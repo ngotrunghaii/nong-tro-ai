@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react';
+import { useLedgerRequestScope } from '../../hooks/useLedgerRequestScope';
+import { useState, useEffect, useCallback } from 'react';
 import { adminService } from '../../services/adminService';
 
 // We can define the constants inline since it's only used here or create a separate file. 
@@ -19,101 +20,56 @@ const ACTION_COLORS_MAP = {
 };
 
 export default function AdminActivities() {
+  const session = useLedgerRequestScope('admin-activities');
+  const [viewSession, setViewSession] = useState(session.key);
+  const [page, setPage] = useState(1);
   const [activities, setActivities] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [pagination, setPagination] = useState({ page: 1, limit: 20, totalPages: 1 });
-  const [filters, setFilters] = useState({
-    search: '',
-    action: '',
-    dateFrom: '',
-    dateTo: '',
-  });
+  const [pagination, setPagination] = useState({ page: 1, limit: 20, total: 0, totalPages: 1 });
+  const [filters, setFilters] = useState({ search: '', action: '', dateFrom: '', dateTo: '' });
   const [searchInput, setSearchInput] = useState('');
-
   const [selectedActivityId, setSelectedActivityId] = useState(null);
   const [activityDetails, setActivityDetails] = useState(null);
   const [detailsLoading, setDetailsLoading] = useState(false);
   const [detailsError, setDetailsError] = useState('');
-
-  // Debounce search
+  const scope = useLedgerRequestScope(JSON.stringify(['admin-activities-list', page, filters]));
+  if (viewSession !== session.key) {
+    setViewSession(session.key); setActivities([]); setPage(1); setLoading(true); setError(''); setFilters({ search: '', action: '', dateFrom: '', dateTo: '' }); setSearchInput('');
+    setPagination({ page: 1, limit: 20, total: 0, totalPages: 1 }); setSelectedActivityId(null); setActivityDetails(null); setDetailsLoading(false); setDetailsError('');
+  }
   useEffect(() => {
+    const ticket = session.capture();
     const timer = setTimeout(() => {
-      if (searchInput !== filters.search) {
-        setFilters(prev => ({ ...prev, search: searchInput }));
-        setPagination(prev => ({ ...prev, page: 1 }));
-      }
+      if (session.current(ticket) && searchInput !== filters.search) { setLoading(true); setFilters(prev => ({ ...prev, search: searchInput })); setPage(1); }
     }, 500);
     return () => clearTimeout(timer);
-  }, [searchInput]);
-
-  useEffect(() => {
-    fetchActivities();
-  }, [filters.search, filters.action, filters.dateFrom, filters.dateTo, pagination.page]);
-
-  const fetchActivities = async () => {
+  }, [searchInput, filters.search, session]);
+  const fetchActivities = useCallback(() => {
+    const ticket = scope.begin('list');
+    return adminService.getActivities({ page, limit: 20, ...filters }).then(res => {
+      if (!scope.current(ticket)) return;
+      if (!res.success || !Array.isArray(res.data?.activities) || !res.data.pagination) throw new Error('Invalid admin list');
+      setActivities(res.data.activities); setPagination(res.data.pagination); setError('');
+    }).catch(() => { if (scope.current(ticket)) setError('Kh\u00f4ng t\u1ea3i \u0111\u01b0\u1ee3c d\u1eef li\u1ec7u qu\u1ea3n tr\u1ecb.');
+    }).finally(() => { if (scope.current(ticket)) setLoading(false); });
+  }, [scope, page, filters]);
+  useEffect(() => { void fetchActivities(); }, [fetchActivities]);
+  const handleFilterChange = (key, value) => { setLoading(true); setFilters(prev => ({ ...prev, [key]: value })); setPage(1); };
+  const handlePageChange = value => { if (value >= 1 && value <= pagination.totalPages) { setLoading(true); setPage(value); } };
+  const fetchActivityDetails = async id => {
+    const ticket = session.begin('detail');
+    setSelectedActivityId(id); setActivityDetails(null); setDetailsLoading(true); setDetailsError('');
     try {
-      setLoading(true);
-      setError('');
-      const params = {
-        page: pagination.page,
-        limit: pagination.limit,
-        search: filters.search,
-        action: filters.action,
-        dateFrom: filters.dateFrom,
-        dateTo: filters.dateTo,
-      };
-      const response = await adminService.getActivities(params);
-      if (response.success) {
-        setActivities(response.data.activities);
-        setPagination(response.data.pagination);
-      } else {
-        setError(response.message || 'Lỗi khi tải dữ liệu');
-      }
-    } catch (err) {
-      setError(err.message || 'Không thể kết nối đến server');
-    } finally {
-      setLoading(false);
-    }
+      const res = await adminService.getActivityDetails(id);
+      if (!session.current(ticket)) return;
+      if (!res.success || !res.data) throw new Error('Invalid admin detail');
+      setActivityDetails(res.data);
+    } catch { if (session.current(ticket)) setDetailsError('Kh\u00f4ng t\u1ea3i \u0111\u01b0\u1ee3c chi ti\u1ebft.');
+    } finally { if (session.current(ticket)) setDetailsLoading(false); }
   };
-
-  const fetchActivityDetails = async (id) => {
-    try {
-      setDetailsLoading(true);
-      setDetailsError('');
-      const response = await adminService.getActivityDetails(id);
-      if (response.success) {
-        setActivityDetails(response.data);
-      } else {
-        setDetailsError(response.message || 'Lỗi khi tải chi tiết');
-      }
-    } catch (err) {
-      setDetailsError(err.message || 'Không thể kết nối đến server');
-    } finally {
-      setDetailsLoading(false);
-    }
-  };
-
-  const handleFilterChange = (key, value) => {
-    setFilters(prev => ({ ...prev, [key]: value }));
-    setPagination(prev => ({ ...prev, page: 1 }));
-  };
-
-  const handlePageChange = (newPage) => {
-    if (newPage >= 1 && newPage <= pagination.totalPages) {
-      setPagination(prev => ({ ...prev, page: newPage }));
-    }
-  };
-
-  const openDetails = (id) => {
-    setSelectedActivityId(id);
-    fetchActivityDetails(id);
-  };
-
-  const closeDetails = () => {
-    setSelectedActivityId(null);
-    setActivityDetails(null);
-  };
+  const openDetails = id => { void fetchActivityDetails(id); };
+  const closeDetails = () => { session.begin('detail'); setSelectedActivityId(null); setActivityDetails(null); setDetailsError('');  };
 
   return (
     <div className="p-6 max-w-7xl mx-auto">
@@ -123,7 +79,7 @@ export default function AdminActivities() {
           <p className="text-slate-500 text-sm mt-1">Theo dõi các thao tác quản trị quan trọng</p>
         </div>
         <button
-          onClick={fetchActivities}
+          onClick={() => { setLoading(true); void fetchActivities(); }}
           className="flex items-center gap-2 px-4 py-2 bg-white border border-slate-200 rounded-lg text-slate-600 hover:bg-slate-50 hover:text-emerald-600 transition-colors shadow-sm"
         >
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -202,7 +158,7 @@ export default function AdminActivities() {
                 </tr>
               ) : error ? (
                 <tr>
-                  <td colSpan="6" className="px-6 py-8 text-center text-red-500">{error}</td>
+                  <td colSpan="6" className="px-6 py-8 text-center text-red-500">{error}<button type="button" onClick={() => { setLoading(true); void fetchActivities(); }}>Thử lại</button></td>
                 </tr>
               ) : activities.length === 0 ? (
                 <tr>
@@ -297,7 +253,7 @@ export default function AdminActivities() {
                   <div className="w-8 h-8 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin"></div>
                 </div>
               ) : detailsError ? (
-                <div className="text-center py-8 text-red-500 bg-red-50 rounded-lg">{detailsError}</div>
+                <div className="text-center py-8 text-red-500 bg-red-50 rounded-lg">{detailsError}<button type="button" onClick={() => fetchActivityDetails(selectedActivityId)}>Thử lại</button></div>
               ) : activityDetails ? (
                 <div className="space-y-6">
                   {/* Action Info */}

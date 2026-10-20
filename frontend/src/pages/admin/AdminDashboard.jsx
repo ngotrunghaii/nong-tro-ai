@@ -1,35 +1,25 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { adminService } from '../../services/adminService';
 import { Users, UserCheck, UserX, Map, Activity, Wallet, Tractor } from 'lucide-react';
-import { useAuth } from '../../contexts/AuthContext';
+import { useLedgerRequestScope } from '../../hooks/useLedgerRequestScope';
 
 export default function AdminDashboard() {
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const { logout } = useAuth();
-
-  useEffect(() => {
-    const fetchStats = async () => {
-      try {
-        setLoading(true);
-        const response = await adminService.getDashboardStats();
-        if (response.success) {
-          setStats(response.data);
-        } else {
-          setError(response.message || 'Lỗi lấy dữ liệu');
-        }
-      } catch (err) {
-        setError(err.message || 'Lỗi khi tải dữ liệu');
-        if (err.message.includes('401') || err.message.includes('403')) {
-          logout();
-        }
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchStats();
-  }, [logout]);
+  const scope = useLedgerRequestScope('admin-dashboard');
+  const [viewSession, setViewSession] = useState(scope.key);
+  if (viewSession !== scope.key) { setViewSession(scope.key); setStats(null); setLoading(true); setError(null); }
+  const fetchStats = useCallback(() => {
+    const ticket = scope.begin('stats');
+    return adminService.getDashboardStats().then(res => {
+      if (!scope.current(ticket)) return;
+      if (!res.success || !res.data?.users || !Array.isArray(res.data.recentUsers)) throw new Error('Invalid admin dashboard');
+      setStats(res.data); setError(null);
+    }).catch(() => { if (scope.current(ticket)) setError('Kh\u00f4ng t\u1ea3i \u0111\u01b0\u1ee3c t\u1ed5ng quan qu\u1ea3n tr\u1ecb.');
+    }).finally(() => { if (scope.current(ticket)) setLoading(false); });
+  }, [scope]);
+  useEffect(() => { void fetchStats(); }, [fetchStats]);
 
   if (loading) {
     return (
@@ -43,7 +33,7 @@ export default function AdminDashboard() {
   if (error) {
     return (
       <div className="bg-red-50 border border-red-200 text-red-600 p-4 rounded-lg flex items-center">
-        <span className="font-semibold">{error}</span>
+        <span className="font-semibold">{error}</span><button type="button" onClick={() => { setLoading(true); void fetchStats(); }}>Thử lại</button>
       </div>
     );
   }
