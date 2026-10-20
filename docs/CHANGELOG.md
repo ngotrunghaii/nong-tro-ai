@@ -1,3 +1,11 @@
+## [2026-10-20] - Kiểm chứng và sửa Chatbot
+
+- Phạm vi: chatbotController, chatbotService và FloatingChatbot; tái sử dụng guard/DB QA/Vite/Chromium. Bổ sung chat limiter/router riêng; giữ shared Auth, model manager, dependency và chức năng khác.
+- Sửa history sai kiểu, output AI rỗng/sai kiểu trả 200, log raw status, thiếu deadline; giữ giới hạn 2000/10 tin/1000 token ; bổ sung limiter theo yêu cầu bàn giao: 20/phút/user, concurrency1/user và 8/process, cấu hình/giới hạn tại API_SPEC3.12.
+- Guard mounted/sequence/phiên, khóa gửi đồng bộ, reset/đóng/đổi phiên và retry không nhân context lỗi; chặn ảnh ngoài tự tải và URL nguy hiểm. Giữ các lượt FAIL, phân biệt lỗi harness với ứng dụng. Hợp đồng/giới hạn tại API_SPEC 3.12; không tuyên bố chất lượng tư vấn AI từ mock.
+
+- Hủy SDK list/generate và backoff khi disconnect/deadline; discovery một trang tối đa20 model, chọn tối đa3, tắt retry ngầm SDK. Giữ slot cho operation chưa settle; UI abort Axios. Không cam kết dừng tính phí phía Gemini; chưa bảo đảm quota chung nhiều worker.
+
 ## [2026-10-20] - Kiểm chứng Quản trị
 
 - Phạm vi: bốn trang AdminDashboard/AdminUsers/AdminCultivationAreas/AdminActivities, các hàm quản trị ngoài Phản hồi trong adminController và adminValidation. Không đổi shared Auth, model, router, dependency hay ba hàm Phản hồi.

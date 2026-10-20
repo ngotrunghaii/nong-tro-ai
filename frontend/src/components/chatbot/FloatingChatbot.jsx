@@ -1,4 +1,5 @@
-import { useState, useRef, useEffect, useCallback } from 'react';
+import { useLedgerRequestScope } from '../../hooks/useLedgerRequestScope';
+import { useState, useRef, useEffect, useLayoutEffect, useCallback } from 'react';
 import { X, Send, RotateCcw, RefreshCw } from 'lucide-react';
 import botAvatar from '../../assets/chatbot/nongtro-ai-assistant.webp';
 import apiClient from '../../services/apiClient';
@@ -16,13 +17,16 @@ const SUGGESTIONS = [
   { label: "🌾 Thêm khu canh tác", path: "/cultivation-areas/create" },
   { label: "📝 Ghi nhật ký", path: "/farming-logs" },
   { label: "🔍 Chẩn đoán bệnh", path: "/diagnosis" },
-  { label: "🌦️ Hỏi thời tiết", action: "Thời tiết hôm nay thế nào và cần lưu ý gì khi canh tác?" },
+  { label: "🌦️ Hỏi thời tiết", action: "Hướng dẫn tôi xem thời tiết của khu canh tác trong hệ thống." },
   { label: "📊 Xem báo cáo", path: "/reports" }
 ];
 
 // ─── Bảng message thân thiện theo loại lỗi ──────────────────────────────────
 
 const AI_ERROR_MESSAGES = {
+  CHAT_RATE_LIMIT: 'Bạn đã đạt giới hạn gửi chat. Vui lòng thử lại sau.',
+  CHAT_BUSY: 'Chat đang xử lý yêu cầu. Vui lòng thử lại sau.',
+  AI_INVALID_RESPONSE: 'Phản hồi AI không hợp lệ. Vui lòng thử lại.',
   NO_API_KEY: '⚠️ Dịch vụ AI chưa được cấu hình. Vui lòng liên hệ quản trị viên.',
   AI_RATE_LIMIT: '⏳ Trợ lý AI đang đạt giới hạn sử dụng. Vui lòng thử lại sau vài phút.',
   AI_UNAVAILABLE: '🔄 Trợ lý AI hiện đang quá tải, vui lòng thử lại sau.',
@@ -31,32 +35,19 @@ const AI_ERROR_MESSAGES = {
 };
 
 // Các code lỗi cho phép hiển thị nút "Thử lại"
-const RETRYABLE_CODES = new Set(['AI_UNAVAILABLE', 'AI_TIMEOUT', 'AI_RATE_LIMIT']);
+const RETRYABLE_CODES = new Set(['CHAT_RATE_LIMIT', 'CHAT_BUSY', 'AI_UNAVAILABLE', 'AI_TIMEOUT', 'AI_RATE_LIMIT', 'AI_INVALID_RESPONSE', 'INTERNAL_ERROR']);
 
 /**
  * Lấy thông tin lỗi từ axios error:
  * - ưu tiên code từ backend response
  * - fallback vào message sẵn có
  */
-const resolveErrorInfo = (error) => {
-  const responseData = error?.response?.data;
-  const code = responseData?.code || '';
-  const backendMessage = responseData?.message || '';
-
-  if (code && AI_ERROR_MESSAGES[code]) {
-    return { code, message: AI_ERROR_MESSAGES[code], canRetry: RETRYABLE_CODES.has(code) };
-  }
-  if (error?.response?.status === 401) {
-    return { code: 'AUTH_ERROR', message: '⛔ Bạn cần đăng nhập để sử dụng trợ lý AI.', canRetry: false };
-  }
-  if (backendMessage) {
-    return { code: code || 'UNKNOWN', message: backendMessage, canRetry: false };
-  }
-  return {
-    code: 'NETWORK_ERROR',
-    message: '📶 Không thể kết nối đến server. Vui lòng kiểm tra mạng và thử lại.',
-    canRetry: true,
-  };
+const resolveErrorInfo = error => {
+  const code = error?.response?.data?.code;
+  if (typeof code === 'string' && Object.hasOwn(AI_ERROR_MESSAGES, code)) return { code, message: AI_ERROR_MESSAGES[code], canRetry: RETRYABLE_CODES.has(code) };
+  if (error?.response?.status === 401) return { code: 'AUTH_ERROR', message: 'Bạn cần đăng nhập để sử dụng trợ lý AI.', canRetry: false };
+  if (error?.code === 'ECONNABORTED' || error?.code === 'ETIMEDOUT') return { code: 'AI_TIMEOUT', message: AI_ERROR_MESSAGES.AI_TIMEOUT, canRetry: true };
+  return { code: 'NETWORK_ERROR', message: 'Chưa nhận được câu trả lời. Vui lòng kiểm tra kết nối và thử lại.', canRetry: true };
 };
 
 export default function FloatingChatbot() {
@@ -68,6 +59,18 @@ export default function FloatingChatbot() {
   const messagesEndRef = useRef(null);
   const navigate = useNavigate();
 
+  const scope = useLedgerRequestScope('floating-chatbot');
+  const [viewSession, setViewSession] = useState(scope.key);
+  const [inputError, setInputError] = useState('');
+  const messageId = useRef(1);
+  const activeRequest = useRef(null);
+  useLayoutEffect(() => () => {
+    activeRequest.current?.abort();
+    activeRequest.current = null;
+  }, [scope.key]);
+  if (viewSession !== scope.key) {
+    setViewSession(scope.key); setIsOpen(false); setMessages([INITIAL_MESSAGE]); setInputValue(''); setIsTyping(false); setInputError('');
+  }
   // Khóa cuộn màn hình phía dưới khi chatbot mở trên mobile
   useEffect(() => {
     if (isOpen && window.innerWidth < 768) {
@@ -90,62 +93,37 @@ export default function FloatingChatbot() {
   }, [messages, isOpen, isTyping]);
 
 
-  const handleSend = useCallback(async (text = inputValue) => {
-    const trimmed = text.trim();
-    if (!trimmed || isTyping) return;
-
-    const userMsg = { id: Date.now(), text: trimmed, isBot: false };
-    setMessages(prev => [...prev, userMsg]);
-    setInputValue('');
-    setIsTyping(true);
-
-    // Build history — bỏ welcome message và error message để tiết kiệm token
-    const history = messages
-      .filter(m => m.id !== 1 && !m.isError)
-      .map(m => ({ role: m.isBot ? 'assistant' : 'user', content: m.text }));
-
+  const handleSend = useCallback(async (text = inputValue, retryOf = null) => {
+    if (typeof text !== 'string' || !text.trim()) return;
+    if (text.length > 2000) { setInputError('Tối đa 2000 ký tự.'); return; }
+    const ticket = scope.claim('send'); if (!ticket) return;
+    const abort = new AbortController(); activeRequest.current = abort;
+    const trimmed = text.trim(), userId = ++messageId.current;
+    const history = messages.filter(m => m.id !== 1 && m.id !== retryOf && !m.isError && !m.failed).map(m => ({ role: m.isBot ? 'assistant' : 'user', content: m.text })).slice(-10);
+    setMessages(prev => [...prev.filter(m => m.id !== retryOf && m.retryUserId !== retryOf), { id: userId, text: trimmed, isBot: false }]);
+    setInputValue(''); setInputError(''); setIsTyping(true);
     try {
-      const response = await apiClient.post('/chatbot/ask', {
-        message: trimmed,
-        history: history.slice(-10),
-      });
-
-      if (response.data?.success) {
-        const botMsg = { id: Date.now() + 1, text: response.data.data.reply, isBot: true };
-        setMessages(prev => [...prev, botMsg]);
-      } else {
-        throw new Error(response.data?.message || 'Lỗi không xác định từ server.');
-      }
+      const response = await apiClient.post('/chatbot/ask', { message: trimmed, history }, { timeout: 35000, signal: abort.signal });
+      if (!scope.current(ticket)) return;
+      const reply = response.data?.data?.reply;
+      if (!response.data?.success || typeof reply !== 'string' || !reply.trim()) throw new Error('Invalid chatbot response');
+      const replyId = ++messageId.current;
+      setMessages(prev => [...prev, { id: replyId, text: reply, isBot: true }]);
     } catch (error) {
-      console.error('[Chatbot] API error code:', error?.response?.data?.code, error?.response?.status);
-      const { message: errMessage, canRetry } = resolveErrorInfo(error);
-      const errorMsg = {
-        id: Date.now() + 1,
-        text: errMessage,
-        isBot: true,
-        isError: true,
-        canRetry,
-        retryText: trimmed, // lưu lại để retry
-      };
-      setMessages(prev => [...prev, errorMsg]);
+      if (!scope.current(ticket)) return;
+      const info = resolveErrorInfo(error), errorId = ++messageId.current;
+      setMessages(prev => [...prev.map(m => m.id === userId ? { ...m, failed: true } : m), { id: errorId, text: info.message, isBot: true, isError: true, canRetry: info.canRetry, retryText: trimmed, retryUserId: userId }]);
     } finally {
-      setIsTyping(false);
+      if (activeRequest.current === abort) activeRequest.current = null;
+      if (scope.current(ticket)) { setIsTyping(false); scope.release(ticket); }
     }
-  }, [inputValue, isTyping, messages]);
-
-  const handleSuggestionClick = (sug) => {
-    if (sug.path) {
-      navigate(sug.path);
-      setIsOpen(false);
-    } else if (sug.action) {
-      handleSend(sug.action);
-    }
+  }, [inputValue, messages, scope]);
+  const invalidateSend = () => { activeRequest.current?.abort(); activeRequest.current = null; const ticket = scope.begin('send'); scope.release(ticket); setIsTyping(false); };
+  const handleClose = () => { invalidateSend(); setIsOpen(false); };
+  const handleSuggestionClick = sug => {
+    if (sug.path) { handleClose(); navigate(sug.path); } else if (sug.action) void handleSend(sug.action);
   };
-
-  const handleReset = () => {
-    setMessages([INITIAL_MESSAGE]);
-  };
-
+  const handleReset = () => { invalidateSend(); setMessages([INITIAL_MESSAGE]); setInputValue(''); setInputError(''); };
   const handleKeyDown = (e) => {
     if (e.key === 'Enter') {
       handleSend();
@@ -193,7 +171,7 @@ export default function FloatingChatbot() {
                   Sẵn sàng
                 </span>
               </div>
-              <p className="text-[11px] text-emerald-100/90 leading-none mt-1">Luôn trực tuyến hỗ trợ bạn</p>
+              <p className="text-[11px] text-emerald-100/90 leading-none mt-1">Hướng dẫn và kiến thức tham khảo; không đọc dữ liệu tài khoản.</p>
             </div>
           </div>
           <div className="flex items-center gap-1">
@@ -205,7 +183,7 @@ export default function FloatingChatbot() {
               <RotateCcw size={18} />
             </button>
             <button
-              onClick={() => setIsOpen(false)}
+              onClick={handleClose}
               title="Đóng"
               className="text-emerald-100 hover:text-white hover:bg-emerald-500 p-2 rounded-xl transition-colors flex items-center justify-center min-w-[44px] min-h-[44px]"
             >
@@ -242,12 +220,15 @@ export default function FloatingChatbot() {
                       <ReactMarkdown
                         remarkPlugins={[remarkGfm]}
                         components={{
-                          a: ({href, ...props}) => {
-                            if (href?.startsWith('/')) {
-                              return <a href={href} onClick={(e) => { e.preventDefault(); navigate(href); setIsOpen(false); }} className="text-emerald-600 underline font-medium hover:text-emerald-800 cursor-pointer" {...props} />;
-                            }
-                            return <a href={href} className="text-emerald-600 underline font-medium hover:text-emerald-800" target="_blank" rel="noopener noreferrer" {...props} />;
+                          a: ({ href, children, title }) => {
+                            const safe = typeof href === 'string' && ![...href].some(char => char === '\\' || char.charCodeAt(0) <= 32);
+                            const internal = safe && href.startsWith('/') && !href.startsWith('//');
+                            const external = safe && /^(https?:\/\/|mailto:)/i.test(href);
+                            if (internal) return <a href={href} title={title} onClick={e => { e.preventDefault(); handleClose(); navigate(href); }} className="text-emerald-600 underline">{children}</a>;
+                            if (external) return <a href={href} title={title} target="_blank" rel="noopener noreferrer" className="text-emerald-600 underline">{children}</a>;
+                            return <span>{children}</span>;
                           },
+                          img: ({ alt }) => <span>{alt || 'Hình ảnh'}</span>,
                           p: ({...props}) => <p {...props} className="mb-2 last:mb-0" />,
                           ul: ({...props}) => <ul {...props} className="list-disc pl-4 mb-2 space-y-1" />,
                           ol: ({...props}) => <ol {...props} className="list-decimal pl-4 mb-2 space-y-1" />,
@@ -264,7 +245,7 @@ export default function FloatingChatbot() {
                     {/* Nút retry cho lỗi AI có thể phục hồi */}
                     {msg.isError && msg.canRetry && (
                       <button
-                        onClick={() => handleSend(msg.retryText)}
+                        onClick={() => handleSend(msg.retryText, msg.retryUserId)}
                         disabled={isTyping}
                         className="mt-2 flex items-center gap-1.5 text-xs font-bold text-amber-700 hover:text-amber-900 disabled:opacity-50 disabled:cursor-not-allowed transition-colors min-h-[36px]"
                       >
@@ -310,12 +291,14 @@ export default function FloatingChatbot() {
           </div>
         </div>
 
+        {inputError && <p role="alert" className="text-red-600 px-4">{inputError}</p>}
         {/* Input Area */}
         <div className="p-2.5 sm:p-3.5 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:pb-3.5 bg-white border-t border-slate-100 flex items-center gap-2 shrink-0">
           <input
             type="text"
+            maxLength={2000}
             value={inputValue}
-            onChange={(e) => setInputValue(e.target.value)}
+            onChange={(e) => { setInputValue(e.target.value); setInputError(''); }}
             onKeyDown={handleKeyDown}
             disabled={isTyping}
             placeholder="Nhập câu hỏi..."
