@@ -1,0 +1,16 @@
+'use strict';
+const s=require('../independent-codex/session.cjs'),{registerHooks}=require('node:module'),crypto=require('node:crypto');
+module.exports=async()=>{
+ s.smsCalls=[];s.smsPlans=[];s.smsLogs=[];s.smsPrivate=new Set(['QA_SMS_SECRET_MARKER']);
+ global.__qaSmsFactory=()=>({messages:{create:async options=>{const plan=s.smsPlans.shift()||{},call={case:s.current?.id,options};s.smsCalls.push(call);const otp=options.body.match(/\b\d{6}\b/)[0];s.smsPrivate.add(otp);plan.seen?.release();if(plan.gate)await plan.gate.promise;if(plan.before)await plan.before();if(plan.error){const e=Error('QA_SMS_SECRET_MARKER '+options.body+' '+options.to);e.code=plan.code??'QA_SMS_SECRET_MARKER';e.status=plan.status;throw e;}return {sid:'SM_QA_SYNTHETIC',status:'queued'};}}});
+ registerHooks({resolve(spec,ctx,next){if(spec==='twilio'&&ctx.parentURL?.endsWith('/services/smsService.js'))return{url:'qa:sms-boundary',shortCircuit:true};return next(spec,ctx);},load(url,ctx,next){if(url==='qa:sms-boundary')return{format:'module',source:'export default globalThis.__qaSmsFactory;',shortCircuit:true};return next(url,ctx);}});
+ for(const level of ['log','error']){const original=console[level];console[level]=(...args)=>{if(/^(SMS sent|SMS send|Password reset OTP|Reset SMS)/.test(String(args[0]))){s.smsLogs.push({case:s.current?.id,level,text:args.map(x=>typeof x==='object'?JSON.stringify(x):String(x)).join(' ')});return;}original(...args);};}
+ await require('../profile-fix/backend.cjs')();Object.assign(process.env,{ENABLE_SMS_OTP:'true',SMS_PROVIDER:'twilio',TWILIO_ACCOUNT_SID:'AC'+'1'.repeat(32),TWILIO_AUTH_TOKEN:'synthetic-qa-token',TWILIO_PHONE_NUMBER:'+15005550006'});
+ const prior=s.allowed;s.allowed=(m,u)=>prior(m,u)||m==='POST'&&['/api/auth/forgot-password-phone','/api/auth/reset-password-phone','/api/auth/forgot-password'].includes(u)||m==='POST'&&u.startsWith('/api/auth/reset-password/');
+ s.latch=()=>{let release;return{promise:new Promise(r=>release=r),release:()=>release()};};s.enter=async g=>{let id;try{await Promise.race([g.promise,new Promise((_,r)=>id=setTimeout(()=>r(Error('SMS_GATE_TIMEOUT')),10000))]);}finally{clearTimeout(id);}};
+ s.smsApi=async(path,body,ip='127.0.0.1')=>{const r=await fetch('http://127.0.0.1:'+s.backendPort+'/api/auth/'+path,{method:'POST',headers:{'Content-Type':'application/json','X-Forwarded-For':ip},body:JSON.stringify(body),redirect:'error'});const data=await r.json();s.apiEvidence.push({case:s.current?.id,path,status:r.status,body:s.redact(data)});return{status:r.status,data,headers:r.headers};};
+ s.smsFixture=async()=>{await s.User.deleteMany({});const user=await s.createTestUser({phone:'0912345678'});return{user,email:user.email,phone:user.phone,token:s.createToken(user)};};
+ s.smsOtp=()=>s.smsCalls.at(-1).options.body.match(/\b\d{6}\b/)[0];s.send=(f,ip)=>s.smsApi('forgot-password-phone',{phone:f.phone},ip);s.verify=(f,otp=s.smsOtp(),password='NewPassword!2026',ip)=>s.smsApi('reset-password-phone',{phone:f.phone,otp,password},ip);
+ s.smsState=async f=>{const u=await s.User.findById(f.user._id);return{password:u.password,version:u.authVersion,hash:u.resetOtpHash,expire:u.resetOtpExpire?.getTime(),attempts:u.resetOtpAttempts,state:u.resetOtpState};};
+ s.smsHash=t=>crypto.createHash('sha256').update(t).digest('hex');
+};

@@ -71,7 +71,10 @@ export const sendSms = async ({ to, message }) => {
       status: response.status,
     };
   } catch (error) {
-    console.error('SMS send failed:', error?.code || error?.message || 'unknown error');
+    const allowedCodes = new Set(['ETIMEDOUT', 'ECONNREFUSED', 'ECONNRESET', 20003, 20429, 21211, 21408, 21610, 21614]);
+    const details = { code: allowedCodes.has(error?.code) ? error.code : 'UNKNOWN' };
+    if (Number.isInteger(error?.status) && error.status >= 400 && error.status <= 599) details.status = error.status;
+    console.error('SMS send failed:', details);
     throw new Error('Khong the gui tin nhan SMS. Vui long thu lai sau.');
   }
 };

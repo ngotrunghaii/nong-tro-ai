@@ -45,6 +45,7 @@ const userSchema = new mongoose.Schema(
     resetPasswordExpire: Date,
     // Missing state (including legacy links) is deliberately not active.
     resetPasswordState: { type: String, enum: ['pending', 'active'] },
+    resetOtpState: { type: String, enum: ['pending', 'active'] },
     resetOtpHash: String,
     resetOtpExpire: Date,
     resetOtpAttempts: {
@@ -71,6 +72,12 @@ userSchema.pre('save', async function () {
 // Email reset: the same save() only matches while the request's token is still stored and unexpired.
 // Runs after hashing, so the expiry is checked when the update is sent; no match -> VersionError, nothing written.
 userSchema.pre('save', function () {
+  const otpHash = this.$locals?.requiredResetOtpHash;
+  if (otpHash) {
+    this.$where = { isActive: true, phone: this.$locals.requiredResetOtpPhone, resetOtpHash: otpHash,
+      resetOtpState: 'active', resetOtpExpire: { $gt: new Date(Date.now()) }, resetOtpAttempts: { $lt: 5 } };
+    return;
+  }
   const tokenHash = this.$locals?.requiredResetTokenHash;
   if (!tokenHash) {
     return;
@@ -87,6 +94,8 @@ userSchema.post('save', function () {
   delete this.$where;
   if (this.$locals) {
     delete this.$locals.requiredResetTokenHash;
+    delete this.$locals.requiredResetOtpHash;
+    delete this.$locals.requiredResetOtpPhone;
   }
 });
 
@@ -113,6 +122,7 @@ userSchema.methods.toJSON = function () {
   delete obj.resetPasswordToken;
   delete obj.resetPasswordExpire;
   delete obj.resetPasswordState;
+  delete obj.resetOtpState;
   delete obj.resetOtpHash;
   delete obj.resetOtpExpire;
   delete obj.resetOtpAttempts;

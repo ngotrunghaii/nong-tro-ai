@@ -1,3 +1,9 @@
+## [2026-10-21] - Kiểm chứng và sửa SMS OTP
+
+- Phạm vi: authController (chỉ nhánh SMS), User, smsService, ForgotPasswordPage và 5 module qa/diagnosis-check/sms-*.cjs; giữ các hunk Auth/cleanup khác ngoài vòng này.
+- Phản hồi gửi chung; claim cooldown 60 giây, pending/active, tối đa 5 lần thử nguyên tử; save bcrypt thật và thu hồi JWT bằng authVersion. Chuẩn hóa lookup số, từ chối trùng chủ, log an toàn và guard UI theo mounted/sequence/phiên. Hợp đồng tại API_SPEC 3.1 và DATABASE 5.3.1; OTP legacy thiếu state phải cấp lại, không di trú DB thật.
+- Nguồn cuối: 100 ID SMS duy nhất PASS (99 bộ chính + 1 UI tắt cờ); hồi quy email reset/Auth 153 PASS và 1 Không áp dụng. Giữ runtime FAIL và lý do sửa assertion QA nhầm passwordChangedAt. Timer SMS không tồn tại, không tính PASS; chỉ DB cách ly/Chromium/Twilio mock, chưa kiểm giao SMS thật hay nhiều worker. Không suy đoán cờ production.
+
 ## [2026-10-20] - CRUD mùa vụ
 
 - Kiểm khu cha trước chi tiết/sửa/archive, validation kiểu/ngày/enum theo model, lỗi công khai an toàn và conflict409; giữ chính sách trạng thái/xóa mềm hiện có.

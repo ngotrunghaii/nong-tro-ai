@@ -220,6 +220,20 @@ Lưu thông tin tài khoản người dùng, bao gồm nông dân và quản tr�
 
 Reset email token lifecycle (2026-10-18): resetPasswordState is optional enum pending/active and is never returned in user JSON. Issuance stores pending; only confirmed SMTP send plus a matching conditional DB write can activate. Reset lookup and the final save hook both require active, an active account, the same hash and an unexpired link. Consume hash, expiry and state together. Missing state (legacy link) fails closed; reissue a new link. Failed cleanup may leave a pending hash until reissue/expiry; it is never password-reset authority. No automatic deletion/TTL on the User collection.
 
+#### 5.3.1 Trường và vòng đời SMS OTP thực tế (2026-10-21)
+
+| Trường trong User | Kiểu / ý nghĩa |
+| --- | --- |
+| `resetOtpHash` | String, SHA-256 của OTP ngẫu nhiên; không lưu plaintext |
+| `resetOtpState` | String enum `pending` / `active`, tùy chọn; thiếu trạng thái không hợp lệ |
+| `resetOtpExpire` | Date, hết hạn 5 phút sau claim cấp mã |
+| `resetOtpAttempts` | Number, mặc định 0; tăng nguyên tử khi nhập sai, từ chối khi >= 5 |
+| `resetOtpLastSentAt` | Date, thời điểm claim cấp mã, ràng buộc cooldown 60 giây |
+
+- Claim có điều kiện ghi hash + pending + expiry + attempts + lastSentAt cùng lần; chỉ kích hoạt đúng hash pending, phone chưa đổi, tài khoản còn mở và mã chưa hết hạn sau khi provider chấp nhận gửi. Pending còn lại khi cleanup lỗi không có quyền reset; request cũ không kích hoạt/xóa hash mới.
+- Save hook reset SMS kiểm lại isActive/phone/hash/active/expiry/attempts tại update cuối, kết hợp optimistic concurrency hiện có. Thành công đổi bcrypt password, ghi passwordChangedAt, tăng authVersion để thu hồi JWT cũ; xóa hash/state/expiry/lastSentAt và reset attempts=0 trong cùng lần save. Không trả các trường resetOtp* trong user JSON.
+- Không có TTL xóa User; mã hết hạn/hết lượt thử có thể còn hash nhưng bị từ chối. Legacy thiếu resetOtpState phải cấp lại mã, không tự di trú/gán active. Phone không có unique index trong model hiện tại; recovery từ chối chủ không duy nhất sau chuẩn hóa, không sửa/xóa dữ liệu thật. Xem API_SPEC 3.1 cho phản hồi chung và limiter.
+
 ### 5.4 Enum đề xuất
 
 ```txt

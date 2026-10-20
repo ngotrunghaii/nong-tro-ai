@@ -433,157 +433,96 @@ export const resetPassword = async (req, res, next) => {
   }
 };
 
-export const forgotPasswordPhone = async (req, res, next) => {
-  try {
-    if (process.env.ENABLE_SMS_OTP !== 'true') {
-      return errorResponse(res, 'Chức năng khôi phục bằng SMS hiện chưa được bật. Vui lòng sử dụng email.', [], 503);
-    }
 
-    const { phone } = req.body;
-    if (!phone) {
-      return errorResponse(res, 'Vui lòng cung cấp số điện thoại.', [], 400);
-    }
+const SMS_COMMON_MESSAGE = 'N\u1ebfu s\u1ed1 \u0111i\u1ec7n tho\u1ea1i t\u1ed3n t\u1ea1i, m\u00e3 kh\u00f4i ph\u1ee5c s\u1ebd \u0111\u01b0\u1ee3c g\u1eedi.';
+const SMS_INVALID_MESSAGE = 'M\u00e3 kh\u00f4i ph\u1ee5c kh\u00f4ng h\u1ee3p l\u1ec7 ho\u1eb7c \u0111\u00e3 h\u1ebft h\u1ea1n.';
+const smsBody = body => body && typeof body === 'object' && !Array.isArray(body);
+// Phone is not unique in the existing profile contract: never pick an arbitrary owner.
+const smsAccount = async normalized => {
+  // Match exactly the spellings accepted by normalizeVietnamPhone, including stored separators.
+  // The regex is built only from already-validated digits and a literal plus, never raw input.
+  const digits = normalized.slice(3), separator = '[\\s().-]*';
+  const spellings = ['0' + digits, '84' + digits, '+84' + digits]
+    .map(value => [...value].map(c => c === '+' ? '\\+' : c).join(separator));
+  const phonePattern = new RegExp('^' + separator + '(?:' + spellings.join('|') + ')' + separator + '$');
+  const users = await User.find({ phone: phonePattern }).limit(2);
+  return users.length === 1 && users[0].isActive === true ? users[0] : null;
+};
 
-    let normalizedPhone;
-    try {
-      normalizedPhone = normalizeVietnamPhone(phone);
-    } catch (err) {
-      return errorResponse(res, 'Số điện thoại không hợp lệ.', [], 400);
-    }
-
-    const phoneOriginal = phone.trim();
-    let phoneStartWith0 = normalizedPhone;
-    if (normalizedPhone.startsWith('+84')) {
-      phoneStartWith0 = '0' + normalizedPhone.slice(3);
-    }
-
-    const user = await User.findOne({
-      $or: [
-        { phone: phoneOriginal },
-        { phone: normalizedPhone },
-        { phone: phoneStartWith0 }
-      ],
-      isActive: true
-    });
-
-    const commonMessage = 'Nếu số điện thoại tồn tại, mã khôi phục sẽ được gửi.';
-
-    if (!user) {
-      return successResponse(res, commonMessage, {}, 200);
-    }
-
-    if (user.resetOtpLastSentAt && Date.now() - user.resetOtpLastSentAt.getTime() < 60000) {
-      return errorResponse(res, 'Vui lòng đợi trước khi gửi lại mã.', [], 429);
-    }
-
-    const otp = crypto.randomInt(100000, 1000000).toString();
-    const otpHash = crypto.createHash('sha256').update(otp).digest('hex');
-
-    user.resetOtpHash = otpHash;
-    user.resetOtpExpire = Date.now() + 5 * 60 * 1000;
-    user.resetOtpAttempts = 0;
-    user.resetOtpLastSentAt = Date.now();
-    await user.save({ validateBeforeSave: false });
-
-    try {
-      const message = `Mã khôi phục mật khẩu Nông Trợ AI của bạn là: ${otp}. Mã có hiệu lực trong 5 phút.`;
-      await sendSms({ to: normalizedPhone, message });
-      
-      if (process.env.NODE_ENV !== 'production') {
-        console.log('Password reset OTP SMS sent');
-      }
-
-      return successResponse(res, commonMessage, {}, 200);
-    } catch (err) {
-      user.resetOtpHash = undefined;
-      user.resetOtpExpire = undefined;
-      user.resetOtpAttempts = 0;
-      user.resetOtpLastSentAt = undefined;
-      await user.save({ validateBeforeSave: false });
-      return errorResponse(res, 'Không thể gửi mã khôi phục. Vui lòng thử lại sau.', [], 500);
-    }
-  } catch (error) {
-    next(error);
+export const forgotPasswordPhone = async (req, res) => {
+  if (process.env.ENABLE_SMS_OTP !== 'true') {
+    return errorResponse(res, 'Ch\u1ee9c n\u0103ng kh\u00f4i ph\u1ee5c b\u1eb1ng SMS hi\u1ec7n ch\u01b0a \u0111\u01b0\u1ee3c b\u1eadt. Vui l\u00f2ng s\u1eed d\u1ee5ng email.', [], 503);
   }
+  let normalized;
+  try { normalized = normalizeVietnamPhone(smsBody(req.body) ? req.body.phone : undefined); }
+  catch { return errorResponse(res, 'S\u1ed1 \u0111i\u1ec7n tho\u1ea1i kh\u00f4ng h\u1ee3p l\u1ec7.', [], 400); }
+  try {
+    const user = await smsAccount(normalized);
+    if (!user) return successResponse(res, SMS_COMMON_MESSAGE, {}, 200);
+    const now = Date.now(), otp = crypto.randomInt(100000, 1000000).toString();
+    const hash = crypto.createHash('sha256').update(otp).digest('hex');
+    // Atomic cooldown claim: simultaneous requests cannot both send.
+    const claimed = await User.findOneAndUpdate({
+      _id: user._id, phone: user.phone, isActive: true,
+      $or: [{ resetOtpLastSentAt: { $exists: false } }, { resetOtpLastSentAt: null },
+        { resetOtpLastSentAt: { $lte: new Date(now - 60000) } }],
+    }, { $set: { resetOtpHash: hash, resetOtpState: 'pending', resetOtpExpire: new Date(now + 300000),
+      resetOtpAttempts: 0, resetOtpLastSentAt: new Date(now) } }, { returnDocument: 'after' });
+    if (!claimed) return successResponse(res, SMS_COMMON_MESSAGE, {}, 200);
+    try {
+      await sendSms({ to: normalized, message: 'M\u00e3 kh\u00f4i ph\u1ee5c m\u1eadt kh\u1ea9u N\u00f4ng Tr\u1ee3 AI c\u1ee7a b\u1ea1n l\u00e0: ' + otp + '. M\u00e3 c\u00f3 hi\u1ec7u l\u1ef1c trong 5 ph\u00fat.' });
+      await User.updateOne({ _id: user._id, phone: user.phone, isActive: true, resetOtpHash: hash,
+        resetOtpState: 'pending', resetOtpExpire: { $gt: new Date(Date.now()) } },
+      { $set: { resetOtpState: 'active' } });
+    } catch {
+      // Residual pending hashes cannot authorize reset, even when cleanup fails.
+      console.error('Reset SMS send/activation failed');
+      try { await User.updateOne({ _id: user._id, resetOtpHash: hash, resetOtpState: 'pending' },
+        { $unset: { resetOtpHash: 1, resetOtpExpire: 1, resetOtpState: 1, resetOtpLastSentAt: 1 },
+          $set: { resetOtpAttempts: 0 } }); }
+      catch { console.error('Reset SMS cleanup failed'); }
+    }
+  } catch { console.error('Reset SMS request failed'); }
+  // Includes cooldown, ineligible/ambiguous owner, provider and DB failures.
+  return successResponse(res, SMS_COMMON_MESSAGE, {}, 200);
 };
 
 export const resetPasswordPhone = async (req, res, next) => {
+  if (process.env.ENABLE_SMS_OTP !== 'true') {
+    return errorResponse(res, 'Ch\u1ee9c n\u0103ng kh\u00f4i ph\u1ee5c b\u1eb1ng SMS hi\u1ec7n ch\u01b0a \u0111\u01b0\u1ee3c b\u1eadt. Vui l\u00f2ng s\u1eed d\u1ee5ng email.', [], 503);
+  }
+  if (!smsBody(req.body)) return errorResponse(res, 'D\u1eef li\u1ec7u kh\u00f4ng h\u1ee3p l\u1ec7.', [], 400);
+  const { phone, otp, password } = req.body;
+  if (typeof otp !== 'string' || !/^\d{6}$/.test(otp) || typeof password !== 'string' || password.length < 6 || Buffer.byteLength(password, 'utf8') > 72) {
+    return errorResponse(res, 'M\u00e3 OTP ph\u1ea3i g\u1ed3m 6 ch\u1eef s\u1ed1; m\u1eadt kh\u1ea9u t\u1eeb 6 k\u00fd t\u1ef1, t\u1ed1i \u0111a 72 byte UTF-8.', [], 400);
+  }
+  let normalized;
+  try { normalized = normalizeVietnamPhone(phone); }
+  catch { return errorResponse(res, 'S\u1ed1 \u0111i\u1ec7n tho\u1ea1i kh\u00f4ng h\u1ee3p l\u1ec7.', [], 400); }
   try {
-    if (process.env.ENABLE_SMS_OTP !== 'true') {
-      return errorResponse(res, 'Chức năng khôi phục bằng SMS hiện chưa được bật. Vui lòng sử dụng email.', [], 503);
+    const user = await smsAccount(normalized);
+    if (!user || !user.resetOtpHash || user.resetOtpState !== 'active' ||
+        !user.resetOtpExpire || user.resetOtpExpire.getTime() <= Date.now() || user.resetOtpAttempts >= 5) {
+      return errorResponse(res, SMS_INVALID_MESSAGE, [], 400);
     }
-
-    const { phone, otp, password } = req.body;
-
-    if (!phone || !otp || !password) {
-      return errorResponse(res, 'Vui lòng cung cấp đủ thông tin.', [], 400);
+    const hash = crypto.createHash('sha256').update(otp).digest('hex');
+    if (hash !== user.resetOtpHash) {
+      await User.updateOne({ _id: user._id, phone: user.phone, isActive: true, resetOtpHash: user.resetOtpHash,
+        resetOtpState: 'active', resetOtpExpire: { $gt: new Date(Date.now()) }, resetOtpAttempts: { $lt: 5 } },
+      { $inc: { resetOtpAttempts: 1 } });
+      return errorResponse(res, SMS_INVALID_MESSAGE, [], 400);
     }
-
-    if (password.length < 6) {
-      return errorResponse(res, 'Mật khẩu phải có ít nhất 6 ký tự.', [], 400);
-    }
-
-    let normalizedPhone;
-    try {
-      normalizedPhone = normalizeVietnamPhone(phone);
-    } catch (err) {
-      return errorResponse(res, 'Số điện thoại không hợp lệ.', [], 400);
-    }
-
-    const phoneOriginal = phone.trim();
-    let phoneStartWith0 = normalizedPhone;
-    if (normalizedPhone.startsWith('+84')) {
-      phoneStartWith0 = '0' + normalizedPhone.slice(3);
-    }
-
-    const user = await User.findOne({
-      $or: [
-        { phone: phoneOriginal },
-        { phone: normalizedPhone },
-        { phone: phoneStartWith0 }
-      ],
-      isActive: true
-    });
-
-    if (!user || !user.resetOtpHash) {
-      return errorResponse(res, 'Mã khôi phục không hợp lệ hoặc đã hết hạn.', [], 400);
-    }
-
-    if (user.resetOtpExpire < Date.now()) {
-      user.resetOtpHash = undefined;
-      user.resetOtpExpire = undefined;
-      user.resetOtpAttempts = 0;
-      user.resetOtpLastSentAt = undefined;
-      await user.save({ validateBeforeSave: false });
-      return errorResponse(res, 'Mã khôi phục đã hết hạn.', [], 400);
-    }
-
-    if (user.resetOtpAttempts >= 5) {
-      user.resetOtpHash = undefined;
-      user.resetOtpExpire = undefined;
-      user.resetOtpAttempts = 0;
-      user.resetOtpLastSentAt = undefined;
-      await user.save({ validateBeforeSave: false });
-      return errorResponse(res, 'Bạn đã nhập sai quá nhiều lần. Vui lòng gửi lại mã mới.', [], 400);
-    }
-
-    const inputOtpHash = crypto.createHash('sha256').update(otp).digest('hex');
-    if (inputOtpHash !== user.resetOtpHash) {
-      user.resetOtpAttempts += 1;
-      await user.save({ validateBeforeSave: false });
-      return errorResponse(res, 'Mã khôi phục không đúng.', [], 400);
-    }
-
     user.password = password;
     user.passwordChangedAt = Date.now();
-    user.resetOtpHash = undefined;
-    user.resetOtpExpire = undefined;
-    user.resetOtpAttempts = 0;
-    user.resetOtpLastSentAt = undefined;
+    user.authVersion = (user.authVersion ?? 0) + 1;
+    user.$locals.requiredResetOtpHash = hash;
+    user.$locals.requiredResetOtpPhone = user.phone;
+    user.resetOtpHash = undefined; user.resetOtpExpire = undefined; user.resetOtpState = undefined;
+    user.resetOtpAttempts = 0; user.resetOtpLastSentAt = undefined;
     await user.save();
-
-    return successResponse(res, 'Đặt lại mật khẩu thành công.', {}, 200);
+    return successResponse(res, '\u0110\u1eb7t l\u1ea1i m\u1eadt kh\u1ea9u th\u00e0nh c\u00f4ng.', {}, 200);
   } catch (error) {
+    if (['VersionError', 'DocumentNotFoundError'].includes(error.name)) return errorResponse(res, SMS_INVALID_MESSAGE, [], 400);
     next(error);
   }
 };

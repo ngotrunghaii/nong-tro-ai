@@ -25,6 +25,7 @@ export default function ForgotPasswordPage() {
   
   const [loading, setLoading] = useState(false);
   const mountedRef = useRef(false);
+  const phoneSubmittingRef = useRef(false);
   const emailSubmittingRef = useRef(false);
   const emailSuccessRef = useRef(false);
   const generationRef = useRef(0);
@@ -45,6 +46,8 @@ export default function ForgotPasswordPage() {
         attempt.revision !== authStorage.getRevision())) {
       generationRef.current++;
       attemptRef.current = null;
+      phoneSubmittingRef.current = false;
+      setPhone(''); setOtp(''); setNewPassword(''); setConfirmPassword(''); setIsOtpSent(false);
       emailSubmittingRef.current = false;
       emailSuccessRef.current = false;
       setIsEmailSent(false);
@@ -88,54 +91,58 @@ export default function ForgotPasswordPage() {
     }
   };
 
-  const handleSendOtp = async (e) => {
-    e.preventDefault();
-    if (!phone) {
-      toast.error('Vui lòng nhập số điện thoại');
-      return;
-    }
 
+  const beginPhoneAttempt = () => {
+    if (phoneSubmittingRef.current) return null;
+    phoneSubmittingRef.current = true;
+    const attempt = { sessionToken: authStorage.getToken(), revision: authStorage.getRevision(), generation: ++generationRef.current };
+    attemptRef.current = attempt;
+    return attempt;
+  };
+  const isCurrentPhone = attempt => mountedRef.current && generationRef.current === attempt.generation &&
+    attempt.sessionToken === authStorage.getToken() && attempt.revision === authStorage.getRevision();
+  const finishPhoneAttempt = attempt => {
+    if (!isCurrentPhone(attempt)) return;
+    phoneSubmittingRef.current = false;
+    setLoading(false);
+    // Retain the last scope so a later session change clears the OTP panel too.
+  };
+  const changeMethod = next => {
+    generationRef.current++;
+    attemptRef.current = null;
+    phoneSubmittingRef.current = false;
+    emailSubmittingRef.current = false; emailSuccessRef.current = false;
+    setLoading(false); setIsOtpSent(false); setOtp(''); setNewPassword(''); setConfirmPassword('');
+    setMethod(next);
+  };
+  const handleSendOtp = async e => {
+    e.preventDefault();
+    const attempt = beginPhoneAttempt();
+    if (!attempt) return;
+    if (!phone.trim()) { toast.error('Vui l\u00f2ng nh\u1eadp s\u1ed1 \u0111i\u1ec7n tho\u1ea1i'); finishPhoneAttempt(attempt); return; }
     try {
       setLoading(true);
       const res = await authService.forgotPasswordPhone(phone);
-      if (res.success) {
-        setIsOtpSent(true);
-        toast.success('Nếu số điện thoại tồn tại, mã khôi phục sẽ được gửi.');
-      }
-    } catch (err) {
-      toast.error(err.message || 'Có lỗi xảy ra. Vui lòng thử lại sau.');
-    } finally {
-      setLoading(false);
-    }
+      if (!isCurrentPhone(attempt)) return;
+      if (res.success) { setIsOtpSent(true); toast.success('N\u1ebfu s\u1ed1 \u0111i\u1ec7n tho\u1ea1i t\u1ed3n t\u1ea1i, m\u00e3 kh\u00f4i ph\u1ee5c s\u1ebd \u0111\u01b0\u1ee3c g\u1eedi.'); }
+    } catch (err) { if (isCurrentPhone(attempt)) toast.error(err.message || 'C\u00f3 l\u1ed7i x\u1ea3y ra. Vui l\u00f2ng th\u1eed l\u1ea1i sau.'); }
+    finally { finishPhoneAttempt(attempt); }
   };
-
-  const handleResetPasswordPhone = async (e) => {
+  const handleResetPasswordPhone = async e => {
     e.preventDefault();
-    if (!otp || otp.length !== 6) {
-      toast.error('Vui lòng nhập mã OTP gồm 6 chữ số');
-      return;
+    const attempt = beginPhoneAttempt();
+    if (!attempt) return;
+    if (!/^\d{6}$/.test(otp) || newPassword.length < 6 || new TextEncoder().encode(newPassword).length > 72 || newPassword !== confirmPassword) {
+      toast.error('Ki\u1ec3m tra OTP 6 ch\u1eef s\u1ed1, m\u1eadt kh\u1ea9u t\u1eeb 6 k\u00fd t\u1ef1/t\u1ed1i \u0111a 72 byte v\u00e0 x\u00e1c nh\u1eadn kh\u1edbp.');
+      finishPhoneAttempt(attempt); return;
     }
-    if (!newPassword || newPassword.length < 6) {
-      toast.error('Mật khẩu mới phải có ít nhất 6 ký tự');
-      return;
-    }
-    if (newPassword !== confirmPassword) {
-      toast.error('Mật khẩu xác nhận không khớp');
-      return;
-    }
-
     try {
       setLoading(true);
       const res = await authService.resetPasswordPhone({ phone, otp, password: newPassword });
-      if (res.success) {
-        toast.success('Đặt lại mật khẩu thành công. Vui lòng đăng nhập lại.');
-        navigate('/login');
-      }
-    } catch (err) {
-      toast.error(err.message || 'Có lỗi xảy ra. Vui lòng thử lại sau.');
-    } finally {
-      setLoading(false);
-    }
+      if (!isCurrentPhone(attempt)) return;
+      if (res.success) { toast.success('\u0110\u1eb7t l\u1ea1i m\u1eadt kh\u1ea9u th\u00e0nh c\u00f4ng. Vui l\u00f2ng \u0111\u0103ng nh\u1eadp l\u1ea1i.'); navigate('/login'); }
+    } catch (err) { if (isCurrentPhone(attempt)) toast.error(err.message || 'C\u00f3 l\u1ed7i x\u1ea3y ra. Vui l\u00f2ng th\u1eed l\u1ea1i sau.'); }
+    finally { finishPhoneAttempt(attempt); }
   };
 
   return (
@@ -153,14 +160,14 @@ export default function ForgotPasswordPage() {
         {(!isEmailSent && !isOtpSent) && import.meta.env.VITE_ENABLE_SMS_OTP === 'true' && (
           <div className="mt-6 flex justify-center space-x-4">
             <button
-              onClick={() => setMethod('email')}
+              onClick={() => changeMethod('email')}
               className={`px-4 py-2 text-sm font-medium rounded-md flex items-center ${method === 'email' ? 'bg-emerald-600 text-white' : 'bg-white text-slate-700 border border-slate-300 hover:bg-slate-50'}`}
             >
               <Mail className="w-4 h-4 mr-2" />
               Email
             </button>
             <button
-              onClick={() => setMethod('phone')}
+              onClick={() => changeMethod('phone')}
               className={`px-4 py-2 text-sm font-medium rounded-md flex items-center ${method === 'phone' ? 'bg-emerald-600 text-white' : 'bg-white text-slate-700 border border-slate-300 hover:bg-slate-50'}`}
             >
               <Phone className="w-4 h-4 mr-2" />
@@ -243,7 +250,7 @@ export default function ForgotPasswordPage() {
                 <div className="text-center mb-6">
                   <h3 className="text-lg font-medium text-slate-900">Nhập mã xác thực</h3>
                   <p className="text-sm text-slate-500 mt-2">
-                    Mã xác thực đã được gửi đến số <strong>{phone}</strong>
+                    Nếu số điện thoại khớp với tài khoản đủ điều kiện, mã sẽ được gửi đến <strong>{phone}</strong>
                   </p>
                 </div>
 
