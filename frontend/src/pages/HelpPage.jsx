@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import { useLedgerRequestScope } from '../hooks/useLedgerRequestScope';
+import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { 
   BookOpen, 
@@ -29,65 +30,65 @@ export default function HelpPage() {
   const [openSection, setOpenSection] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
   
-  // Feedback state
+  // Feedback state is scoped to the mounted view and authenticated session.
+  const scope = useLedgerRequestScope('help-feedback');
   const [feedbackCategory, setFeedbackCategory] = useState('');
   const [feedbackSubject, setFeedbackSubject] = useState('');
   const [feedbackMessage, setFeedbackMessage] = useState('');
   const [submittingFeedback, setSubmittingFeedback] = useState(false);
   const [feedbacks, setFeedbacks] = useState([]);
-  const [loadingFeedbacks, setLoadingFeedbacks] = useState(false);
+  const [loadingFeedbacks, setLoadingFeedbacks] = useState(true);
+  const [historyError, setHistoryError] = useState('');
+  const [deliveryUnknown, setDeliveryUnknown] = useState(false);
+  const [feedbackSession, setFeedbackSession] = useState(scope.key);
+  if (feedbackSession !== scope.key) {
+    setFeedbackSession(scope.key);
+    setFeedbackCategory(''); setFeedbackSubject(''); setFeedbackMessage('');
+    setSubmittingFeedback(false); setFeedbacks([]); setLoadingFeedbacks(true);
+    setHistoryError(''); setDeliveryUnknown(false);
+  }
 
-  useEffect(() => {
-    fetchMyFeedbacks();
-  }, []);
+  const fetchMyFeedbacks = useCallback(() => {
+    const request = scope.begin('history');
+    return feedbackService.getMyFeedback().then(res => {
+      if (!scope.current(request)) return;
+      if (!res.success || !Array.isArray(res.data)) throw new Error('Invalid feedback response');
+      setFeedbacks(res.data); setHistoryError('');
+    }).catch(() => {
+      if (scope.current(request)) setHistoryError('Không tải được lịch sử phản hồi. Vui lòng thử lại.');
+    }).finally(() => {
+      if (scope.current(request)) setLoadingFeedbacks(false);
+    });
+  }, [scope]);
 
-  const fetchMyFeedbacks = async () => {
-    try {
-      setLoadingFeedbacks(true);
-      const res = await feedbackService.getMyFeedback();
-      if (res.success) {
-        setFeedbacks(res.data);
-      }
-    } catch (error) {
-      console.error('Failed to load feedback history', error);
-    } finally {
-      setLoadingFeedbacks(false);
-    }
-  };
+  useEffect(() => { void fetchMyFeedbacks(); }, [fetchMyFeedbacks]);
 
   const handleFeedbackSubmit = async (e) => {
     e.preventDefault();
-    if (!feedbackCategory) {
-      toast.error('Vui lòng chọn loại vấn đề');
-      return;
+    const request = scope.claim('submit');
+    if (!request) return;
+    if (!feedbackCategory || !feedbackSubject.trim() || feedbackSubject.trim().length > 100 ||
+        feedbackMessage.trim().length < 10 || feedbackMessage.trim().length > 1000) {
+      toast.error('Chọn loại vấn đề, nhập tiêu đề 1–100 ký tự và nội dung 10–1000 ký tự.');
+      scope.release(request); return;
     }
-    if (!feedbackSubject.trim()) {
-      toast.error('Tiêu đề không được bỏ trống');
-      return;
-    }
-    if (!feedbackMessage.trim()) {
-      toast.error('Nội dung phản hồi không được bỏ trống');
-      return;
-    }
-
+    setSubmittingFeedback(true); setDeliveryUnknown(false);
     try {
-      setSubmittingFeedback(true);
       const res = await feedbackService.createFeedback({
-        category: feedbackCategory,
-        subject: feedbackSubject,
-        message: feedbackMessage
+        category: feedbackCategory, subject: feedbackSubject.trim(), message: feedbackMessage.trim(),
       });
-      if (res.success) {
-        toast.success('Gửi phản hồi thành công!');
-        setFeedbackCategory('');
-        setFeedbackSubject('');
-        setFeedbackMessage('');
-        fetchMyFeedbacks();
-      }
+      if (!scope.current(request)) return;
+      if (!res.success) throw new Error('Invalid feedback response');
+      toast.success('Gửi phản hồi thành công!');
+      setFeedbackCategory(''); setFeedbackSubject(''); setFeedbackMessage('');
+      setLoadingFeedbacks(true);
+      await fetchMyFeedbacks();
     } catch (error) {
-      toast.error(error.response?.data?.message || 'Có lỗi khi gửi phản hồi');
+      if (!scope.current(request)) return;
+      if (!error.response || error.response.status >= 500) setDeliveryUnknown(true);
+      toast.error(error.response?.data?.message || 'Chưa xác nhận được kết quả gửi phản hồi.');
     } finally {
-      setSubmittingFeedback(false);
+      if (scope.current(request)) { scope.release(request); setSubmittingFeedback(false); }
     }
   };
 
@@ -106,7 +107,7 @@ export default function HelpPage() {
     },
     {
       question: "Vì sao không tải được ảnh?",
-      answer: "Hình ảnh có thể vượt quá dung lượng cho phép (thường là 5MB) hoặc không đúng định dạng (hỗ trợ jpg, png, jpeg). Hãy thử nén ảnh hoặc chụp lại."
+      answer: "Hình ảnh có thể vượt quá dung lượng cho phép (thường là 5MB) hoặc không đúng định dạng (hỗ trợ JPG, PNG, WEBP). Hãy thử nén ảnh hoặc chụp lại."
     },
     {
       question: "Vì sao không xem được thời tiết?",
@@ -126,11 +127,11 @@ export default function HelpPage() {
     },
     {
       question: "Người khác có xem được dữ liệu của tôi không?",
-      answer: "Không. Dữ liệu của bạn được bảo mật hoàn toàn và chỉ hiển thị trên tài khoản của bạn. Chỉ có Quản trị viên mới có thể xem số liệu tổng quan hệ thống."
+      answer: "Người dùng khác không được đọc dữ liệu riêng của bạn. Quản trị viên có quyền xem dữ liệu và phản hồi để quản trị, hỗ trợ; không chỉ số liệu tổng quan."
     },
     {
       question: "Tài khoản bị khóa phải xử lý thế nào?",
-      answer: "Hãy gửi yêu cầu hỗ trợ qua form Phản hồi bên dưới hoặc gửi email cho Quản trị viên kèm theo email tài khoản để được mở khóa."
+      answer: "Tài khoản bị khóa không thể dùng form phản hồi yêu cầu đăng nhập. Hãy liên hệ quản trị viên qua kênh hỗ trợ bạn đã được cung cấp để được xem xét."
     }
   ];
 
@@ -150,7 +151,7 @@ export default function HelpPage() {
       items: [
         { label: "Tạo khu mới", text: "Nhập thông tin cây trồng, diện tích, vị trí và tọa độ để nhận dự báo.", link: "/cultivation-areas/create" },
         { label: "Cập nhật khu", text: "Chỉnh sửa diện tích hoặc thay đổi giai đoạn sinh trưởng khi cần.", link: "/cultivation-areas" },
-        { label: "Lưu trữ khu", text: "Kết thúc vụ mùa bằng cách chuyển trạng thái sang Lưu trữ để không bị lẫn số liệu với vụ mới.", link: "/cultivation-areas" }
+        { label: "Lưu trữ khu", text: "Lưu trữ khu khi ngừng theo dõi khu đó. Việc quản lý và kết thúc mùa vụ thực hiện riêng trong chi tiết khu.", link: "/cultivation-areas" }
       ]
     },
     {
@@ -160,7 +161,7 @@ export default function HelpPage() {
         { label: "Ghi chi phí", text: "Ghi chép các khoản tiền mua giống, phân bón, thuốc trừ sâu.", link: "/costs-harvests" },
         { label: "Ghi thu hoạch", text: "Nhập sản lượng và doanh thu thu được từ khu canh tác.", link: "/costs-harvests" },
         { label: "Ghi nhật ký", text: "Lưu lại hoạt động hàng ngày như bón phân, tưới nước.", link: "/farming-logs" },
-        { label: "Tải ảnh minh chứng", text: "Gắn hình ảnh hóa đơn hoặc tình trạng cây trồng vào nhật ký/chi phí.", link: "/farming-logs" }
+        { label: "Tải ảnh minh chứng", text: "Gắn hình ảnh minh chứng vào nhật ký canh tác; form Chi phí hiện không hỗ trợ ảnh.", link: "/farming-logs" }
       ]
     },
     {
@@ -176,7 +177,7 @@ export default function HelpPage() {
       title: "Tài khoản và bảo mật",
       icon: <BookOpen size={20} />,
       items: [
-        { label: "Đổi mật khẩu", text: "Thay đổi mật khẩu định kỳ tại trang Hồ sơ.", link: "/change-password" },
+        { label: "Đổi mật khẩu", text: "Thay đổi mật khẩu tại trang Đổi mật khẩu.", link: "/change-password" },
         { label: "Quên mật khẩu", text: "Lấy lại mật khẩu qua email nếu bạn vô tình quên mất.", link: "/login" },
         { label: "Đăng xuất", text: "Đăng xuất tài khoản an toàn khi dùng chung thiết bị.", link: "/profile" }
       ]
@@ -185,7 +186,7 @@ export default function HelpPage() {
 
   // Lọc hướng dẫn
   const filteredSections = guideSections.map(section => {
-    const filteredItems = section.items.filter(item => 
+    const filteredItems = section.title.toLowerCase().includes(searchQuery.toLowerCase()) ? section.items : section.items.filter(item =>
       item.label.toLowerCase().includes(searchQuery.toLowerCase()) || 
       item.text.toLowerCase().includes(searchQuery.toLowerCase())
     );
@@ -347,11 +348,13 @@ export default function HelpPage() {
               <p className="text-sm font-medium">Không nhập mật khẩu, mã xác thực hoặc thông tin bí mật vào nội dung phản hồi.</p>
             </div>
 
+            {deliveryUnknown && <p role="alert" className="mb-3 text-amber-800">Chưa xác nhận phản hồi đã được lưu. Kiểm tra lịch sử trước khi gửi lại để tránh gửi trùng.</p>}
             <form onSubmit={handleFeedbackSubmit} className="space-y-4">
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1">Loại vấn đề <span className="text-red-500">*</span></label>
                 <select 
                   required
+                  disabled={submittingFeedback}
                   value={feedbackCategory}
                   onChange={(e) => setFeedbackCategory(e.target.value)}
                   className="w-full px-4 py-2.5 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-colors"
@@ -372,6 +375,7 @@ export default function HelpPage() {
                 <input 
                   type="text" 
                   required
+                  disabled={submittingFeedback}
                   value={feedbackSubject}
                   onChange={(e) => setFeedbackSubject(e.target.value)}
                   maxLength={100}
@@ -384,6 +388,8 @@ export default function HelpPage() {
                 <label className="block text-sm font-medium text-slate-700 mb-1">Nội dung chi tiết <span className="text-red-500">*</span></label>
                 <textarea 
                   required
+                  disabled={submittingFeedback}
+                  minLength={10}
                   value={feedbackMessage}
                   onChange={(e) => setFeedbackMessage(e.target.value)}
                   maxLength={1000}
@@ -415,9 +421,11 @@ export default function HelpPage() {
               Lịch sử phản hồi
             </h2>
             
+            <button type="button" className="mb-3 text-emerald-700 underline" onClick={() => { setLoadingFeedbacks(true); void fetchMyFeedbacks(); }}>Tải lại lịch sử</button>
+            {historyError && <p role="alert" className="text-red-700">{historyError}</p>}
             {loadingFeedbacks ? (
               <div className="flex justify-center py-8 text-emerald-600"><Loader2 className="animate-spin" /></div>
-            ) : feedbacks.length > 0 ? (
+            ) : historyError ? null : feedbacks.length > 0 ? (
               <div className="space-y-4 max-h-[500px] overflow-y-auto pr-2 custom-scrollbar">
                 {feedbacks.map(fb => (
                   <div key={fb._id} className="p-4 rounded-2xl border border-slate-200 bg-slate-50 flex flex-col gap-2">

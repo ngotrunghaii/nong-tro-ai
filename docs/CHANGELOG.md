@@ -1,3 +1,10 @@
+## [2026-10-20] - Kiểm chứng và sửa Hướng dẫn/Phản hồi trong bản cách ly
+
+- Phạm vi ứng dụng: feedbackController, ba hàm Feedback trong adminController, feedbackValidation, HelpPage, AdminFeedback và FeedbackDetail. Giữ model, router/limiter, shared Auth và dependency hiện có.
+- Sửa validation theo enum/giới hạn model, status lỗi DB và thông báo công khai; tìm kiếm literal, phân trang ổn định và giới hạn trường liên hệ trong response admin.
+- Guard submit/tải dữ liệu/cập nhật theo phiên và tài nguyên; chống bấm lặp, retry sau lỗi, tải chi tiết hiện tại và bộ lọc DATA. Chỉnh nội dung/liên kết hướng dẫn, tìm theo tên mục; không hứa upload ảnh Chi phí hoặc dùng form khi tài khoản khóa.
+- Giữ bằng chứng FAIL và tách lỗi locator/đối chứng unmount StrictMode của harness. Chưa có idempotency Phản hồi; mất response sau commit cần kiểm lịch sử trước khi gửi lại, chưa bảo đảm gửi đúng một lần. Không thêm dịch vụ ngoài hay khả năng chỉnh/xóa phản hồi của user.
+
 ## 2026-10-20 — DraftSubmission: restart và đối soát kết quả chưa xác định
 
 - Kiểm index MongoDB thực tế, kill/restart đúng backend QA tại claim, provider upload trước ACK, upload đã ACK và record đã commit trước response. MongoDB và mock provider được giữ qua restart; không dùng DB/dịch vụ thật.

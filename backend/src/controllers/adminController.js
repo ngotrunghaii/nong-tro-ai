@@ -1,3 +1,4 @@
+import { feedbackBodyError, feedbackQuery, feedbackIdValid, publicFeedback, escapeFeedbackSearch } from '../utils/feedbackValidation.js';
 import User from '../models/User.js';
 import CultivationArea from '../models/CultivationArea.js';
 import Expense from '../models/Expense.js';
@@ -409,59 +410,41 @@ export const getActivityDetails = async (req, res, next) => {
 
 export const getAllFeedback = async (req, res, next) => {
   try {
-    const page = parseInt(req.query.page) || 1;
-    const limit = parseInt(req.query.limit) || 10;
-    const search = req.query.search || '';
-    const status = req.query.status || '';
-    const category = req.query.category || '';
-    const sort = req.query.sort || '-createdAt';
-
-    const skip = (page - 1) * limit;
+    const parsed = feedbackQuery(req.query);
+    if (parsed.error) return errorResponse(res, parsed.error, [], 400);
+    const { page, limit, search, status, category, sort } = parsed;
     const query = {};
-
-    if (search) {
-      query.$or = [
-        { subject: { $regex: search, $options: 'i' } },
-        { contactEmail: { $regex: search, $options: 'i' } }
-      ];
-    }
-
+    if (search) query.$or = [
+      { subject: { $regex: escapeFeedbackSearch(search), $options: 'i' } },
+      { contactEmail: { $regex: escapeFeedbackSearch(search), $options: 'i' } },
+    ];
     if (status) query.status = status;
     if (category) query.category = category;
-
     const [feedbacks, total] = await Promise.all([
-      Feedback.find(query).populate('user', 'fullName email').sort(sort).skip(skip).limit(limit).lean(),
-      Feedback.countDocuments(query)
+      Feedback.find(query).populate('user', 'fullName email').sort(sort).skip((page - 1) * limit).limit(limit).lean(),
+      Feedback.countDocuments(query),
     ]);
-
     return successResponse(res, 'Lấy danh sách phản hồi thành công.', {
-      feedbacks,
-      pagination: {
-        page,
-        limit,
-        total,
-        totalPages: Math.ceil(total / limit)
-      }
+      feedbacks: feedbacks.map(row => publicFeedback(row)),
+      pagination: { page, limit, total, totalPages: Math.max(1, Math.ceil(total / limit)) },
     }, 200);
-  } catch (error) {
-    next(error);
-  }
+  } catch (error) { return next(error); }
 };
 
 export const getFeedbackById = async (req, res, next) => {
   try {
+    if (!feedbackIdValid(req.params.id)) return errorResponse(res, 'ID phản hồi không hợp lệ.', [], 400);
     const feedback = await Feedback.findById(req.params.id).populate('user', 'fullName email phone').lean();
-    if (!feedback) {
-      return errorResponse(res, 'Không tìm thấy phản hồi', [], 404);
-    }
-    return successResponse(res, 'Lấy chi tiết phản hồi thành công.', feedback, 200);
-  } catch (error) {
-    next(error);
-  }
+    if (!feedback) return errorResponse(res, 'Không tìm thấy phản hồi', [], 404);
+    return successResponse(res, 'Lấy chi tiết phản hồi thành công.', publicFeedback(feedback, true), 200);
+  } catch (error) { return next(error); }
 };
 
 export const updateFeedbackStatus = async (req, res, next) => {
   try {
+    if (!feedbackIdValid(req.params.id)) return errorResponse(res, 'ID phản hồi không hợp lệ.', [], 400);
+    const validationError = feedbackBodyError(req.body, true);
+    if (validationError) return errorResponse(res, validationError, [], 400);
     const { status, adminNote } = req.body;
     
     if (!status) {

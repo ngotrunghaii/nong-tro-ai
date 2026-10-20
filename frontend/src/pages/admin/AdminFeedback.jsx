@@ -1,88 +1,59 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { 
   MessageSquare, 
   Search, 
   Eye, 
   Loader2,
-  X
 } from 'lucide-react';
 import { adminService } from '../../services/adminService';
-import toast from 'react-hot-toast';
+import FeedbackDetail from '../../components/admin/FeedbackDetail';
+import { useLedgerRequestScope } from '../../hooks/useLedgerRequestScope';
 
 export default function AdminFeedback() {
+  const session = useLedgerRequestScope('admin-feedback');
   const [feedbacks, setFeedbacks] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
+  const [appliedSearch, setAppliedSearch] = useState('');
   const [status, setStatus] = useState('');
   const [category, setCategory] = useState('');
+  const [page, setPage] = useState(1);
   const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0, totalPages: 1 });
-  
-  const [selectedFeedback, setSelectedFeedback] = useState(null);
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [adminNote, setAdminNote] = useState('');
-  const [updateStatus, setUpdateStatus] = useState('');
-  const [isUpdating, setIsUpdating] = useState(false);
+  const [selectedId, setSelectedId] = useState(null);
+  const [listError, setListError] = useState('');
+  const [listSession, setListSession] = useState(session.key);
+  const scope = useLedgerRequestScope([page, appliedSearch, status, category].join('|'));
+  if (listSession !== session.key) {
+    setListSession(session.key); setFeedbacks([]); setLoading(true);
+    setSearch(''); setAppliedSearch(''); setStatus(''); setCategory(''); setPage(1);
+    setSelectedId(null); setListError('');
+    setPagination({ page: 1, limit: 10, total: 0, totalPages: 1 });
+  }
 
-  const fetchFeedbacks = React.useCallback(async (page = 1, searchQuery = search) => {
-    try {
-      setLoading(true);
-      const res = await adminService.getFeedbacks({ page, limit: pagination.limit, search: searchQuery, status, category });
-      setFeedbacks(res.data.feedbacks);
-      setPagination(res.data.pagination);
-    } catch (error) {
-      toast.error(error.message || 'Lỗi khi tải danh sách phản hồi');
-    } finally {
-      setLoading(false);
-    }
-  }, [pagination.limit, status, category]);
+  const fetchFeedbacks = useCallback(() => {
+    const request = scope.begin('list');
+    return adminService.getFeedbacks({ page, limit: 10, search: appliedSearch, status, category }).then(res => {
+      if (!scope.current(request)) return;
+      if (!res.success || !Array.isArray(res.data?.feedbacks) || !res.data?.pagination) throw new Error('Invalid feedback response');
+      setFeedbacks(res.data.feedbacks); setPagination(res.data.pagination); setListError('');
+    }).catch(error => {
+      if (!scope.current(request)) return;
+      setListError(error.response?.data?.message || 'Không tải được danh sách phản hồi.');
+    }).finally(() => {
+      if (scope.current(request)) setLoading(false);
+    });
+  }, [scope, page, appliedSearch, status, category]);
 
-  useEffect(() => {
-    let ignore = false;
-    const run = async () => {
-      if (!ignore) {
-        await fetchFeedbacks(pagination.page);
-      }
-    };
-    run();
-    return () => { ignore = true; };
-  }, [fetchFeedbacks, pagination.page]);
+  useEffect(() => { void fetchFeedbacks(); }, [fetchFeedbacks]);
 
   const handleSearch = (e) => {
     e.preventDefault();
-    fetchFeedbacks(1, search);
+    setLoading(true);
+    if (appliedSearch === search.trim() && page === 1) void fetchFeedbacks();
+    else { setAppliedSearch(search.trim()); setPage(1); }
   };
-
-  const openModal = (fb) => {
-    setSelectedFeedback(fb);
-    setUpdateStatus(fb.status);
-    setAdminNote(fb.adminNote || '');
-    setIsModalOpen(true);
-  };
-
-  const closeModal = () => {
-    setIsModalOpen(false);
-    setSelectedFeedback(null);
-  };
-
-  const handleUpdate = async () => {
-    if (!updateStatus) return;
-    try {
-      setIsUpdating(true);
-      const res = await adminService.updateFeedbackStatus(selectedFeedback._id, {
-        status: updateStatus,
-        adminNote: adminNote.trim() || undefined
-      });
-      if (res.success) {
-        toast.success('Cập nhật trạng thái thành công');
-        fetchFeedbacks(pagination.page);
-        closeModal();
-      }
-    } catch (error) {
-      toast.error(error.message || 'Lỗi khi cập nhật phản hồi');
-    } finally {
-      setIsUpdating(false);
-    }
-  };
+  const openModal = (fb) => setSelectedId(fb._id);
+  const closeModal = () => setSelectedId(null);
 
   const getStatusBadge = (s) => {
     switch (s) {
@@ -134,7 +105,7 @@ export default function AdminFeedback() {
           <div className="flex flex-col sm:flex-row gap-3">
             <select
               value={status}
-              onChange={(e) => setStatus(e.target.value)}
+              onChange={(e) => { if (status !== e.target.value) { setStatus(e.target.value); setPage(1); setLoading(true); } }}
               className="px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 bg-white"
             >
               <option value="">Tất cả trạng thái</option>
@@ -145,7 +116,7 @@ export default function AdminFeedback() {
             </select>
             <select
               value={category}
-              onChange={(e) => setCategory(e.target.value)}
+              onChange={(e) => { if (category !== e.target.value) { setCategory(e.target.value); setPage(1); setLoading(true); } }}
               className="px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 bg-white"
             >
               <option value="">Tất cả danh mục</option>
@@ -154,12 +125,14 @@ export default function AdminFeedback() {
               <option value="SUGGESTION">Góp ý</option>
               <option value="WEATHER">Thời tiết</option>
               <option value="AI_DIAGNOSIS">Chẩn đoán AI</option>
+              <option value="DATA">Dữ liệu</option>
               <option value="OTHER">Khác</option>
             </select>
           </div>
         </div>
 
         <div className="overflow-x-auto">
+          {listError && <div role="alert" className="p-4 text-red-700">{listError} <button type="button" onClick={() => { setLoading(true); void fetchFeedbacks(); }}>Thử lại</button></div>}
           {loading ? (
             <div className="flex justify-center items-center h-64 text-emerald-600">
               <Loader2 className="w-8 h-8 animate-spin" />
@@ -221,14 +194,14 @@ export default function AdminFeedback() {
             </span>
             <div className="flex space-x-2">
               <button
-                onClick={() => fetchFeedbacks(pagination.page - 1)}
+                onClick={() => { setLoading(true); setPage(page - 1); }}
                 disabled={pagination.page === 1}
                 className="px-3 py-1 border border-slate-300 rounded bg-white text-sm disabled:opacity-50 hover:bg-slate-50"
               >
                 Trước
               </button>
               <button
-                onClick={() => fetchFeedbacks(pagination.page + 1)}
+                onClick={() => { setLoading(true); setPage(page + 1); }}
                 disabled={pagination.page === pagination.totalPages}
                 className="px-3 py-1 border border-slate-300 rounded bg-white text-sm disabled:opacity-50 hover:bg-slate-50"
               >
@@ -239,84 +212,9 @@ export default function AdminFeedback() {
         )}
       </div>
 
-      {/* Modal Detail & Update */}
-      {isModalOpen && selectedFeedback && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm animate-in fade-in">
-          <div className="bg-white rounded-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto shadow-xl border border-slate-200 flex flex-col">
-            <div className="flex justify-between items-center p-5 border-b border-slate-100 shrink-0 sticky top-0 bg-white/95 backdrop-blur z-10">
-              <h3 className="text-lg font-bold text-slate-900">Chi tiết phản hồi</h3>
-              <button onClick={closeModal} className="text-slate-400 hover:text-slate-600 transition-colors p-1">
-                <X size={20} />
-              </button>
-            </div>
-            
-            <div className="p-6 flex-1 overflow-y-auto space-y-6">
-              {/* User info & subject */}
-              <div>
-                <h4 className="text-xl font-bold text-slate-900 mb-2">{selectedFeedback.subject}</h4>
-                <div className="flex flex-wrap gap-4 text-sm text-slate-600">
-                  <div><span className="font-medium text-slate-700">Người gửi:</span> {selectedFeedback.user?.fullName}</div>
-                  <div><span className="font-medium text-slate-700">Email LH:</span> {selectedFeedback.contactEmail}</div>
-                  <div><span className="font-medium text-slate-700">Danh mục:</span> {getCategoryLabel(selectedFeedback.category)}</div>
-                  <div><span className="font-medium text-slate-700">Ngày gửi:</span> {new Date(selectedFeedback.createdAt).toLocaleString('vi-VN')}</div>
-                </div>
-              </div>
-
-              {/* Message */}
-              <div className="bg-slate-50 rounded-xl p-4 border border-slate-100">
-                <p className="text-slate-700 whitespace-pre-wrap leading-relaxed">{selectedFeedback.message}</p>
-              </div>
-
-              {/* Admin Actions */}
-              <div className="border-t border-slate-100 pt-6 space-y-4">
-                <h5 className="font-bold text-slate-900">Xử lý phản hồi</h5>
-                
-                <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1">Cập nhật trạng thái</label>
-                  <select
-                    value={updateStatus}
-                    onChange={(e) => setUpdateStatus(e.target.value)}
-                    className="w-full md:w-1/2 px-4 py-2.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500"
-                  >
-                    <option value="NEW">Mới</option>
-                    <option value="IN_PROGRESS">Đang xử lý</option>
-                    <option value="RESOLVED">Đã giải quyết</option>
-                    <option value="CLOSED">Đóng</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1">Ghi chú / Phản hồi của Admin (hiển thị cho user)</label>
-                  <textarea
-                    value={adminNote}
-                    onChange={(e) => setAdminNote(e.target.value)}
-                    rows={4}
-                    placeholder="Nhập ghi chú hoặc câu trả lời cho người dùng..."
-                    className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 resize-none"
-                  />
-                </div>
-              </div>
-            </div>
-
-            <div className="p-5 border-t border-slate-100 flex justify-end gap-3 shrink-0 bg-slate-50 rounded-b-2xl">
-              <button
-                onClick={closeModal}
-                className="px-5 py-2.5 text-sm font-medium text-slate-600 bg-white border border-slate-300 rounded-xl hover:bg-slate-50 transition-colors"
-              >
-                Đóng
-              </button>
-              <button
-                onClick={handleUpdate}
-                disabled={isUpdating}
-                className="px-5 py-2.5 text-sm font-medium text-white bg-emerald-600 rounded-xl hover:bg-emerald-700 transition-colors flex items-center disabled:opacity-70"
-              >
-                {isUpdating && <Loader2 size={16} className="animate-spin mr-2" />}
-                Lưu thay đổi
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {selectedId && <FeedbackDetail key={session.key + '|' + selectedId} feedbackId={selectedId}
+        onClose={closeModal} getCategoryLabel={getCategoryLabel}
+        onSaved={() => { setSelectedId(null); setLoading(true); void fetchFeedbacks(); }} />}
     </div>
   );
 }
