@@ -4,11 +4,13 @@ import botAvatar from '../../assets/chatbot/nongtro-ai-assistant.webp';
 
 const SIZE = 56;
 const GAP = 12;
+const LABEL_GAP = 6;
 const DRAG_THRESHOLD = 8;
 const STEP = 24;
+const HINT_KEY = 'nong_tro_ai_chatbot_hint_seen';
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
-function visibleBounds() {
+function visibleBounds(label, hintHeight) {
   const viewport = window.visualViewport;
   const left = viewport?.offsetLeft || 0;
   const top = viewport?.offsetTop || 0;
@@ -24,15 +26,27 @@ function visibleBounds() {
   const safeRight = right - safe('right');
   const safeTop = Math.max(top + safe('top'), headerBottom);
   const safeBottom = Math.min(bottom - safe('bottom'), navTop);
-  // A zoomed viewport can be narrow: reduce the margin before shrinking the 44px target.
-  const gapX = Math.min(GAP, Math.max(0, (safeRight - safeLeft - 44) / 2));
-  const gapY = Math.min(GAP, Math.max(0, (safeBottom - safeTop - 44) / 2));
+  // Keep the entire labelled target visible, including in a narrow zoomed viewport.
+  const stacked = safeRight - safeLeft < 44 + LABEL_GAP + label.width;
+  const minWidth = stacked ? Math.max(44, label.width) : 44 + LABEL_GAP + label.width;
+  const minHeight = stacked ? 44 + LABEL_GAP + label.height : Math.max(44, label.height);
+  const gapX = Math.min(GAP, Math.max(0, (safeRight - safeLeft - minWidth) / 2));
+  const gapY = Math.min(GAP, Math.max(0, (safeBottom - safeTop - minHeight) / 2));
   const minX = safeLeft + gapX;
   const minY = safeTop + gapY;
   const usableRight = safeRight - gapX;
   const usableBottom = safeBottom - gapY;
-  const size = Math.max(0, Math.min(SIZE, usableRight - minX, usableBottom - minY));
-  return { minX, minY, maxX: usableRight - size, maxY: usableBottom - size, size, available: size >= 44 };
+  const size = Math.max(0, Math.min(SIZE,
+    usableRight - minX - (stacked ? 0 : label.width + LABEL_GAP),
+    usableBottom - minY - (stacked ? label.height + LABEL_GAP : 0)));
+  const width = stacked ? Math.max(size, label.width) : size + LABEL_GAP + label.width;
+  const height = stacked ? size + LABEL_GAP + label.height : Math.max(size, label.height);
+  return {
+    minX, minY, maxX: usableRight - width, maxY: usableBottom - height,
+    size, width, height, stacked, usableRight, usableBottom, hintHeight,
+    hintWidth: Math.min(264, usableRight - minX),
+    available: size >= 44 && width <= usableRight - minX && height <= usableBottom - minY,
+  };
 }
 
 const nearestSide = (x, bounds) => Math.abs(x - bounds.minX) < Math.abs(x - bounds.maxX) ? 'left' : 'right';
@@ -40,6 +54,10 @@ const nearestSide = (x, bounds) => Math.abs(x - bounds.minX) < Math.abs(x - boun
 export default function ChatbotLauncher({ ref, isChatOpen, onOpen }) {
   const { pathname } = useLocation();
   const buttonRef = useRef(null);
+  const labelRef = useRef(null);
+  const hintRef = useRef(null);
+  const labelMetrics = useRef({ width: 56, height: 32 });
+  const hintHeight = useRef(44);
   const boundsRef = useRef(null);
   const positionRef = useRef(null);
   const preferredRef = useRef({ side: 'right', y: null });
@@ -48,6 +66,16 @@ export default function ChatbotLauncher({ ref, isChatOpen, onOpen }) {
   const [position, setPosition] = useState(null);
   const [dragging, setDragging] = useState(false);
   const [announcement, setAnnouncement] = useState('');
+  const [showHint, setShowHint] = useState(() => {
+    try { return localStorage.getItem(HINT_KEY) !== '1'; }
+    catch { return true; }
+  });
+
+  const dismissHint = () => {
+    setShowHint(false);
+    try { localStorage.setItem(HINT_KEY, '1'); }
+    catch { /* The hint remains dismissible when browser storage is unavailable. */ }
+  };
 
   const place = useCallback(next => {
     positionRef.current = next;
@@ -60,7 +88,11 @@ export default function ChatbotLauncher({ ref, isChatOpen, onOpen }) {
   }, []);
 
   const measure = useCallback(() => {
-    const bounds = visibleBounds();
+    const label = labelRef.current?.getBoundingClientRect();
+    if (label?.width && label.height) labelMetrics.current = { width: label.width, height: label.height };
+    const hint = hintRef.current?.getBoundingClientRect();
+    if (hint?.height) hintHeight.current = hint.height;
+    const bounds = visibleBounds(labelMetrics.current, hintHeight.current);
     boundsRef.current = bounds;
     const gesture = gestureRef.current;
     if (gesture) {
@@ -90,6 +122,8 @@ export default function ChatbotLauncher({ ref, isChatOpen, onOpen }) {
     viewport?.addEventListener('scroll', schedule);
     const observer = new ResizeObserver(schedule);
     for (const element of document.querySelectorAll('.farmer-layout header, .farmer-content, nav[aria-label="Thanh điều hướng dưới cùng"]')) observer.observe(element);
+    if (labelRef.current) observer.observe(labelRef.current);
+    if (hintRef.current) observer.observe(hintRef.current);
     return () => {
       cancelAnimationFrame(frame);
       observer.disconnect();
@@ -131,6 +165,7 @@ export default function ChatbotLauncher({ ref, isChatOpen, onOpen }) {
   }), [move, consumePointerClick]);
 
   const openChat = () => {
+    dismissHint();
     buttonRef.current?.focus({ preventScroll: true });
     onOpen();
   };
@@ -147,7 +182,10 @@ export default function ChatbotLauncher({ ref, isChatOpen, onOpen }) {
     if (!gesture || gesture.pointerId !== event.pointerId) return;
     const dx = event.clientX - gesture.startX;
     const dy = event.clientY - gesture.startY;
-    if (!gesture.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
+    if (!gesture.moved) {
+      if (Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
+      dismissHint();
+    }
     gesture.moved = true;
     suppressClickRef.current = true;
     setDragging(true);
@@ -190,22 +228,37 @@ export default function ChatbotLauncher({ ref, isChatOpen, onOpen }) {
     move(direction);
   };
 
+  const hintAbove = position && position.y - GAP - position.hintHeight >= position.minY;
+  const hintBelow = position && position.y + position.height + GAP + position.hintHeight <= position.usableBottom;
+  const hintX = position ? clamp(position.side === 'left' ? position.x : position.x + position.width - position.hintWidth, position.minX, position.usableRight - position.hintWidth) - position.x : 0;
+
   return (
     <>
-      <button ref={buttonRef} type="button" data-chatbot-launcher data-dragging={dragging}
+      <div className="fixed z-40"
         hidden={isChatOpen || position?.available === false}
+        style={{ left: position?.x ?? 0, top: position?.y ?? 0, visibility: position ? 'visible' : 'hidden', display: isChatOpen || position?.available === false ? 'none' : undefined }}>
+      <button ref={buttonRef} type="button" data-chatbot-launcher data-dragging={dragging}
         onClick={handleClick} onKeyDown={handleKeyDown}
         onPointerDown={handlePointerDown} onPointerMove={handlePointerMove}
         onPointerUp={event => finishGesture(event)} onPointerCancel={event => finishGesture(event, true)}
         onLostPointerCapture={event => finishGesture(event, true)}
         onContextMenu={event => event.preventDefault()}
-        aria-label="Mở trợ lý AI" aria-haspopup="dialog" aria-controls="assistant-dialog"
-        aria-describedby="chatbot-position-help" aria-expanded={isChatOpen}
-        title="Mở trợ lý AI · Kéo hoặc dùng phím mũi tên để di chuyển"
-        className="fixed z-40 flex items-center justify-center rounded-full border-2 border-white bg-emerald-600 shadow-lg touch-none select-none"
-        style={{ left: position?.x ?? 0, top: position?.y ?? 0, width: position?.size ?? SIZE, height: position?.size ?? SIZE, visibility: position ? 'visible' : 'hidden', display: isChatOpen || position?.available === false ? 'none' : undefined, cursor: dragging ? 'grabbing' : 'grab' }}>
-        <img src={botAvatar} alt="" draggable={false} className="h-full w-full rounded-full object-cover pointer-events-none" />
+        aria-label="Hỏi AI · Mở trợ lý AI" aria-haspopup="dialog" aria-controls="assistant-dialog"
+        aria-describedby={showHint && (hintAbove || hintBelow) ? 'chatbot-position-help chatbot-first-hint' : 'chatbot-position-help'} aria-expanded={isChatOpen}
+        title="Hỏi AI · Kéo hoặc dùng phím mũi tên để di chuyển"
+        className="flex items-center justify-center rounded-full touch-none select-none"
+        style={{ width: position?.width, height: position?.height, gap: LABEL_GAP, flexDirection: position?.stacked ? 'column-reverse' : position?.side === 'left' ? 'row' : 'row-reverse', cursor: dragging ? 'grabbing' : 'grab' }}>
+        <span className="shrink-0 overflow-hidden rounded-full border-2 border-white bg-emerald-600 shadow-lg pointer-events-none" style={{ width: position?.size ?? SIZE, height: position?.size ?? SIZE }}>
+          <img src={botAvatar} alt="" draggable={false} className="h-full w-full rounded-full object-cover" />
+        </span>
+        <span ref={labelRef} className="shrink-0 whitespace-nowrap rounded-full border border-emerald-700 bg-white px-2.5 py-1.5 text-[13px] font-semibold leading-5 text-emerald-800 shadow-sm pointer-events-none">Hỏi AI</span>
       </button>
+      <div ref={hintRef} role="note" aria-hidden={!showHint || !(hintAbove || hintBelow)} className="absolute flex items-center rounded-xl border border-emerald-700 bg-white pl-3 text-xs leading-5 text-emerald-900 shadow-md"
+        style={{ width: position?.hintWidth ?? 264, left: hintX, top: hintAbove ? -GAP - position.hintHeight : (position?.height ?? SIZE) + GAP, visibility: !showHint || !position || !(hintAbove || hintBelow) ? 'hidden' : undefined }}>
+        <span id="chatbot-first-hint" className="min-w-0 flex-1">Chạm để hỏi · Kéo để di chuyển</span>
+        <button type="button" aria-label="Đóng hướng dẫn trợ lý AI" onClick={() => { dismissHint(); buttonRef.current?.focus({ preventScroll: true }); }} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-xl hover:bg-emerald-50"><span aria-hidden="true">×</span></button>
+      </div>
+      </div>
       <p id="chatbot-position-help" className="sr-only">Nhấn Enter hoặc Space để mở trò chuyện. Dùng phím mũi tên để đổi vị trí nút, Home hoặc End để chuyển lên đầu hoặc xuống cuối. Có thể đổi vị trí trong mục Vị trí nút trợ lý của cửa sổ chat.</p>
       <p role="status" className="sr-only">{announcement}</p>
     </>
