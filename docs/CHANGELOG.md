@@ -1,3 +1,12 @@
+## [2026-10-21] - Bàn giao request logger và vá dependency từ 118d2993
+
+- Request logger chỉ ghi method, route template, status và thời gian; loại URL/query/params/body/headers khỏi request log, kể cả token reset mã hóa và nhánh lỗi CORS/parser. Thêm đối chứng marker stdout/stderr thô, giữ runtime FAIL.
+- Vá follow-redirects 1.16.1 ở cả hai lock; frontend nâng có mục tiêu Axios 1.20.0, Router 7.18.2, Vite 8.1.6, Sharp 0.35.5 và các dependency gián tiếp tương thích. Bỏ XLSX không được app/script/QA dùng; giữ ExcelJS, không ép uuid khác major.
+- Cài sạch không đổi lock, engines/peer phù hợp môi trường đã kiểm. Backend production 0 advisory; dev còn 4 package high/7 advisory. Frontend còn 2 package moderate/1 advisory uuid qua ExcelJS; chưa thấy đường gọi bị ảnh hưởng, không kết luận tuyệt đối không khai thác được. Chi tiết phiên bản, advisory và lệnh chạy lại tại DEPLOYMENT mục 11.
+- Bốn module QA mới: request-log-check, http-redirect-check, deploy-check và frontend-image-scripts; dùng hạ tầng đã tracked, không đưa instrumentation vào ứng dụng.
+- Lượt frontend cuối 66 ID duy nhất: 64 PASS, 0 FAIL, 1 BLOCKED, 1 NOT RUN; PWA giữ SyncManager BLOCKED và cài/khởi chạy OS NOT RUN. Logger độc lập 12 PASS, SDK backend 7 PASS từ lượt trước được ghi riêng; giữ mọi FAIL và không nới assertion HTTP-FRONTEND-AXIOS.
+- Chỉ DB cách ly và provider mock/SMTP loopback, build envFile:false; không kiểm dịch vụ thật hoặc deploy. Không đưa runtime/cache/binary/build output vào tập bàn giao.
+
 ## [2026-10-21] - PWA/offline
 
 - Gắn PwaUpdatePrompt một lần trong App thay vì MainLayout; precache giao diện từ lần mở online, loại navigation API khỏi app-shell fallback. Bỏ runtime cache Cloudinary và chỉ dọn cache ảnh legacy khi activate.

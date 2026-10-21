@@ -1,6 +1,6 @@
 import express from 'express';
 import cors from 'cors';
-import morgan from 'morgan';
+import { requestLogger } from './middleware/requestLogger.js';
 import helmet from 'helmet';
 import healthRoutes from './routes/healthRoutes.js';
 import authRoutes from './routes/authRoutes.js';
@@ -24,6 +24,8 @@ const app = express();
 // Security Config
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
+// Log early parser/CORS failures as well as routed responses.
+app.use(requestLogger);
 app.use(helmet());
 
 // CORS Config
@@ -57,7 +59,6 @@ app.use(cors({
 // Middleware
 app.use(express.json({ limit: '100kb' }));
 app.use(express.urlencoded({ extended: true, limit: '100kb' }));
-app.use(morgan('dev'));
 
 // Routes
 app.use('/api/health', healthRoutes);

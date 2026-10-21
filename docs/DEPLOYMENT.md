@@ -7,7 +7,7 @@ Tài liệu này hướng dẫn cách cấu hình và triển khai Nông Trợ A
 - Tài khoản Cloudinary (Upload ảnh).
 - Tài khoản OpenWeather (Dữ liệu thời tiết).
 - Tài khoản Google Gemini (Dịch vụ AI).
-- Node.js version 18+ nếu chạy server riêng, hoặc tài khoản Render/Railway cho backend.
+- Node.js đáp ứng engines của package/lock và native binary theo OS/kiến trúc; bản cách ly đã kiểm dùng Node 24.20.0, npm 11.19.0 trên Windows x64. Backend có thể chạy trên Render/Railway với runtime phù hợp.
 - Tài khoản Vercel/Netlify cho frontend.
 
 ## 2. Biến môi trường Backend cần khai báo
@@ -44,7 +44,7 @@ Khi deploy frontend, sử dụng các lệnh sau:
 
 ## 5. Start command Backend
 Khi deploy backend, sử dụng lệnh sau:
-- **Build Command:** `npm install`
+- **Build Command:** `npm ci`
 - **Start Command:** `npm start` (tương đương `node src/server.js`)
 
 ## 6. Cách kiểm tra `/api/health`
@@ -73,3 +73,37 @@ Thử chức năng quên mật khẩu trên Frontend (đã deploy). Kiểm tra h
 - [ ] Gửi yêu cầu quên mật khẩu, nhận được email, và đường link trỏ đúng về trang Frontend.
 - [ ] Tải lại trang (F5/Reload) ở các route như `/overview` hoặc `/reports` không bị lỗi 404 (đã xử lý bằng `vercel.json`).
 - [ ] Cài đặt thử PWA trên điện thoại / máy tính thành công.
+
+## 11. Bàn giao logger và dependency từ HEAD 118d2993 (2026-10-21)
+
+### Request log an toàn
+
+- `backend/src/middleware/requestLogger.js` thay Morgan dev bằng JSON chỉ gồm method, route template an toàn, status và durationMs. Logger chạy trước CORS/body parser để ghi cả nhánh lỗi sớm.
+- Không ghi URL đầu vào, query, giá trị params, body hoặc headers; token reset kể cả mã hóa, OTP, password và Authorization không được đưa vào request log. Route không xác định dùng nhãn an toàn; không cam kết bộ lọc này bảo vệ mọi logger khác hoặc log reverse proxy/hosting.
+- Marker tổng hợp được kiểm trên stdout/stderr thô của ứng dụng, không chỉ che đầu ra QA; giữ các runtime FAIL trước sửa.
+
+### Dependency và audit đã đối chiếu
+
+- Backend: chỉ vá lock follow-redirects 1.16.0 → 1.16.1 trong vòng này. Production: 0 advisory. Dev: còn 4 package high (nodemon, chokidar, braces, brace-expansion), từ 7 advisory duy nhất; chưa thay nodemon hoặc tự áp dụng audit fix.
+- Sáu advisory brace-expansion: GHSA-3jxr-9vmj-r5cp, GHSA-mh99-v99m-4gvg, GHSA-rgw5-rvv9-x895, GHSA-q2hr-2g5m-vwhr, GHSA-qhr7-859c-m2p7, GHSA-6j4f-fj2g-mc7p. Advisory braces: GHSA-vfj7-8cjw-p6xm. Đây là nhánh công cụ dev; không cộng số package thành số advisory.
+- Frontend: Axios 1.20.0; react-router/react-router-dom 7.18.2; Vite 8.1.6; Sharp 0.35.5; follow-redirects 1.16.1. Các bản vá gián tiếp: DOMPurify 3.4.16, PostCSS 8.5.23, nanoid 3.3.18, source-map-js 1.2.2, Browserslist 4.28.7, baseline-browser-mapping 2.11.0, fast-uri 3.1.8; mọi bản sao brace-expansion lên 1.1.21/2.1.7/5.0.12 theo range cha.
+- Closure cần thiết gồm Rolldown/native bindings 1.1.5, @oxc-project/types 0.139.0, Sharp native 0.35.5/libvips package 1.3.4 và các dependency WASM theo ràng buộc cha. Lock cuối không có override thường trực, không thêm dependency gián tiếp thành trực tiếp; npm ci không đổi lock.
+- Bỏ XLSX 0.18.5 vì không có import sử dụng trong app, script hoặc QA; export giữ ExcelJS 4.4.0. Điều kiện chia chunk chứa chuỗi xlsx không phải import thư viện.
+- Frontend production và audit toàn cây cùng còn 2 package moderate (ExcelJS → uuid 8.3.2), từ 1 advisory [GHSA-w5hq-g745-h8pq](https://github.com/uuidjs/uuid/security/advisories/GHSA-w5hq-g745-h8pq); không có advisory bổ sung trong cây dev, không còn high/critical frontend ở lần kiểm này.
+- Bản vá uuid 11.1.1 nằm ngoài range ^8.3.0 của ExcelJS 4.4.0; chưa có bản cha phát hành tương thích được chọn. Không ép override khác major hoặc hạ ExcelJS để đưa audit về 0. Advisory liên quan v3/v5/v6 với buffer; mã ExcelJS đã rà chỉ import v4. Hiện chưa thấy đường gọi bị ảnh hưởng trong export ứng dụng, không kết luận tuyệt đối không khai thác được; cần đánh giá lại khi dependency/đường dùng thay đổi.
+
+### Chạy lại trong QA cách ly
+
+- Công cụ đã kiểm: Node 24.20.0, npm 11.19.0, Windows x64, Playwright 1.64.0/Chromium 156.0.8078.4. Cài theo lock bằng npm ci tại backend, frontend và qa/browser; kiểm engines/peer và native binary theo OS/kiến trúc trước khi dùng môi trường khác.
+- Bốn module mới tái sử dụng guard trước import, MongoDB QA riêng và các module SMTP/SDK/PWA đã tracked; không nạp .env*, không gọi provider thật. Build của deploy-check/pwa-run dùng envFile:false và server loopback riêng.
+- Chạy từ gốc repo:
+  - `node qa/diagnosis-check/request-log-check.cjs`
+  - `node qa/diagnosis-check/http-redirect-check.cjs`
+  - `node qa/diagnosis-check/frontend-image-scripts.cjs`
+  - `node qa/diagnosis-check/deploy-check.cjs`
+  - `node qa/diagnosis-check/pwa-run.cjs`
+  - `node qa/diagnosis-check/dependency-sdk.cjs` khi kiểm lại boundary SDK/HTTP backend.
+- MongoDB/Chromium là công cụ cài ngoài mã nguồn; không đưa executable/node_modules vào Git. Harness còn đường dẫn máy cố định D:/nong-tro-ai cho MongoDB QA/Git fallback và cần Git object 8c4825d cho cấu hình PWA legacy; chưa sửa cơ chế cấu hình binary trong vòng này. Không trỏ harness vào DB thật.
+- Lượt frontend cuối: 66 ID duy nhất, 64 PASS, 0 FAIL, 1 BLOCKED, 1 NOT RUN (HTTP 12, ảnh 3, tích hợp build 27, PWA 22 PASS + 1 BLOCKED + 1 NOT RUN). Giữ assertion HTTP-FRONTEND-AXIOS; nguồn runner khớp snapshot kiểm chứng. Logger độc lập 12 PASS và boundary SDK 7 PASS đã có bằng chứng ở lượt trước, không cộng các lượt chạy lặp thành ca mới.
+- File Excel/PDF tải thật, login/đổi phiên/điều hướng, Sharp/script ảnh và PWA update/cache đã kiểm; không pageerror hoặc request ngoài contract trong lượt tích hợp cuối. Runtime/build/file tải/ảnh bằng chứng giữ ngoài tập commit.
+- PWA-NO-BACKGROUND-SYNC vẫn BLOCKED do Chromium báo Background Sync is disabled.; PWA-NATIVE-OS-INSTALL vẫn NOT RUN vì chưa cài/khởi chạy qua OS. Xem ARCHITECTURE mục 6; không chuyển hai ca thành PASS, không tuyên bố đã kiểm hosting/thiết bị/dịch vụ thật hoặc đủ điều kiện deploy production.
