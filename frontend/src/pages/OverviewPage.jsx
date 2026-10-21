@@ -1,5 +1,4 @@
 import { useState, useEffect, useCallback } from 'react';
-import { useOutletContext } from 'react-router-dom';
 import { useLedgerRequestScope } from '../hooks/useLedgerRequestScope';
 import { useAuth } from '../contexts/AuthContext';
 import { dashboardService } from '../services/dashboardService';
@@ -13,7 +12,6 @@ import OverviewTaskPanel from '../components/overview/OverviewTaskPanel';
 import OverviewCropStatus from '../components/overview/OverviewCropStatus';
 import OverviewQuickActions from '../components/overview/OverviewQuickActions';
 import OverviewRecentDiagnosis from '../components/overview/OverviewRecentDiagnosis';
-import AssistantLauncher from '../components/layout/AssistantLauncher';
 import { formatLedgerMoney as formatMoney, formatHarvestQuantitySummary, summarizeHarvestQuantities, LEDGER_ROUNDING_NOTE } from '../utils/harvestUnits';
 
 export default function OverviewPageRoute() {
@@ -22,7 +20,6 @@ export default function OverviewPageRoute() {
 }
 
 function OverviewPage() {
-  const { openAssistant } = useOutletContext();
   const { user } = useAuth();
   const scope = useLedgerRequestScope();
   const userName = user?.fullName || 'Nông dân';
@@ -49,14 +46,11 @@ function OverviewPage() {
 
   if (loading) {
     return (
-      <div>
       <div className="min-h-[60vh] flex items-center justify-center">
         <div className="flex flex-col items-center text-slate-500">
           <Loader2 className="animate-spin mb-3 text-emerald-600" size={32} />
           <p className="text-sm font-medium">Đang tải dữ liệu tổng quan...</p>
         </div>
-      </div>
-      <AssistantLauncher onOpen={openAssistant} />
       </div>
     );
   }
@@ -73,7 +67,6 @@ function OverviewPage() {
         >
           Thử lại
         </button>
-        <div className="mt-4 w-full max-w-md"><AssistantLauncher onOpen={openAssistant} /></div>
       </div>
     );
   }
@@ -127,8 +120,6 @@ function OverviewPage() {
           accent={stats.estimatedProfit >= 0 ? "emerald" : "red"}
         />
       </div>
-
-      <AssistantLauncher onOpen={openAssistant} />
 
       {/* ── QUICK ACTIONS ────────────────────────────────────────────── */}
       <OverviewQuickActions />

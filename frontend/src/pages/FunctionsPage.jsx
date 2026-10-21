@@ -1,7 +1,6 @@
-import { Link, useOutletContext } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { CloudSun, Sprout, ChartNoAxesColumnIncreasing, FileText, BookOpen, MessageSquare, ChevronRight, Download } from 'lucide-react';
 import { useInstallPrompt } from '../hooks/useInstallPrompt';
-import AssistantLauncher from '../components/layout/AssistantLauncher';
 
 const GROUPS = [
   { name: 'Theo dõi', items: [
@@ -19,7 +18,6 @@ const GROUPS = [
 ];
 
 export default function FunctionsPage() {
-  const { openAssistant } = useOutletContext();
   const { isInstallable, promptInstall } = useInstallPrompt();
   return (
     <div className="mx-auto max-w-3xl space-y-5">
@@ -41,7 +39,6 @@ export default function FunctionsPage() {
           </div>
         </section>
       ))}
-      <AssistantLauncher onOpen={openAssistant} />
       {isInstallable && <button type="button" onClick={promptInstall} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-white p-3 text-sm font-semibold text-emerald-700"><Download size={18} />Cài đặt ứng dụng</button>}
     </div>
   );

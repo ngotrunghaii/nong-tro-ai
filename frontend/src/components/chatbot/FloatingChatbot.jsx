@@ -1,11 +1,12 @@
 import { useLedgerRequestScope } from '../../hooks/useLedgerRequestScope';
-import { useState, useRef, useEffect, useLayoutEffect, useCallback, useImperativeHandle } from 'react';
+import { useState, useRef, useEffect, useLayoutEffect, useCallback } from 'react';
 import { X, Send, RotateCcw, RefreshCw } from 'lucide-react';
 import botAvatar from '../../assets/chatbot/nongtro-ai-assistant.webp';
 import apiClient from '../../services/apiClient';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { useNavigate } from 'react-router-dom';
+import ChatbotLauncher from './ChatbotLauncher';
 
 const INITIAL_MESSAGE = {
   id: 1,
@@ -50,7 +51,7 @@ const resolveErrorInfo = error => {
   return { code: 'NETWORK_ERROR', message: 'Chưa nhận được câu trả lời. Vui lòng kiểm tra kết nối và thử lại.', canRetry: true };
 };
 
-export default function FloatingChatbot({ ref }) {
+export default function FloatingChatbot() {
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState([INITIAL_MESSAGE]);
 
@@ -66,7 +67,7 @@ export default function FloatingChatbot({ ref }) {
   const activeRequest = useRef(null);
   const dialogRef = useRef(null);
   const openerRef = useRef(null);
-  useImperativeHandle(ref, () => ({ open() { setIsOpen(true); } }), []);
+  const launcherRef = useRef(null);
   useLayoutEffect(() => () => {
     activeRequest.current?.abort();
     activeRequest.current = null;
@@ -74,10 +75,9 @@ export default function FloatingChatbot({ ref }) {
   if (viewSession !== scope.key) {
     setViewSession(scope.key); setIsOpen(false); setMessages([INITIAL_MESSAGE]); setInputValue(''); setIsTyping(false); setInputError('');
   }
-  // Keep focus in the assistant and restore it to its in-layout launcher.
+  // Keep focus in the assistant and restore it to the floating launcher.
   useEffect(() => {
     if (!isOpen) return;
-    openerRef.current = document.activeElement;
     dialogRef.current?.querySelector('input')?.focus({ preventScroll: true });
     return () => { if (openerRef.current?.isConnected) openerRef.current.focus({ preventScroll: true }); };
   }, [isOpen]);
@@ -146,18 +146,27 @@ export default function FloatingChatbot({ ref }) {
     return () => window.removeEventListener('keydown', handleDialogKeyDown);
   }, [isOpen, handleClose]);
 
-  if (!isOpen) return null;
-
   return (
     <>
+      <ChatbotLauncher ref={launcherRef} isChatOpen={isOpen} onOpen={() => { openerRef.current = document.activeElement; setIsOpen(true); }} />
+      {isOpen && <>
       <style>{`
         .chat-scroll::-webkit-scrollbar { width: 5px; height: 5px; }
         .chat-scroll::-webkit-scrollbar-track { background: transparent; }
         .chat-scroll::-webkit-scrollbar-thumb { background-color: #cbd5e1; border-radius: 10px; }
         .hide-scrollbar::-webkit-scrollbar { display: none; }
         .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        .assistant-dialog { container: assistant-chat / size; }
+        @container assistant-chat (max-height: 420px) {
+          .assistant-suggestions { display: none; }
+        }
+        @container assistant-chat (max-height: 300px) {
+          .assistant-position { display: none; }
+        }
       `}</style>
-      <div className="assistant-overlay fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 md:p-6">
+      <div className="assistant-overlay fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 md:p-6"
+        onPointerDownCapture={() => launcherRef.current?.startPointerGesture()}
+        onClickCapture={event => launcherRef.current?.consumePointerClick(event)}>
       <div ref={dialogRef} id="assistant-dialog" role="dialog" aria-modal="true" aria-labelledby="assistant-title" className="assistant-dialog flex flex-col bg-white shadow-2xl md:border md:border-emerald-100 md:rounded-3xl overflow-hidden w-full md:w-[420px] h-full md:h-[75dvh] md:max-h-[580px] min-h-0">
         {/* Header */}
         <div className="bg-emerald-600 px-4 sm:px-5 py-3 pt-[calc(0.75rem+env(safe-area-inset-top))] sm:py-3.5 flex items-center justify-between text-white shadow-xs shrink-0">
@@ -196,6 +205,16 @@ export default function FloatingChatbot({ ref }) {
           </div>
         </div>
 
+        <details className="assistant-position shrink-0 border-b border-slate-100 bg-white px-4 text-xs text-slate-600">
+          <summary className="flex min-h-11 cursor-pointer items-center font-semibold">Vị trí nút trợ lý</summary>
+          <div role="group" aria-label="Đổi vị trí nút trợ lý" className="grid grid-cols-2 gap-2 pb-3">
+            {[
+              ['left', 'Mép trái'], ['right', 'Mép phải'],
+              ['up', 'Lên trên'], ['down', 'Xuống dưới'],
+              ['reset', 'Đặt lại vị trí'],
+            ].map(([direction, label]) => <button key={direction} type="button" onClick={() => launcherRef.current?.move(direction)} className="min-h-11 rounded-xl border border-slate-200 px-3 py-2 text-sm font-medium hover:bg-emerald-50">{label}</button>)}
+          </div>
+        </details>
 
         {/* Chat Area */}
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5 bg-slate-50 flex flex-col gap-4 chat-scroll">
@@ -325,6 +344,7 @@ export default function FloatingChatbot({ ref }) {
       </div>
       </div>
 
+      </>}
     </>
   );
 }
