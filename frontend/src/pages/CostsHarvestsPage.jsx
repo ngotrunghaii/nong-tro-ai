@@ -90,6 +90,7 @@ const PaginationControls = ({ pagination, onPageChange }) => {
       </div>
       <div className="flex items-center gap-2">
         <button
+          aria-label="Trang trước"
           onClick={() => onPageChange(pagination.page - 1)}
           disabled={!pagination.hasPrevPage}
           className="p-1 sm:px-2 sm:py-1 rounded bg-white border border-slate-200 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-50 transition-colors flex items-center font-medium"
@@ -99,6 +100,7 @@ const PaginationControls = ({ pagination, onPageChange }) => {
         </button>
         <span className="font-semibold px-2">Trang {pagination.page} / {pagination.totalPages}</span>
         <button
+          aria-label="Trang sau"
           onClick={() => onPageChange(pagination.page + 1)}
           disabled={!pagination.hasNextPage}
           className="p-1 sm:px-2 sm:py-1 rounded bg-white border border-slate-200 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-50 transition-colors flex items-center font-medium"
@@ -324,7 +326,7 @@ function CostsHarvestsPage({ resumeType }) {
                         )}
                       </td>
                       <td className="px-2 py-3.5 text-center">
-                        <div className="flex items-center justify-center gap-1 opacity-100 lg:opacity-0 group-hover:opacity-100 transition-opacity">
+                        <div className="flex items-center justify-center gap-1 opacity-100 lg:opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
                           <button
                             onClick={() => handleEditExpense(c)}
                             title="Sửa chi phí"
@@ -440,7 +442,7 @@ function CostsHarvestsPage({ resumeType }) {
                       <td className="px-3 py-3.5 text-right font-extrabold text-emerald-700 whitespace-nowrap">{fmt(h.totalRevenue)}</td>
                       <td className="px-3 py-3.5 text-center text-slate-500 whitespace-nowrap">{formatDate(h.harvestDate)}</td>
                       <td className="px-2 py-3.5 text-center">
-                        <div className="flex items-center justify-center gap-1 opacity-100 lg:opacity-0 group-hover:opacity-100 transition-opacity">
+                        <div className="flex items-center justify-center gap-1 opacity-100 lg:opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
                           <button
                             onClick={() => handleEditHarvest(h)}
                             title="Sửa thu hoạch"

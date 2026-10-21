@@ -5,6 +5,7 @@ import {
   Sprout, Ruler, Droplets, Leaf, Calendar, Info, X
 } from 'lucide-react';
 import apiClient from '../services/apiClient';
+import useDialogFocus from '../hooks/useDialogFocus';
 import { usePlantedDays } from '../utils/cultivationDateUtils';
 import SeasonListSection from '../components/seasons/SeasonListSection';
 import FarmingLogListSection from '../components/farming-logs/FarmingLogListSection';
@@ -80,6 +81,7 @@ export default function CultivationAreaDetailPage() {
   const [apiError, setApiError] = useState(null);
   
   const [showStageModal, setShowStageModal] = useState(false);
+  const stageDialogRef = useDialogFocus(showStageModal);
   const [selectedStage, setSelectedStage] = useState('');
   const [stageNote, setStageNote] = useState('');
   const [isUpdatingStage, setIsUpdatingStage] = useState(false);
@@ -412,11 +414,12 @@ export default function CultivationAreaDetailPage() {
 
       {/* ── Stage Update Modal ────────────────────────────────────── */}
       {showStageModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
-          <div className="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden flex flex-col max-h-[90vh]">
-            <div className="p-5 border-b border-slate-100 flex items-center justify-between">
+        <div ref={stageDialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Cập nhật giai đoạn canh tác" className="farmer-modal fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-900/50 backdrop-blur-sm">
+          <div className="farmer-modal-panel bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden flex flex-col max-h-[90dvh] min-h-0">
+            <div className="p-5 border-b border-slate-100 flex items-center justify-between shrink-0">
               <h3 className="text-lg font-bold text-slate-900">Cập nhật giai đoạn canh tác</h3>
               <button 
+                aria-label="Đóng giai đoạn"
                 onClick={() => setShowStageModal(false)}
                 className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-lg transition-colors"
               >
@@ -424,11 +427,11 @@ export default function CultivationAreaDetailPage() {
               </button>
             </div>
             
-            <div className="p-6 overflow-y-auto">
+            <div className="p-4 sm:p-6 min-h-0 overflow-y-auto overscroll-contain">
               <p className="text-sm text-slate-600 mb-4">
                 Chọn giai đoạn phát triển hiện tại của khu canh tác:
               </p>
-              <div className="space-y-2 mt-2 max-h-48 overflow-y-auto pr-1">
+              <div className="space-y-2 mt-2">
                 {Object.entries(STAGE_LABELS).map(([key, label]) => (
                   <label 
                     key={key}
@@ -451,10 +454,11 @@ export default function CultivationAreaDetailPage() {
                 ))}
               </div>
               <div className="mt-4">
-                <label className="block text-sm font-semibold text-slate-600 mb-1.5">
+                <label htmlFor="stage-note" className="block text-sm font-semibold text-slate-600 mb-1.5">
                   Ghi chú (tùy chọn)
                 </label>
                 <textarea
+                  id="stage-note"
                   value={stageNote}
                   onChange={(e) => setStageNote(e.target.value)}
                   placeholder="Ghi chú về sự phát triển của cây..."
@@ -465,7 +469,7 @@ export default function CultivationAreaDetailPage() {
               </div>
             </div>
             
-            <div className="p-5 border-t border-slate-100 flex justify-end gap-3 bg-slate-50">
+            <div className="p-5 border-t border-slate-100 flex justify-end gap-3 bg-slate-50 shrink-0">
               <button 
                 onClick={() => setShowStageModal(false)}
                 className="px-5 py-2 text-sm font-semibold text-slate-600 bg-white border border-slate-200 rounded-xl hover:bg-slate-100 transition-colors"

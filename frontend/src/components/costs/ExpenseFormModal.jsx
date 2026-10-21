@@ -2,8 +2,9 @@ import DraftSubmissionStatus from '../ui/DraftSubmissionStatus';
 import { useLedgerRequestScope } from '../../hooks/useLedgerRequestScope';
 import DateInput from '../ui/DateInput';
 import { todayDateOnly, toDateOnly } from '../../utils/dateInput';
-import React, { useState, useEffect, useRef } from 'react';
-import { X, Wallet, AlertCircle, Loader2, Plus, ChevronUp, MapPin, WifiOff, Save, RefreshCw, Trash2 } from 'lucide-react';
+import { useState, useEffect, useRef } from 'react';
+import useDialogFocus from '../../hooks/useDialogFocus';
+import { X, Wallet, AlertCircle, Loader2, Plus, ChevronUp, MapPin, WifiOff, Save, RefreshCw } from 'lucide-react';
 import apiClient from '../../services/apiClient';
 import { useNetworkStatus } from '../../hooks/useNetworkStatus';
 import { useDraft } from '../../hooks/useDraft';
@@ -98,6 +99,7 @@ export default function ExpenseFormModal({
   onAreasRefresh,
   editingExpense,
 }) {
+  const dialogRef = useDialogFocus(isOpen);
   const isEditMode = Boolean(editingExpense);
   const [areas, setAreas] = useState(propAreas || []);
   const [seasons, setSeasons] = useState([]);
@@ -410,11 +412,12 @@ export default function ExpenseFormModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={isEditMode ? 'Sửa chi phí' : 'Ghi chi phí mới'}
+      className="farmer-modal fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4"
       style={{ backgroundColor: 'rgba(15, 23, 42, 0.45)' }}
       onClick={(e) => { if (e.target === e.currentTarget) handleClose(); }}
     >
-      <div className="w-full max-w-xl bg-white rounded-3xl shadow-2xl flex flex-col max-h-[90vh]">
+      <div className="farmer-modal-panel w-full max-w-xl bg-white rounded-2xl sm:rounded-3xl shadow-2xl flex flex-col max-h-[90dvh] overflow-hidden min-h-0">
 
         {/* Header */}
         <div className="flex items-start justify-between px-7 pt-6 pb-4 border-b border-slate-100 shrink-0">
@@ -440,7 +443,7 @@ export default function ExpenseFormModal({
         </div>
 
         {/* Body */}
-        <form id="expense-form" onSubmit={handleSubmit} className="overflow-y-auto px-7 py-5 space-y-4">
+        <form id="expense-form" onSubmit={handleSubmit} className="min-h-0 overflow-y-auto overscroll-contain px-4 sm:px-7 py-4 sm:py-5 space-y-4">
 
           {successMsg && (
             <div className="flex items-center gap-2 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-xl px-4 py-3 text-sm font-semibold">

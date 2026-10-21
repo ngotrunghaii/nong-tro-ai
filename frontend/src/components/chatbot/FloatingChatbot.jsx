@@ -1,5 +1,5 @@
 import { useLedgerRequestScope } from '../../hooks/useLedgerRequestScope';
-import { useState, useRef, useEffect, useLayoutEffect, useCallback } from 'react';
+import { useState, useRef, useEffect, useLayoutEffect, useCallback, useImperativeHandle } from 'react';
 import { X, Send, RotateCcw, RefreshCw } from 'lucide-react';
 import botAvatar from '../../assets/chatbot/nongtro-ai-assistant.webp';
 import apiClient from '../../services/apiClient';
@@ -50,7 +50,7 @@ const resolveErrorInfo = error => {
   return { code: 'NETWORK_ERROR', message: 'Chưa nhận được câu trả lời. Vui lòng kiểm tra kết nối và thử lại.', canRetry: true };
 };
 
-export default function FloatingChatbot() {
+export default function FloatingChatbot({ ref }) {
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState([INITIAL_MESSAGE]);
 
@@ -64,6 +64,9 @@ export default function FloatingChatbot() {
   const [inputError, setInputError] = useState('');
   const messageId = useRef(1);
   const activeRequest = useRef(null);
+  const dialogRef = useRef(null);
+  const openerRef = useRef(null);
+  useImperativeHandle(ref, () => ({ open() { setIsOpen(true); } }), []);
   useLayoutEffect(() => () => {
     activeRequest.current?.abort();
     activeRequest.current = null;
@@ -71,19 +74,17 @@ export default function FloatingChatbot() {
   if (viewSession !== scope.key) {
     setViewSession(scope.key); setIsOpen(false); setMessages([INITIAL_MESSAGE]); setInputValue(''); setIsTyping(false); setInputError('');
   }
-  // Khóa cuộn màn hình phía dưới khi chatbot mở trên mobile
+  // Keep focus in the assistant and restore it to its in-layout launcher.
   useEffect(() => {
-    if (isOpen && window.innerWidth < 768) {
-      const originalOverflow = document.body.style.overflow;
-      document.body.style.overflow = 'hidden';
-      return () => {
-        document.body.style.overflow = originalOverflow;
-      };
-    }
+    if (!isOpen) return;
+    openerRef.current = document.activeElement;
+    dialogRef.current?.querySelector('input')?.focus({ preventScroll: true });
+    return () => { if (openerRef.current?.isConnected) openerRef.current.focus({ preventScroll: true }); };
   }, [isOpen]);
 
   const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    const scroller = messagesEndRef.current?.parentElement;
+    scroller?.scrollTo({ top: scroller.scrollHeight, behavior: 'smooth' });
   };
 
   useEffect(() => {
@@ -118,8 +119,8 @@ export default function FloatingChatbot() {
       if (scope.current(ticket)) { setIsTyping(false); scope.release(ticket); }
     }
   }, [inputValue, messages, scope]);
-  const invalidateSend = () => { activeRequest.current?.abort(); activeRequest.current = null; const ticket = scope.begin('send'); scope.release(ticket); setIsTyping(false); };
-  const handleClose = () => { invalidateSend(); setIsOpen(false); };
+  const invalidateSend = useCallback(() => { activeRequest.current?.abort(); activeRequest.current = null; const ticket = scope.begin('send'); scope.release(ticket); setIsTyping(false); }, [scope]);
+  const handleClose = useCallback(() => { invalidateSend(); setIsOpen(false); }, [invalidateSend]);
   const handleSuggestionClick = sug => {
     if (sug.path) { handleClose(); navigate(sug.path); } else if (sug.action) void handleSend(sug.action);
   };
@@ -130,22 +131,22 @@ export default function FloatingChatbot() {
     }
   };
 
-  if (!isOpen) {
-    return (
-      <button
-        onClick={() => setIsOpen(true)}
-        className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-3.5 md:bottom-6 md:right-6 z-40 flex items-center justify-center w-12 h-12 md:w-auto md:h-auto bg-emerald-600/95 backdrop-blur-sm text-white rounded-full shadow-lg hover:shadow-xl hover:bg-emerald-600 transition-all duration-300 hover:-translate-y-0.5 md:gap-2.5 md:py-1.5 md:pl-1.5 md:pr-5 group min-w-[48px] min-h-[48px]"
-        aria-label="Mở trợ lý AI"
-      >
-        <img
-          src={botAvatar}
-          alt="Trợ lý AI"
-          className="w-10 h-10 md:w-[42px] md:h-[42px] rounded-full object-cover border-2 border-white bg-white shadow-xs shrink-0 group-hover:scale-105 transition-transform"
-        />
-        <span className="font-bold text-sm hidden md:block tracking-wide">Trợ lý AI</span>
-      </button>
-    );
-  }
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleDialogKeyDown = (event) => {
+      if (event.key === 'Escape') { event.preventDefault(); handleClose(); }
+      if (event.key !== 'Tab') return;
+      const dialog = dialogRef.current;
+      const controls = [...dialog.querySelectorAll('button:not(:disabled), input:not(:disabled), a[href]')].filter(el => el.getClientRects().length);
+      const first = controls[0], last = controls.at(-1);
+      if (event.shiftKey && (document.activeElement === first || !dialog.contains(document.activeElement))) { event.preventDefault(); last?.focus(); }
+      if (!event.shiftKey && (document.activeElement === last || !dialog.contains(document.activeElement))) { event.preventDefault(); first?.focus(); }
+    };
+    window.addEventListener('keydown', handleDialogKeyDown);
+    return () => window.removeEventListener('keydown', handleDialogKeyDown);
+  }, [isOpen, handleClose]);
+
+  if (!isOpen) return null;
 
   return (
     <>
@@ -156,28 +157,30 @@ export default function FloatingChatbot() {
         .hide-scrollbar::-webkit-scrollbar { display: none; }
         .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
       `}</style>
-      <div className="fixed inset-0 md:inset-auto md:bottom-8 md:right-8 z-50 flex flex-col bg-white shadow-2xl md:shadow-[0_12px_40px_rgba(0,0,0,0.18)] md:border md:border-emerald-100 rounded-none md:rounded-[24px] overflow-hidden md:w-[420px] h-[100dvh] md:h-[75vh] md:max-h-[580px]">
+      <div className="assistant-overlay fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 md:p-6">
+      <div ref={dialogRef} id="assistant-dialog" role="dialog" aria-modal="true" aria-labelledby="assistant-title" className="assistant-dialog flex flex-col bg-white shadow-2xl md:border md:border-emerald-100 md:rounded-3xl overflow-hidden w-full md:w-[420px] h-full md:h-[75dvh] md:max-h-[580px] min-h-0">
         {/* Header */}
         <div className="bg-emerald-600 px-4 sm:px-5 py-3 pt-[calc(0.75rem+env(safe-area-inset-top))] sm:py-3.5 flex items-center justify-between text-white shadow-xs shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="bg-white rounded-full p-0.5 shadow-xs border border-emerald-500/30">
+          <div className="flex min-w-0 items-center gap-2">
+            <div className="hidden sm:block bg-white rounded-full p-0.5 shadow-xs border border-emerald-500/30">
               <img src={botAvatar} alt="Bot" className="w-9 h-9 sm:w-10 sm:h-10 rounded-full object-cover" />
             </div>
-            <div>
+            <div className="min-w-0">
               <div className="flex items-center gap-2 mb-0.5">
-                <h3 className="font-bold text-sm sm:text-base leading-none">Trợ lý Nông Trợ AI</h3>
-                <span className="bg-emerald-500/50 text-[10px] px-2 py-0.5 rounded-full font-medium border border-emerald-400/50 leading-none flex items-center gap-1">
+                <h3 id="assistant-title" className="font-bold text-sm sm:text-base leading-snug">Trợ lý Nông Trợ AI</h3>
+                <span className="hidden sm:flex bg-emerald-500/50 text-[10px] px-2 py-0.5 rounded-full font-medium border border-emerald-400/50 leading-none items-center gap-1">
                   <span className="w-1.5 h-1.5 rounded-full bg-green-300"></span>
                   Sẵn sàng
                 </span>
               </div>
-              <p className="text-[11px] text-emerald-100/90 leading-none mt-1">Hướng dẫn và kiến thức tham khảo; không đọc dữ liệu tài khoản.</p>
+              <p className="text-xs text-emerald-100 leading-snug mt-1">Hướng dẫn và kiến thức tham khảo; không đọc dữ liệu tài khoản.</p>
             </div>
           </div>
-          <div className="flex items-center gap-1">
+          <div className="flex shrink-0 items-center gap-1">
             <button
               onClick={handleReset}
               title="Làm mới trò chuyện"
+              aria-label="Làm mới trò chuyện"
               className="text-emerald-100 hover:text-white hover:bg-emerald-500 p-2 rounded-xl transition-colors flex items-center justify-center min-w-[44px] min-h-[44px]"
             >
               <RotateCcw size={18} />
@@ -185,6 +188,7 @@ export default function FloatingChatbot() {
             <button
               onClick={handleClose}
               title="Đóng"
+              aria-label="Đóng trợ lý AI"
               className="text-emerald-100 hover:text-white hover:bg-emerald-500 p-2 rounded-xl transition-colors flex items-center justify-center min-w-[44px] min-h-[44px]"
             >
               <X size={20} />
@@ -194,7 +198,7 @@ export default function FloatingChatbot() {
 
 
         {/* Chat Area */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-5 bg-slate-50 flex flex-col gap-4 chat-scroll">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5 bg-slate-50 flex flex-col gap-4 chat-scroll">
           {messages.map((msg) => (
             <div
               key={msg.id}
@@ -206,7 +210,7 @@ export default function FloatingChatbot() {
                 </div>
               )}
               <div
-                className={`max-w-[85%] sm:max-w-[80%] px-3.5 sm:px-4 py-2.5 sm:py-3 text-sm leading-relaxed shadow-xs ${
+                className={`min-w-0 max-w-[85%] sm:max-w-[80%] [overflow-wrap:anywhere] px-3.5 sm:px-4 py-2.5 sm:py-3 text-sm leading-relaxed shadow-xs ${
                   msg.isBot
                     ? msg.isError
                       ? 'bg-amber-50 border border-amber-200 rounded-2xl rounded-bl-xs text-amber-900'
@@ -247,7 +251,7 @@ export default function FloatingChatbot() {
                       <button
                         onClick={() => handleSend(msg.retryText, msg.retryUserId)}
                         disabled={isTyping}
-                        className="mt-2 flex items-center gap-1.5 text-xs font-bold text-amber-700 hover:text-amber-900 disabled:opacity-50 disabled:cursor-not-allowed transition-colors min-h-[36px]"
+                        className="mt-2 flex items-center gap-1.5 text-xs font-bold text-amber-700 hover:text-amber-900 disabled:opacity-50 disabled:cursor-not-allowed transition-colors min-h-[44px]"
                       >
                         <RefreshCw size={12} />
                         Thử lại
@@ -276,14 +280,14 @@ export default function FloatingChatbot() {
         </div>
 
         {/* Quick Suggestions */}
-        <div className="bg-emerald-50/60 border-t border-emerald-100/80 px-3 py-2 max-h-[85px] overflow-y-auto chat-scroll shrink-0">
-          <div className="flex flex-wrap gap-1.5">
+        <div className="assistant-suggestions bg-emerald-50/60 border-t border-emerald-100/80 px-3 py-2 overflow-x-auto overscroll-contain shrink-0">
+          <div className="flex w-max gap-1.5">
             {SUGGESTIONS.map((sug, idx) => (
               <button
                 key={idx}
                 onClick={() => handleSuggestionClick(sug)}
                 disabled={isTyping}
-                className="text-xs font-semibold bg-white border border-emerald-200 text-emerald-700 px-3 py-1.5 rounded-full hover:bg-emerald-50 hover:border-emerald-300 transition-all shadow-2xs disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1 min-h-[32px]"
+                className="text-xs font-semibold bg-white border border-emerald-200 text-emerald-700 px-3 py-1.5 rounded-full hover:bg-emerald-50 hover:border-emerald-300 transition-all shadow-2xs disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1 min-h-[44px]"
               >
                 {sug.label}
               </button>
@@ -302,7 +306,8 @@ export default function FloatingChatbot() {
             onKeyDown={handleKeyDown}
             disabled={isTyping}
             placeholder="Nhập câu hỏi..."
-            className="flex-1 bg-slate-50 border border-slate-200 text-base sm:text-sm rounded-full px-4 py-2.5 sm:py-3 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-colors disabled:bg-slate-100 disabled:cursor-not-allowed min-h-[44px]"
+            aria-label="Câu hỏi cho trợ lý AI"
+            className="min-w-0 flex-1 bg-slate-50 border border-slate-200 text-base sm:text-sm rounded-full px-4 py-2.5 sm:py-3 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-colors disabled:bg-slate-100 disabled:cursor-not-allowed min-h-[44px]"
           />
           <button
             onClick={() => handleSend()}
@@ -317,6 +322,7 @@ export default function FloatingChatbot() {
             <Send size={18} className={inputValue.trim() && !isTyping ? 'ml-0.5' : ''} />
           </button>
         </div>
+      </div>
       </div>
 
     </>

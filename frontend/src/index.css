@@ -52,3 +52,59 @@ html, body {
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+/* Farmer shell: one page scroller, with space reserved for navigation. */
+.overview-hero-overlay {
+  background: linear-gradient(90deg, rgba(2,20,12,.94) 0%, rgba(4,40,22,.88) 45%, rgba(5,55,30,.60) 70%, rgba(5,55,30,.20) 100%);
+}
+.farmer-content {
+  padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+  scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+  overscroll-behavior-y: contain;
+}
+.farmer-content:has(.farmer-modal),
+.farmer-layout:has(.assistant-dialog) .farmer-content {
+  overflow: hidden;
+}
+.farmer-layout :where(button, summary, a, input, select, textarea):focus-visible {
+  outline: 2px solid #047857;
+  outline-offset: 3px;
+}
+.farmer-layout :where(button, select, input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"])) {
+  min-height: 44px;
+}
+.farmer-layout button { min-width: 44px; }
+.farmer-layout a { min-height: 44px; }
+.farmer-modal, .assistant-overlay {
+  top: var(--visible-top, 0px);
+  bottom: auto;
+  height: var(--visible-height, 100dvh);
+}
+.farmer-modal-panel {
+  max-height: min(90dvh, calc(var(--visible-height, 100dvh) - 1rem));
+}
+.farmer-modal-panel > :first-child { padding: 1rem; gap: .75rem; }
+.farmer-modal-panel > :first-child > div { min-width: 0; }
+.farmer-modal-panel > :first-child > div > div { min-width: 0; }
+.farmer-modal-panel > :first-child > button { flex-shrink: 0; }
+.farmer-modal-panel > :last-child:not(form) {
+  padding: .75rem 1rem calc(.75rem + env(safe-area-inset-bottom));
+}
+.assistant-dialog .prose :where(pre, table) {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+}
+@media (min-width: 768px) {
+  .farmer-content { padding-bottom: 2rem; scroll-padding-bottom: 2rem; }
+  .assistant-dialog { max-height: min(580px, 100%); }
+}
+@media (max-width: 767px) {
+  .farmer-layout { height: var(--visible-height, 100dvh); }
+  .overview-hero-overlay {
+    background: linear-gradient(90deg, rgba(2,20,12,.76) 0%, rgba(4,40,22,.5) 60%, rgba(5,55,30,.12) 100%);
+  }
+}
+@media (max-height: 500px) {
+  .assistant-suggestions { display: none; }
+}

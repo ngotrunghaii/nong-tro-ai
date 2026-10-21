@@ -24,13 +24,7 @@ export default function OverviewHero({ userName, weatherData, stats, attentionIt
       />
 
       {/* ── Gradient Overlay ─────────────────────────────────────── */}
-      <div
-        className="absolute inset-0"
-        style={{
-          background:
-            'linear-gradient(90deg, rgba(2,20,12,0.94) 0%, rgba(4,40,22,0.88) 45%, rgba(5,55,30,0.60) 70%, rgba(5,55,30,0.20) 100%)',
-        }}
-      />
+      <div className="overview-hero-overlay absolute inset-0" />
 
       {/* ── Dot pattern ─────────────────────────────────────────── */}
       <div
@@ -51,15 +45,16 @@ export default function OverviewHero({ userName, weatherData, stats, attentionIt
 
           {/* Eyebrow */}
           <div className="flex items-center gap-2 mb-1.5 sm:mb-2.5">
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            <span className="text-[10px] sm:text-[11px] font-black uppercase tracking-[0.2em] text-emerald-300">
+            <span className="hidden sm:block w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+            <span className="min-w-0 break-words text-sm sm:text-[11px] font-semibold sm:font-bold sm:uppercase sm:tracking-[0.2em] text-emerald-50 sm:text-emerald-300">
               {userName ? `Xin chào, ${userName}` : 'Quản lý canh tác'}
             </span>
           </div>
 
           {/* Title */}
-          <h1 className="text-white leading-tight mb-2 sm:mb-3 tracking-tight text-xl sm:text-2xl md:text-3xl lg:text-4xl font-extrabold">
-            Tổng quan <span className="text-emerald-400">canh tác hôm nay</span>
+          <h1 className="text-white leading-tight mb-3 tracking-tight text-[22px] sm:text-2xl md:text-3xl lg:text-4xl font-extrabold">
+            <span className="sm:hidden">Hôm nay canh tác thế nào?</span>
+            <span className="hidden sm:inline">Tổng quan <span className="text-emerald-400">canh tác hôm nay</span></span>
           </h1>
 
           {/* Description */}

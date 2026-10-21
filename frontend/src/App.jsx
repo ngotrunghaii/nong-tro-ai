@@ -32,6 +32,7 @@ const ReportsPage = lazy(() => import('./pages/ReportsPage'));
 const HelpPage = lazy(() => import('./pages/HelpPage'));
 const ProfilePage = lazy(() => import('./pages/ProfilePage'));
 const DraftsPage = lazy(() => import('./pages/DraftsPage'));
+const FunctionsPage = lazy(() => import('./pages/FunctionsPage'));
 
 // Admin Pages (Lazy)
 const AdminDashboard = lazy(() => import('./pages/admin/AdminDashboard'));
@@ -85,6 +86,7 @@ function App() {
             {/* /dashboard là alias của /overview */}
             <Route path="/dashboard" element={<Navigate to="/overview" replace />} />
             <Route path="/overview" element={<OverviewPage />} />
+            <Route path="/functions" element={<FunctionsPage />} />
             <Route path="/cultivation-areas" element={<CultivationAreaListPage />} />
             <Route path="/cultivation-areas/create" element={<CultivationAreaCreatePage />} />
             <Route path="/cultivation-areas/:id" element={<CultivationAreaDetailPage />} />

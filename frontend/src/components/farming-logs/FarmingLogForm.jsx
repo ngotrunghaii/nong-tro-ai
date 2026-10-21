@@ -2,7 +2,7 @@ import DraftSubmissionStatus from '../ui/DraftSubmissionStatus';
 import { useLedgerRequestScope } from '../../hooks/useLedgerRequestScope';
 import DateInput from '../ui/DateInput';
 import { todayDateOnly, toDateOnly } from '../../utils/dateInput';
-import React, {useState, useRef, useEffect, useLayoutEffect } from 'react';
+import {useState, useRef, useEffect, useLayoutEffect } from 'react';
 import { Upload, ChevronDown, Loader2, X, ImageIcon, WifiOff, Save, RefreshCw } from 'lucide-react';
 import apiClient from '../../services/apiClient';
 import { useNetworkStatus } from '../../hooks/useNetworkStatus';
@@ -398,7 +398,7 @@ export default function FarmingLogForm({ areas = [], defaultAreaId = '', editing
       </div>
 
       <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
-        <div className="flex-1 overflow-y-auto px-6 py-5 space-y-4">
+        <div className="px-4 sm:px-6 py-5 space-y-4">
 
           {submissionRecovery && <DraftSubmissionStatus key={scope.key + submissionRecovery.submissionKey} {...submissionRecovery} flow='farming-logs' />}
 

@@ -1,6 +1,5 @@
-import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { LayoutDashboard, Map, BookOpen, Wallet, Menu } from 'lucide-react';
+import { LayoutDashboard, Map, BookOpen, Wallet, LayoutGrid } from 'lucide-react';
 
 const NAV_ITEMS = [
   { name: 'Tổng quan', path: '/overview', icon: LayoutDashboard },
@@ -9,7 +8,7 @@ const NAV_ITEMS = [
   { name: 'Chi phí', path: '/costs-harvests', icon: Wallet },
 ];
 
-export default function BottomNav({ onOpenMoreMenu, isMoreOpen }) {
+export default function BottomNav() {
   const location = useLocation();
 
   // Kiểm tra xem route hiện tại có thuộc nhóm 4 mục chính không
@@ -18,7 +17,7 @@ export default function BottomNav({ onOpenMoreMenu, isMoreOpen }) {
   };
 
   // Kiểm tra xem có đang ở trang thuộc More Menu không
-  const isMoreMenuActive = !NAV_ITEMS.some((item) => isMainTabActive(item.path));
+  const isMoreMenuActive = ['/functions', '/weather', '/diagnosis', '/reports', '/drafts', '/help'].some(isMainTabActive);
 
   return (
     <nav
@@ -34,6 +33,7 @@ export default function BottomNav({ onOpenMoreMenu, isMoreOpen }) {
             <Link
               key={item.name}
               to={item.path}
+              aria-current={isActive ? 'page' : undefined}
               className={`flex-1 flex flex-col items-center justify-center py-1 px-1 transition-all min-h-[44px] select-none ${
                 isActive
                   ? 'text-emerald-700 font-bold'
@@ -47,34 +47,34 @@ export default function BottomNav({ onOpenMoreMenu, isMoreOpen }) {
               >
                 <Icon size={19} strokeWidth={isActive ? 2.5 : 2} />
               </div>
-              <span className="text-[10px] sm:text-[11px] leading-tight tracking-tight mt-0.5 truncate max-w-[68px]">
+              <span className="text-[10px] sm:text-[11px] leading-tight tracking-tight mt-0.5 whitespace-nowrap">
                 {item.name}
               </span>
             </Link>
           );
         })}
 
-        {/* 5th Tab: Menu Thêm */}
-        <button
-          onClick={onOpenMoreMenu}
+        {/* Các chức năng bổ sung */}
+        <Link
+          to="/functions"
           className={`flex-1 flex flex-col items-center justify-center py-1 px-1 transition-all min-h-[44px] select-none cursor-pointer ${
-            isMoreOpen || isMoreMenuActive
+            isMoreMenuActive
               ? 'text-emerald-700 font-bold'
               : 'text-slate-500 hover:text-slate-800 font-medium'
           }`}
-          aria-label="Mở menu tính năng mở rộng"
+          aria-current={isMoreMenuActive ? 'page' : undefined}
         >
           <div
             className={`flex items-center justify-center w-10 h-7 rounded-full transition-all ${
-              isMoreOpen || isMoreMenuActive ? 'bg-emerald-100 text-emerald-700 shadow-xs' : 'text-slate-500'
+              isMoreMenuActive ? 'bg-emerald-100 text-emerald-700 shadow-xs' : 'text-slate-500'
             }`}
           >
-            <Menu size={19} strokeWidth={isMoreOpen || isMoreMenuActive ? 2.5 : 2} />
+            <LayoutGrid size={19} strokeWidth={isMoreMenuActive ? 2.5 : 2} />
           </div>
           <span className="text-[10px] sm:text-[11px] leading-tight tracking-tight mt-0.5 truncate max-w-[68px]">
-            Thêm
+            Chức năng
           </span>
-        </button>
+        </Link>
       </div>
     </nav>
   );

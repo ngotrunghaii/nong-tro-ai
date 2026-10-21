@@ -2,7 +2,8 @@ import DraftSubmissionStatus from '../ui/DraftSubmissionStatus';
 import { useLedgerRequestScope } from '../../hooks/useLedgerRequestScope';
 import DateInput from '../ui/DateInput';
 import { todayDateOnly } from '../../utils/dateInput';
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import useDialogFocus from '../../hooks/useDialogFocus';
 import { X, Wheat, AlertCircle, Loader2, WifiOff, Save, RefreshCw } from 'lucide-react';
 import apiClient from '../../services/apiClient';
 import { useNetworkStatus } from '../../hooks/useNetworkStatus';
@@ -73,6 +74,7 @@ const fmtVND = (n) => {
  *  - onSuccess: () => void    — callback reload data sau khi lưu thành công
  */
 export default function HarvestFormModal({ isOpen, onClose, areas, defaultAreaId, onSuccess, editingHarvest }) {
+  const dialogRef = useDialogFocus(isOpen);
   const [form, setForm] = useState({ ...INITIAL_FORM, cultivationAreaId: defaultAreaId || '' });
   const [seasons, setSeasons] = useState([]);
   const [errors, setErrors] = useState({});
@@ -343,11 +345,12 @@ export default function HarvestFormModal({ isOpen, onClose, areas, defaultAreaId
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={isEditMode ? 'Sửa thu hoạch' : 'Ghi thu hoạch mới'}
+      className="farmer-modal fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4"
       style={{ backgroundColor: 'rgba(15, 23, 42, 0.45)' }}
       onClick={(e) => { if (e.target === e.currentTarget) handleClose(); }}
     >
-      <div className="w-full max-w-xl bg-white rounded-3xl shadow-2xl flex flex-col max-h-[90vh]">
+      <div className="farmer-modal-panel w-full max-w-xl bg-white rounded-2xl sm:rounded-3xl shadow-2xl flex flex-col max-h-[90dvh] overflow-hidden min-h-0">
 
         {/* ── Header ─────────────────────────────────────────────────────── */}
         <div className="flex items-start justify-between px-7 pt-6 pb-4 border-b border-slate-100 shrink-0">
@@ -373,7 +376,7 @@ export default function HarvestFormModal({ isOpen, onClose, areas, defaultAreaId
         </div>
 
         {/* ── Body (scrollable) ───────────────────────────────────────────── */}
-        <form id="harvest-form" onSubmit={handleSubmit} className="overflow-y-auto px-7 py-5 space-y-4">
+        <form id="harvest-form" onSubmit={handleSubmit} className="min-h-0 overflow-y-auto overscroll-contain px-4 sm:px-7 py-4 sm:py-5 space-y-4">
 
           {/* Success banner */}
           {successMsg && (

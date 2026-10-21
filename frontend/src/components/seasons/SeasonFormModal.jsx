@@ -1,6 +1,7 @@
 import DateInput from '../ui/DateInput';
 import { todayDateOnly, toDateOnly } from '../../utils/dateInput';
 import { useState } from 'react';
+import useDialogFocus from '../../hooks/useDialogFocus';
 import { useLedgerRequestScope } from '../../hooks/useLedgerRequestScope';
 import { HARVEST_UNIT_LABELS } from '../../utils/harvestUnits';
 import { X, Sprout, AlertCircle, Loader2 } from 'lucide-react';
@@ -68,6 +69,7 @@ export default function SeasonFormModal({
   defaultCropType,
   onSuccess
 }) {
+  const dialogRef = useDialogFocus(isOpen);
   const isEditMode = Boolean(editingSeason);
   const scope = useLedgerRequestScope('season-form:' + cultivationAreaId + '|' + isOpen + '|' + (editingSeason?.id || editingSeason?._id || 'new'));
   const seed = () => ({
@@ -165,8 +167,8 @@ export default function SeasonFormModal({
   };
   if (!isOpen) return null;
   const fieldCls = hasErr => `w-full px-3.5 py-2.5 bg-slate-50 border rounded-xl text-sm focus:outline-none focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-400/20 transition ${hasErr ? 'border-red-400 bg-red-50/30' : 'border-slate-200'}`;
-  return <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs animate-in fade-in">
-      <div className="bg-white rounded-3xl border border-slate-100 shadow-2xl max-w-lg w-full max-h-[90vh] flex flex-col overflow-hidden">
+  return <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={isEditMode ? 'Chỉnh sửa mùa vụ' : 'Thêm mùa vụ canh tác'} className="farmer-modal fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/40 backdrop-blur-xs animate-in fade-in">
+      <div className="farmer-modal-panel bg-white rounded-2xl sm:rounded-3xl border border-slate-100 shadow-2xl max-w-lg w-full max-h-[90dvh] flex flex-col overflow-hidden min-h-0">
         {/* Header */}
         <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/50 shrink-0">
           <div className="flex items-center gap-2.5">
@@ -180,13 +182,13 @@ export default function SeasonFormModal({
               <p className="text-xs text-slate-500">Quản lý mục tiêu và kế hoạch sản xuất</p>
             </div>
           </div>
-          <button onClick={onClose} disabled={isSaving} className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors">
+          <button aria-label="Đóng mùa vụ" onClick={onClose} disabled={isSaving} className="w-11 h-11 shrink-0 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors">
             <X size={18} />
           </button>
         </div>
 
         {/* Form Body */}
-        <form onSubmit={handleSubmit} className="p-6 overflow-y-auto space-y-4 flex-1">
+        <form onSubmit={handleSubmit} className="p-4 sm:p-6 min-h-0 overflow-y-auto overscroll-contain space-y-4 flex-1">
           {successMsg && <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-700 rounded-xl text-xs font-bold flex items-center gap-2">
               <span>✓</span> {successMsg}
             </div>}

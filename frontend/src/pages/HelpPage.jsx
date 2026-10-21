@@ -1,18 +1,13 @@
 import { useLedgerRequestScope } from '../hooks/useLedgerRequestScope';
 import { useState, useEffect, useCallback } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { 
   BookOpen, 
   Map, 
-  Wallet, 
-  Leaf, 
-  CloudSun, 
-  Camera, 
   FileText,
   ChevronDown,
   ChevronUp,
   AlertTriangle,
-  CheckCircle2,
   HelpCircle,
   PlayCircle,
   LayoutDashboard,
@@ -26,6 +21,13 @@ import { feedbackService } from '../services/feedbackService';
 import toast from 'react-hot-toast';
 
 export default function HelpPage() {
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (hash === '#feedback') {
+      document.getElementById('feedback')?.scrollIntoView({ block: 'start' });
+      document.getElementById('feedback-title')?.focus({ preventScroll: true });
+    }
+  }, [hash]);
   const [openFaq, setOpenFaq] = useState(null);
   const [openSection, setOpenSection] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
@@ -337,8 +339,8 @@ export default function HelpPage() {
 
         {/* Cột phải: Form Phản hồi & Lịch sử */}
         <div className="space-y-8">
-          <div className="bg-white p-6 md:p-8 rounded-3xl shadow-sm border border-slate-200">
-            <h2 className="text-xl font-bold text-slate-900 mb-5 flex items-center">
+          <div id="feedback" className="scroll-mt-3 bg-white p-4 sm:p-6 md:p-8 rounded-3xl shadow-sm border border-slate-200">
+            <h2 id="feedback-title" tabIndex={-1} className="text-xl font-bold text-slate-900 mb-5 flex items-center">
               <MessageSquare size={24} className="text-emerald-600 mr-2" />
               Gửi phản hồi / Hỗ trợ
             </h2>
@@ -351,8 +353,9 @@ export default function HelpPage() {
             {deliveryUnknown && <p role="alert" className="mb-3 text-amber-800">Chưa xác nhận phản hồi đã được lưu. Kiểm tra lịch sử trước khi gửi lại để tránh gửi trùng.</p>}
             <form onSubmit={handleFeedbackSubmit} className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">Loại vấn đề <span className="text-red-500">*</span></label>
+                <label htmlFor="feedback-category" className="block text-sm font-medium text-slate-700 mb-1">Loại vấn đề <span className="text-red-500">*</span></label>
                 <select 
+                  id="feedback-category"
                   required
                   disabled={submittingFeedback}
                   value={feedbackCategory}
@@ -371,8 +374,9 @@ export default function HelpPage() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">Tiêu đề <span className="text-red-500">*</span></label>
+                <label htmlFor="feedback-subject" className="block text-sm font-medium text-slate-700 mb-1">Tiêu đề <span className="text-red-500">*</span></label>
                 <input 
+                  id="feedback-subject"
                   type="text" 
                   required
                   disabled={submittingFeedback}
@@ -385,8 +389,9 @@ export default function HelpPage() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">Nội dung chi tiết <span className="text-red-500">*</span></label>
+                <label htmlFor="feedback-message" className="block text-sm font-medium text-slate-700 mb-1">Nội dung chi tiết <span className="text-red-500">*</span></label>
                 <textarea 
+                  id="feedback-message"
                   required
                   disabled={submittingFeedback}
                   minLength={10}

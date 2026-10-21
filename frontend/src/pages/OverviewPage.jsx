@@ -1,9 +1,10 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
+import { useOutletContext } from 'react-router-dom';
 import { useLedgerRequestScope } from '../hooks/useLedgerRequestScope';
 import { useAuth } from '../contexts/AuthContext';
 import { dashboardService } from '../services/dashboardService';
 import { getWeatherOverview } from '../services/weatherService';
-import { Map, Calendar, Wallet, AlertTriangle, Loader2 } from 'lucide-react';
+import { Map, ShoppingBasket, Wallet, TrendingUp, Info, AlertTriangle, Loader2 } from 'lucide-react';
 
 import OverviewHero from '../components/overview/OverviewHero';
 import OverviewStatCard from '../components/overview/OverviewStatCard';
@@ -12,6 +13,7 @@ import OverviewTaskPanel from '../components/overview/OverviewTaskPanel';
 import OverviewCropStatus from '../components/overview/OverviewCropStatus';
 import OverviewQuickActions from '../components/overview/OverviewQuickActions';
 import OverviewRecentDiagnosis from '../components/overview/OverviewRecentDiagnosis';
+import AssistantLauncher from '../components/layout/AssistantLauncher';
 import { formatLedgerMoney as formatMoney, formatHarvestQuantitySummary, summarizeHarvestQuantities, LEDGER_ROUNDING_NOTE } from '../utils/harvestUnits';
 
 export default function OverviewPageRoute() {
@@ -20,6 +22,7 @@ export default function OverviewPageRoute() {
 }
 
 function OverviewPage() {
+  const { openAssistant } = useOutletContext();
   const { user } = useAuth();
   const scope = useLedgerRequestScope();
   const userName = user?.fullName || 'Nông dân';
@@ -46,11 +49,14 @@ function OverviewPage() {
 
   if (loading) {
     return (
+      <div>
       <div className="min-h-[60vh] flex items-center justify-center">
         <div className="flex flex-col items-center text-slate-500">
           <Loader2 className="animate-spin mb-3 text-emerald-600" size={32} />
           <p className="text-sm font-medium">Đang tải dữ liệu tổng quan...</p>
         </div>
+      </div>
+      <AssistantLauncher onOpen={openAssistant} />
       </div>
     );
   }
@@ -67,6 +73,7 @@ function OverviewPage() {
         >
           Thử lại
         </button>
+        <div className="mt-4 w-full max-w-md"><AssistantLauncher onOpen={openAssistant} /></div>
       </div>
     );
   }
@@ -78,10 +85,16 @@ function OverviewPage() {
   const recentDiagnoses = dashboardData?.recentDiagnoses || [];
 
   return (
-    <div className="space-y-4 sm:space-y-6 w-full max-w-full">
+    <div className="space-y-3 sm:space-y-6 w-full max-w-full">
       {/* ── HERO ─────────────────────────────────────────────────────── */}
-      <p className="text-xs text-slate-500">Tất cả khu đang theo dõi. {LEDGER_ROUNDING_NOTE}</p>
       <OverviewHero userName={userName} weatherData={weatherData} stats={stats} attentionItems={attentionItems} />
+      <details className="overview-info text-xs text-slate-600">
+        <summary aria-label="Thông tin thống kê: tất cả khu đang theo dõi" className="flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-lg px-1">
+          <span className="text-[13px] font-semibold">Tất cả khu đang theo dõi</span>
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center text-slate-500" title="Thông tin thống kê"><Info size={19} aria-hidden="true" /></span>
+        </summary>
+        <p className="rounded-xl border border-slate-200 bg-white p-3 leading-relaxed">Tất cả khu đang theo dõi. {LEDGER_ROUNDING_NOTE}</p>
+      </details>
 
       {/* ── KPI STAT CARDS (2-COL GRID ON MOBILE) ────────────────────── */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5 md:gap-4">
@@ -103,17 +116,19 @@ function OverviewPage() {
           title="Tổng thu hoạch"
           value={formatHarvestQuantitySummary(summarizeHarvestQuantities(stats.harvestQuantities || [{unit: 'kg', quantity: stats.totalHarvestQuantity}]))}
           subtext={`Thu: ${formatMoney(stats.totalHarvest)}`}
-          icon={Calendar}
+          icon={ShoppingBasket}
           accent="blue"
         />
         <OverviewStatCard
           title="Lợi nhuận tạm tính"
           value={`${stats.estimatedProfit > 0 ? '+' : ''}${formatMoney(stats.estimatedProfit)}`}
           subtext="Tạm tính đến nay"
-          icon={AlertTriangle}
+          icon={TrendingUp}
           accent={stats.estimatedProfit >= 0 ? "emerald" : "red"}
         />
       </div>
+
+      <AssistantLauncher onOpen={openAssistant} />
 
       {/* ── QUICK ACTIONS ────────────────────────────────────────────── */}
       <OverviewQuickActions />

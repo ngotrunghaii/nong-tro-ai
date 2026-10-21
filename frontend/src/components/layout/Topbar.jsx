@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
-import { Menu, LogOut, Bell, Search, X } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { LogOut, Bell, Search, X, User, KeyRound, Shield } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 
 const SEARCH_OPTIONS = [
@@ -15,16 +15,19 @@ const SEARCH_OPTIONS = [
   { keywords: ['hướng dẫn', 'trợ giúp', 'help', 'guide'], path: '/help', label: 'Hướng dẫn sử dụng' },
 ];
 
-export default function Topbar({ onToggleSidebar }) {
+export default function Topbar() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
 
   const [searchTerm, setSearchTerm] = useState('');
   const [showDropdown, setShowDropdown] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
+  const [showAccount, setShowAccount] = useState(false);
 
   const searchRef = useRef(null);
   const notificationRef = useRef(null);
+  const accountRef = useRef(null);
+  const accountButtonRef = useRef(null);
 
   const userName = user?.fullName || 'Nông dân';
   const userRole = user?.role === 'admin' ? 'Quản trị viên' : 'Nông hộ';
@@ -46,21 +49,28 @@ export default function Topbar({ onToggleSidebar }) {
       if (notificationRef.current && !notificationRef.current.contains(e.target)) {
         setShowNotifications(false);
       }
+      if (accountRef.current && !accountRef.current.contains(e.target)) setShowAccount(false);
     };
     const handleEsc = (e) => {
       if (e.key === 'Escape') {
         setShowDropdown(false);
         setShowNotifications(false);
+        if (showAccount) accountButtonRef.current?.focus();
+        setShowAccount(false);
         searchRef.current?.querySelector('input')?.blur();
       }
     };
-    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('pointerdown', handleClickOutside);
     document.addEventListener('keydown', handleEsc);
     return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('pointerdown', handleClickOutside);
       document.removeEventListener('keydown', handleEsc);
     };
-  }, []);
+  }, [showAccount]);
+
+  useEffect(() => {
+    if (showAccount) accountRef.current?.querySelector('a')?.focus();
+  }, [showAccount]);
 
   const filteredOptions = SEARCH_OPTIONS.filter(opt =>
     opt.keywords.some(k => k.includes(searchTerm.toLowerCase()))
@@ -79,22 +89,15 @@ export default function Topbar({ onToggleSidebar }) {
   };
 
   return (
-    <header className="bg-white border-b border-slate-200/90 shrink-0 sticky top-0 z-30 flex items-center justify-between h-14 sm:h-16 md:h-[72px] px-3 sm:px-4 md:px-6 w-full">
+    <header className="bg-white border-b border-slate-200/90 shrink-0 z-30 flex items-center justify-between h-16 md:h-[72px] px-3 sm:px-4 md:px-6 w-full">
       {/* Mobile Brand / Sidebar Toggle */}
       <div className="flex items-center gap-1.5 md:hidden min-w-0">
-        <button
-          onClick={onToggleSidebar}
-          className="text-slate-600 hover:text-emerald-600 rounded-xl hover:bg-emerald-50 transition-colors flex items-center justify-center min-w-[44px] min-h-[44px] -ml-1.5"
-          aria-label="Mở danh mục điều hướng"
-        >
-          <Menu size={22} />
-        </button>
-        <div className="flex items-center gap-1.5 min-w-0">
-          <img src="/logo-nth-icon.png" alt="Logo" className="w-6 h-6 object-contain shrink-0" />
-          <span className="font-extrabold text-slate-800 text-base tracking-tight truncate">
+        <Link to="/overview" className="flex items-center gap-1.5 min-w-0 min-h-11" aria-label="Nông Trợ AI — Tổng quan">
+          <img src="/logo-nth-icon.png" alt="Logo" className="w-8 h-8 object-contain shrink-0" />
+          <span className="font-extrabold text-slate-900 text-lg tracking-tight truncate">
             Nông Trợ AI
           </span>
-        </div>
+        </Link>
       </div>
 
       {/* Desktop Search Bar */}
@@ -109,6 +112,7 @@ export default function Topbar({ onToggleSidebar }) {
           <input
             type="text"
             placeholder="Tìm kiếm chức năng nhanh..."
+            aria-label="Tìm kiếm chức năng"
             className="bg-transparent border-none outline-none text-sm w-full text-slate-700 placeholder-slate-400 font-medium"
             value={searchTerm}
             onChange={(e) => {
@@ -121,6 +125,7 @@ export default function Topbar({ onToggleSidebar }) {
           {searchTerm ? (
             <button
               onClick={() => { setSearchTerm(''); setShowDropdown(false); }}
+              aria-label="Xóa tìm kiếm"
               className="text-slate-400 hover:text-slate-600 p-1"
             >
               <X size={14} />
@@ -161,7 +166,7 @@ export default function Topbar({ onToggleSidebar }) {
         {/* Notification Bell (Click/Touch toggle supported) */}
         <div ref={notificationRef} className="relative">
           <button
-            onClick={() => setShowNotifications(prev => !prev)}
+            onClick={() => { setShowNotifications(prev => !prev); setShowAccount(false); }}
             className={`flex items-center justify-center rounded-xl transition-all min-w-[44px] min-h-[44px] ${
               showNotifications
                 ? 'bg-emerald-50 text-emerald-600 ring-2 ring-emerald-400/20'
@@ -169,13 +174,15 @@ export default function Topbar({ onToggleSidebar }) {
             }`}
             title="Thông báo"
             aria-label="Xem thông báo"
+            aria-expanded={showNotifications}
+            aria-controls="notification-panel"
           >
             <Bell size={19} />
           </button>
 
           {/* Notification Menu */}
           {showNotifications && (
-            <div className="absolute top-full right-0 mt-2 w-72 sm:w-80 bg-white border border-slate-200 rounded-2xl shadow-xl z-50 animate-in fade-in-50 duration-150 overflow-hidden">
+            <div id="notification-panel" className="fixed top-16 left-3 right-3 md:absolute md:top-full md:left-auto md:right-0 md:mt-2 md:w-80 bg-white border border-slate-200 rounded-2xl shadow-xl z-50 overflow-hidden">
               <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
                 <span className="text-xs font-black uppercase tracking-wider text-slate-800">Thông báo</span>
                 <span className="text-[11px] font-semibold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">0 mới</span>
@@ -191,13 +198,17 @@ export default function Topbar({ onToggleSidebar }) {
         <div className="w-px h-6 bg-slate-200 mx-0.5 sm:mx-1" />
 
         {/* User profile button */}
+        <div ref={accountRef} className="relative">
         <button
-          onClick={() => navigate('/profile')}
+          ref={accountButtonRef}
+          onClick={() => { setShowAccount(prev => !prev); setShowNotifications(false); }}
           className="flex items-center gap-2 p-1 sm:px-2.5 sm:py-1.5 rounded-xl hover:bg-slate-100 transition-colors min-h-[44px] min-w-[44px]"
-          title="Xem hồ sơ cá nhân"
-          aria-label="Xem hồ sơ cá nhân"
+          title="Tài khoản"
+          aria-label="Mở menu tài khoản"
+          aria-expanded={showAccount}
+          aria-controls="account-panel"
         >
-          <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-emerald-600 text-white font-bold text-xs sm:text-sm flex items-center justify-center shadow-xs shrink-0">
+          <div className="w-9 h-9 rounded-full bg-emerald-600 text-white font-bold text-sm flex items-center justify-center shadow-xs shrink-0">
             {getInitial(userName)}
           </div>
           <div className="hidden lg:flex flex-col text-left leading-tight">
@@ -209,11 +220,23 @@ export default function Topbar({ onToggleSidebar }) {
             </span>
           </div>
         </button>
+        {showAccount && (
+          <div id="account-panel" className="absolute right-0 top-full mt-2 w-60 max-w-[calc(100vw-1.5rem)] rounded-2xl border border-slate-200 bg-white p-2 shadow-xl">
+            <p className="break-words border-b border-slate-100 px-3 py-2 text-sm font-bold text-slate-800">{userName}</p>
+            <nav aria-label="Tài khoản" className="text-sm font-medium text-slate-700" onClick={() => setShowAccount(false)}>
+              <Link to="/profile" className="flex min-h-11 items-center gap-3 rounded-xl px-3 hover:bg-emerald-50"><User size={18} />Hồ sơ cá nhân</Link>
+              <Link to="/change-password" className="flex min-h-11 items-center gap-3 rounded-xl px-3 hover:bg-emerald-50"><KeyRound size={18} />Đổi mật khẩu</Link>
+              {user?.role === 'admin' && <Link to="/admin" className="flex min-h-11 items-center gap-3 rounded-xl px-3 hover:bg-emerald-50"><Shield size={18} />Quản trị hệ thống</Link>}
+              <button type="button" onClick={handleLogout} className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-rose-600 hover:bg-rose-50"><LogOut size={18} />Đăng xuất</button>
+            </nav>
+          </div>
+        )}
+        </div>
 
         {/* Desktop Logout Button */}
         <button
           onClick={handleLogout}
-          className="hidden sm:flex items-center justify-center rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors min-w-[44px] min-h-[44px]"
+          className="hidden md:flex items-center justify-center rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors min-w-[44px] min-h-[44px]"
           title="Đăng xuất"
           aria-label="Đăng xuất"
         >
