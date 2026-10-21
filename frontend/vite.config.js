@@ -43,6 +43,8 @@ export default defineConfig({
         ]
       },
       workbox: {
+        navigateFallbackDenylist: [/^\/api(?:[/?]|$)/],
+        importScripts: ['/pwa/cache-policy.js'],
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         globPatterns: ['**/*.{js,css,html,ico,svg,webp,woff2,png}'],
         runtimeCaching: [
@@ -75,21 +77,7 @@ export default defineConfig({
               }
             }
           },
-          {
-            // Cache Cloudinary & external images at runtime
-            urlPattern: /^https:\/\/res\.cloudinary\.com\/.*/i,
-            handler: 'StaleWhileRevalidate',
-            options: {
-              cacheName: 'cloudinary-images-cache',
-              expiration: {
-                maxEntries: 50,
-                maxAgeSeconds: 60 * 60 * 24 * 30
-              },
-              cacheableResponse: {
-                statuses: [0, 200]
-              }
-            }
-          }
+
         ]
       }
     })

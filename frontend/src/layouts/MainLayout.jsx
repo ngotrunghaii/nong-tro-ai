@@ -6,7 +6,6 @@ import BottomNav from '../components/layout/BottomNav';
 import MobileMoreMenu from '../components/layout/MobileMoreMenu';
 import FloatingChatbot from '../components/chatbot/FloatingChatbot';
 import NetworkStatusBanner from '../components/pwa/NetworkStatusBanner';
-import PwaUpdatePrompt from '../components/pwa/PwaUpdatePrompt';
 
 export default function MainLayout() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -21,7 +20,6 @@ export default function MainLayout() {
 
   return (
     <div className="flex h-screen bg-slate-50 overflow-hidden text-slate-800 relative w-full">
-      <PwaUpdatePrompt />
 
       {/* Mobile overlay for desktop sidebar drawer fallback */}
       {isSidebarOpen && (

@@ -1,3 +1,9 @@
+## [2026-10-21] - PWA/offline
+
+- Gắn PwaUpdatePrompt một lần trong App thay vì MainLayout; precache giao diện từ lần mở online, loại navigation API khỏi app-shell fallback. Bỏ runtime cache Cloudinary và chỉ dọn cache ảnh legacy khi activate.
+- Hợp đồng PWA/offline tại ARCHITECTURE mục 6: autosave trong phiên đang mở; reload trang riêng tư cần /me online; giữ nháp; không đồng bộ nền hoặc cache ảnh Cloudinary.
+- Nguồn cuối: 22 PASS, SyncManager BLOCKED và cài/khởi chạy qua OS NOT RUN; không chuyển thành PASS. Giữ mọi runtime FAIL; bốn module pwa-*.cjs tái sử dụng hạ tầng QA, không đổi Auth/Bản nháp/dependency. Import React cũ chưa dọn trong vòng này.
+
 ## [2026-10-21] - Kiểm chứng và sửa SMS OTP
 
 - Phạm vi: authController (chỉ nhánh SMS), User, smsService, ForgotPasswordPage và 5 module qa/diagnosis-check/sms-*.cjs; giữ các hunk Auth/cleanup khác ngoài vòng này.

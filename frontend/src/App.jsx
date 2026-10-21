@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 
+import PwaUpdatePrompt from './components/pwa/PwaUpdatePrompt';
 import MainLayout from './layouts/MainLayout';
 import AdminLayout from './layouts/AdminLayout';
 import { AuthProvider } from './contexts/AuthContext';
@@ -51,6 +52,7 @@ function PageLoadingFallback() {
 function App() {
   return (
     <AuthProvider>
+      <PwaUpdatePrompt />
       <Toaster position="top-right" />
       <Suspense fallback={<PageLoadingFallback />}>
         <Routes>

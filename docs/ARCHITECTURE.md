@@ -60,3 +60,15 @@ src/
  ├── app.js           # Khởi tạo Express app, gắn middlewares và routes
  └── server.js        # Entry point khởi động HTTP server
 ```
+
+## 6. PWA/offline (2026-10-21)
+
+- Cần mở online trước để cài service worker và precache giao diện; lần mở đầu hoàn toàn offline chưa được hỗ trợ.
+- Phiên riêng tư đã xác minh và đang mở vẫn sửa/autosave nháp vào IndexedDB khi offline, kể cả File đính kèm theo hợp đồng Bản nháp. Chỉ báo đã lưu sau transaction thành công; đây không phải lưu lên server.
+- Reload/mở lại trang riêng tư cần `/api/auth/me` online. Khi offline, UI báo không thể xác minh và cho thử lại; giữ token và nháp, không dùng cache để cấp quyền. Sau khi có mạng, xác minh lại rồi tiếp tục.
+- Nút gửi bị vô hiệu hóa khi offline. Có mạng lại không tự gửi nháp; người dùng kiểm tra và gửi rõ ràng. Không có đồng bộ nền.
+- Service worker không cache API/Auth/OTP; navigation `/api` không được thay bằng HTML app shell. Không cache ảnh Cloudinary hoặc cam kết xem ảnh này offline. File trong nháp IndexedDB là cơ chế riêng.
+- Khi activate, `frontend/public/pwa/cache-policy.js` chỉ xóa cache legacy `cloudinary-images-cache`; giữ app shell, cache khác, IndexedDB và storage Auth. Prompt cập nhật được gắn một lần trong App: hoãn cập nhật hoặc activate/reload, không xóa nháp đã commit.
+- Kiểm chứng build `envFile:false`, Workbox/Chromium thật, MongoDB cách ly và mock boundary: 22 PASS, 1 BLOCKED, 1 NOT RUN (24 ID duy nhất). `PWA-NO-BACKGROUND-SYNC` BLOCKED do Chromium báo `Background Sync is disabled.`; không tính PASS. Ba ca `PWA-DRAFT-OFFLINE-*` kiểm riêng việc không tự upload khi có mạng lại.
+- `PWA-NATIVE-OS-INSTALL` NOT RUN: manifest/icon/installability đã kiểm trong Chromium, chưa cài/khởi chạy qua OS. Chưa xác minh thiết bị thật, trình duyệt khác, hosting/HTTPS production hay mất điện/crash.
+- Chạy lại: `node qa/diagnosis-check/pwa-run.cjs`; tái sử dụng guard/runner hiện có, Node 24.20.0 đã kiểm, dependencies frontend/backend/QA, Chromium và MongoDB QA. Cần giữ Git object `8c4825d` cho build cấu hình legacy; đường dẫn fallback repo/MongoDB hiện cố định `D:/nong-tro-ai` trong harness. Runtime/build tạo riêng từng lượt, không đưa vào Git.
