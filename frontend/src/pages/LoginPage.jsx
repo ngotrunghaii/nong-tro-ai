@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { Leaf, LogIn, CheckCircle, AlertCircle, Loader2 } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { LogIn, CheckCircle, AlertCircle, Loader2 } from 'lucide-react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { authService } from '../services/authService';
 import { useAuth } from '../contexts/AuthContext';

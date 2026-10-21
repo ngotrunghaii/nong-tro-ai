@@ -34,6 +34,9 @@ Hệ thống sử dụng cấu trúc JSON trả về thống nhất cho mọi AP
 - `POST /api/auth/register`: Đăng ký tài khoản mới.
 - `POST /api/auth/login`: Xác thực và lấy JWT Token.
 - `GET /api/auth/me`: Lấy thông tin user hiện tại (Dùng token).
+- `PATCH /api/auth/profile`: Yêu cầu phiên hợp lệ; JSON hoặc multipart nhận `fullName`, `phone`. Chỉ thay avatar bằng một file multipart tên `avatar`; URL/avatar trong JSON không được dùng để thay ảnh. Không cập nhật email, role, isActive, authVersion hay trường reset/bảo mật từ body.
+- Hồ sơ: fullName tùy chọn nhưng nếu gửi phải là chuỗi không rỗng sau trim; phone tùy chọn là chuỗi, trim và cho phép xóa bằng chuỗi rỗng. Avatar JPEG/PNG/WebP phải giải mã được bằng sharp trước upload; tối đa 5 MiB = 5.242.880 byte, bao gồm đúng ngưỡng. Lưu `avatar` và `avatarPublicId`; cleanup chỉ ID/nguồn đã xác minh và không còn được User tham chiếu, không đoán ID từ basename ảnh legacy.
+- `PATCH /api/auth/change-password`: Đổi mật khẩu tài khoản.
 - `POST /api/auth/forgot-password`: Yêu cầu gửi email đặt lại mật khẩu.
 - `POST /api/auth/reset-password/:token`: Đặt lại mật khẩu qua token email.
 
@@ -63,11 +66,12 @@ Hệ thống sử dụng cấu trúc JSON trả về thống nhất cho mọi AP
 - `GET /api/dashboard/overview`: Lấy thống kê tổng hợp (KPI, cảnh báo, hoạt động gần đây) cho trang chủ Tổng quan.
 
 ### 3.3. Cultivation Area APIs (Khu canh tác)
-- `GET /api/cultivation-areas`: Lấy danh sách khu canh tác của user.
-- `POST /api/cultivation-areas`: Tạo khu canh tác mới (có truyền vĩ độ, kinh độ).
-- `GET /api/cultivation-areas/:id`: Lấy chi tiết một khu.
-- `PUT /api/cultivation-areas/:id`: Cập nhật thông tin khu.
-- `DELETE /api/cultivation-areas/:id`: Xóa (soft-delete) khu canh tác.
+- `GET /api/cultivation-areas/stats`: Thống kê tất cả khu của user có `status != archived`, gồm cả `active` và `paused`; không chỉ khu đang chọn. Trả `totalAreas`, `totalAreaM2`, `totalAreaHa` (m² / 10000, làm tròn 2 chữ số thập phân), `uniqueCropTypes`. Độc lập với phân trang và bộ lọc danh sách; chưa có khu trả 0. Route đặt trước `/:id`.
+- `GET /api/cultivation-areas`: Lấy danh sách khu canh tác có phân trang của user (tối đa 50 bản ghi/trang; hỗ trợ lọc `cropType`, `status`, `currentStage`, tìm kiếm `search` và sắp xếp `sort`).
+- `POST /api/cultivation-areas`: Tạo khu canh tác mới (yêu cầu mã enum `cropType` hợp lệ; kiểm tra cặp tọa độ vĩ độ/kinh độ hợp lệ trước khi upload ảnh lên Cloudinary).
+- `GET /api/cultivation-areas/:id`: Lấy chi tiết một khu canh tác.
+- `PUT /api/cultivation-areas/:id`: Cập nhật thông tin khu (giữ nguyên tọa độ nếu bỏ qua, cho phép xóa cả cặp về null, từ chối cập nhật lẻ 1 bên nếu cặp kết quả không hoàn chỉnh; kiểm tra kiểu và miền giá trị tọa độ trước khi upload ảnh; dọn dẹp ảnh cũ khi thay ảnh thành công và rollback ảnh mới nếu cập nhật cơ sở dữ liệu thất bại).
+- `PATCH /api/cultivation-areas/:id/archive`: Lưu trữ (xóa mềm) khu canh tác.
 
 ### 3.4. Season APIs (Mùa vụ canh tác)
 *Được thiết kế dưới dạng Sub-resource của Cultivation Area.*

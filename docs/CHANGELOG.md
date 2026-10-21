@@ -73,6 +73,54 @@
 - QA: provider được mock tại Axios adapter, route/controller/service thật, MongoDB loopback và Chromium; giữ các runtime FAIL. Không thay dependency, ngưỡng cảnh báo hay cơ chế cache.
 - Sửa tính nhất quán khuyến cáo: dùng chung điều kiện mưa/nắng nóng/gió để loại thông điệp thuận lợi mâu thuẫn; alerts tổng hợp đủ rủi ro và chỉ báo ổn định khi không có cảnh báo. Giữ nguyên ngưỡng và hai assertion FAIL lịch sử; bổ sung kiểm tra biên, tổ hợp và đối chứng thuận lợi.
 
+## [2026-10-14] - Vòng sửa lỗi khu canh tác theo QA độc lập
+
+> Lịch sử QA; giữ kết quả và bằng chứng tại thời điểm đó. Mô tả guard ban đầu không thay thế các vòng bổ sung đã chốt; stats hiện tại gồm active/paused, loại archived theo API_SPEC 3.3.
+
+- CROP-001: Tạo tiện ích `frontend/src/utils/cropTypes.js` quản lý ánh xạ hai chiều giữa 9 mã enum backend (`durian`, `rice`, `cassava`, `corn`, `vegetable`, `fruit`, `coffee`, `pepper`, `other`) và các nhãn tiếng Việt hiển thị thân thiện cho nông dân. Đảm bảo form tạo và sửa gửi đúng mã enum hợp lệ, không tự động chuyển thành fruit/other, không làm mất dữ liệu khi tải bản ghi cũ lên form sửa.
+- STAT-001: Bổ sung endpoint `GET /api/cultivation-areas/stats` (định tuyến trước `/:id`), tính toán thống kê tổng số khu, tổng diện tích (m² và chuẩn hóa ha = m² / 10000), số loại cây trồng bằng aggregate độc lập với phân trang danh sách. Hỗ trợ hiển thị đúng tài khoản có >50 khu, tài khoản rỗng (trả về 0) và tự động làm mới Hero stats sau khi xóa/lưu trữ khu canh tác.
+- RACE-001: Khóa submit đồng bộ bằng `submittingRef` trên `CultivationAreaCreatePage` và `CultivationAreaEditPage`, ngăn chặn tạo trùng bản ghi khi người dùng hoặc script kích hoạt nhiều lần submit liên tiếp trong khi request đang chờ xử lý; giữ cờ mở khi gặp lỗi validation để cho phép thử lại.
+- RACE-002: Bổ sung cơ chế hủy/bỏ qua kết quả cũ (`isCurrent` cleanup flag) trong `useEffect` của `CultivationAreaListPage`, bảo vệ cả luồng thành công, lỗi mạng và finally, ngăn chặn request cũ trễ ghi đè bộ lọc mới hoặc làm hiển thị banner lỗi giả.
+- COORD-001: Chuẩn hóa kiểm tra tính hợp lệ và đồng bộ của cặp tọa độ vĩ độ/kinh độ trên cả Backend (`createCultivationArea`, `updateCultivationArea`) và Frontend; từ chối cập nhật lệch một bên (HTTP 400); kiểm tra kiểu dữ liệu và miền giá trị (-90..90 cho vĩ độ, -180..180 cho kinh độ) trước khi upload ảnh lên Cloudinary; hỗ trợ giá trị `0` là tọa độ hợp lệ và cho phép xóa cả cặp về null khi người dùng chủ động bỏ trống.
+- IMG-001: Đảm bảo dọn dẹp ảnh cũ trên Cloudinary sau khi cập nhật ảnh mới thành công và tự động rollback xóa ảnh mới nếu việc lưu vào cơ sở dữ liệu MongoDB thất bại.
+- Bằng chứng và dấu mốc: `docs/qa/codex/cultivation-area-fix/RUNTIME_SUA_KHU_CANH_TAC.json` (75/75 PASS, 0 FAIL), `INTEGRITY_SUA_KHU_CANH_TAC.json`. Dừng chờ QA độc lập rà.
+
+## [2026-10-14] - Vòng sửa lỗi hồ sơ tài khoản theo QA độc lập
+
+> Lịch sử QA. PRF-006 chỉ kiểm magic bytes/ghi 5MB đã được thay thế bằng decoder sharp, ngưỡng bao gồm 5 MiB và cleanup theo publicId/nguồn cùng kiểm tra tham chiếu DB. Xem API_SPEC 3.1 và DATABASE 5; bằng chứng cũ không bị ghi đè.
+
+- PRF-001 & PRF-002: Kiểm tra nghiêm ngặt kiểu dữ liệu body/fullName/phone trên `PATCH /api/auth/profile`. Xử lý an toàn `phone: null` và non-string trả về HTTP 400 Bad Request thay vì ném TypeError gây HTTP 500. Cho phép xóa số điện thoại khi truyền `phone: ""` hoặc khoảng trắng.
+- PRF-003: Kiểm tra họ tên không được rỗng sau khi trim, trả về HTTP 400 Bad Request rõ ràng thay vì để lọt xuống Mongoose ValidationError gây HTTP 500.
+- PRF-004: Bổ sung hiển thị trường số điện thoại ở chế độ xem của ProfilePage.jsx (hiển thị "Chưa cập nhật" nếu trống), đồng bộ dữ liệu sau khi lưu.
+- PRF-005: Bổ sung khoá đồng bộ `submittingRef` chống duplicate submit / requestSubmit lặp trên ProfilePage; bổ sung `id`/`htmlFor` cho các trường nhập liệu; chuyển nút đổi avatar thành `<button type="button">` có `aria-label` và hỗ trợ phím Enter/Space.
+- PRF-006: Bổ sung middleware `profileUpload` với `fileFilter` (JPEG, PNG, WebP) và `limits.fileSize` (5MB), kiểm tra chữ ký ma thuật (magic bytes) của tệp ảnh trước khi đưa vào bộ nhớ/upload; đảm bảo thứ tự upload -> DB save -> cleanup an toàn, rollback ảnh mới nếu DB save thất bại.
+- PRF-007: Cập nhật đặc tả `PATCH /api/auth/profile` trong `docs/API_SPEC.md` và đồng bộ schema bảng users trong `docs/DATABASE.md`.
+- Bằng chứng và giới hạn: docs/qa/codex/profile-fix/KET_QUA_SUA_HO_SO_TAI_KHOAN.md. Dừng chờ QA độc lập rà.
+
+## [2026-10-14] - Vòng sửa lỗi quên và đặt lại mật khẩu email theo QA độc lập
+
+> Lịch sử QA. PRE-005 cleanup DB lỗi trả 500 bên dưới đã bị hợp đồng 2026-10-18 thay thế: SMTP/kích hoạt/cleanup lỗi đều generic 200, token pending/thiếu state không dùng được. Lỗi DB lookup/cấp token ban đầu vẫn generic 500; xem API_SPEC 3.1 và mục Reset email 2026-10-18.
+
+- PRE-001: Huỷ toàn diện các phiên đăng nhập cũ sau khi đặt lại mật khẩu bằng cách tăng `authVersion = (authVersion ?? 0) + 1` đồng bộ với `passwordChangedAt`.
+- PRE-002 & PRE-007: Đồng bộ quy tắc mật khẩu tối thiểu 6 ký tự và tối đa 72 byte UTF-8 trên cả Backend API và Frontend UI.
+- PRE-003 & PRE-004: Kiểm tra nghiêm ngặt kiểu dữ liệu body/email/token/password, ngăn chặn injection qua NoSQL operator, mảng, số, boolean.
+- PRE-005: Thông điệp phản hồi quên mật khẩu đồng nhất chống dò quét tài khoản (anti-enumeration); dọn dẹp token nguyên tử khi gửi mail thất bại chỉ xoá đúng token hiện tại, nếu cleanup gặp lỗi DB thực sự sẽ chuyển đến error middleware trả về HTTP 500 chung.
+- PRE-006: Concurrency guard bằng hook User model và kiểm tra nguyên tử; bắt lỗi VersionError/DocumentNotFoundError trả về mã lỗi 400 RESET_TOKEN_INVALID thay vì 500/401.
+- PRE-008: Gắn ref chống duplicate submit / requestSubmit lặp trên cả ForgotPasswordPage và ResetPasswordPage (click vật lý vào button đã có disable chặn).
+- PRE-009: Bổ sung `id`/`htmlFor` và `aria-label` cho các ô input và nút ẩn/hiện mật khẩu phục vụ trợ năng.
+- PRE-010: Bắt `URIError` trong `errorMiddleware.js` trả về HTTP 400 chuẩn mà không làm lộ thông tin kỹ thuật "Failed to decode param".
+- Bằng chứng và giới hạn: docs/qa/codex/password-reset-email-fix/KET_QUA_SUA_QUEN_RESET_MAT_KHAU_EMAIL.md; kết quả 131 ca duy nhất (130 PASS, 0 FAIL, 0 BLOCKED, 1 NOT RUN; tổng 137 lượt chạy gồm 6 ca layout bổ sung). Dừng chờ QA độc lập rà.
+
+## [2026-10-13] - Vòng sửa lỗi đăng nhập theo QA độc lập
+
+> Lịch sử QA. Dòng APP-04 còn mở là trạng thái lúc ghi nhận, đã được hợp đồng login/session mới thay thế: login tài khoản khóa trả 401 generic; phiên đã cấp bị khóa trả 403 ACCOUNT_LOCKED và dọn phiên; 403 FORBIDDEN giữ phiên. Xem API_SPEC 3.11; không đổi assertion/runtime lịch sử.
+
+- APP-01: validate body/email/password trước DB/bcrypt; giữ status parser và che lỗi nội bộ.
+- APP-02: xác minh phiên khôi phục bằng /me, quyền theo server; retry lỗi tạm thời và bỏ response cũ.
+- APP-03: mã ACCOUNT_LOCKED/SESSION_INVALID/FORBIDDEN; phiên khóa được dọn qua Context, 403 thiếu quyền giữ phiên.
+- QA-01: sửa contract fixture admin, assertion heading/ErrorBoundary/console; giữ đối chứng payload cũ.
+- Bằng chứng và giới hạn: docs/qa/codex/KET_QUA_SUA_DANG_NHAP.md; runtime cuối 83 PASS gồm 2 đối chứng âm. APP-04 còn mở; dừng chờ QA rà.
+
 # CHANGELOG - NÃ´ng Trá»£ AI
 
 ## 1. ThÃ´ng tin tÃ i liá»‡u
@@ -1622,3 +1670,13 @@ TÃ i liá»‡u nÃ y giÃºp dá»± Ã¡n dá»… theo dÃµi, dá»… re
 - Gia cố an toàn `authStorage.js` với `try/catch` toàn diện khi đọc `localStorage`, tự động xóa auth data nếu JSON bị hỏng để chống sập ứng dụng.
 - Gia cố an toàn phòng vệ cho `CostsHarvestsPage.jsx` khi truy cập danh sách chi phí, thu hoạch và khu canh tác rỗng/chưa tải xong.
 - Sửa các cảnh báo React key trong `FarmingLogTable.jsx`, thêm fallback `value ?? ''` trong `CultivationAreaForm.jsx`, và cấu hình `minHeight` cho Recharts `ResponsiveContainer` trong `ReportsPage.jsx`.
+
+
+## [2026-10-05] - Sửa C12: kiểm tra quan hệ mùa vụ
+
+### Fixed
+- Kiểm tra ID, quyền sở hữu, khu canh tác và archivedAt của mùa vụ khi tạo/cập nhật nhật ký, chi phí và thu hoạch; kiểm tra nhật ký trước khi upload ảnh.
+- Giữ mùa vụ tùy chọn, giữ liên kết khi cập nhật không gửi trường mùa vụ và không cấm completed/cancelled.
+
+### Notes
+- Thêm kiểm tra controller bằng mock trong backend/tests/seasonRelations.test.cjs; không nạp cấu hình env, không kết nối database hoặc dịch vụ thật.

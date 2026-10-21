@@ -181,7 +181,7 @@ Khuyến nghị:
 
 Lưu thông tin tài khoản người dùng, bao gồm nông dân và quản trị viên.
 
-### 5.2 Schema đề xuất
+### 5.2 Schema thực tế (backend/src/models/User.js)
 
 ```js
 {
@@ -190,13 +190,19 @@ Lưu thông tin tài khoản người dùng, bao gồm nông dân và quản tr�
   password: String,
   phone: String,
   role: String,
-  address: String,
-  avatarUrl: String,
+  avatar: String,
+  avatarPublicId: String,
   isActive: Boolean,
+  authVersion: Number,
+  passwordChangedAt: Date,
   resetPasswordToken: String,
   resetPasswordExpire: Date,
-  resetPasswordState: String, // pending | active; missing is invalid
-  lastLoginAt: Date,
+  resetPasswordState: String,
+  resetOtpHash: String,
+  resetOtpState: String,
+  resetOtpExpire: Date,
+  resetOtpAttempts: Number,
+  resetOtpLastSentAt: Date,
   createdAt: Date,
   updatedAt: Date
 }
@@ -204,19 +210,30 @@ Lưu thông tin tài khoản người dùng, bao gồm nông dân và quản tr�
 
 ### 5.3 Chi tiết field
 
-| Field         | Kiểu dữ liệu | Bắt buộc | Mô tả                             |
-| ------------- | ------------ | -------- | --------------------------------- |
-| `fullName`    | String       | Có       | Họ tên người dùng                 |
-| `email`       | String       | Có       | Email đăng nhập, phải duy nhất    |
-| `password`    | String       | Có       | Mật khẩu đã mã hóa                |
-| `phone`       | String       | Không    | Số điện thoại                     |
-| `role`        | String       | Có       | Vai trò: `farmer`, `admin`        |
-| `address`     | String       | Không    | Địa chỉ người dùng                |
-| `avatarUrl`   | String       | Không    | Ảnh đại diện                      |
-| `isActive`    | Boolean      | Có       | Tài khoản còn hoạt động hay không |
-| `lastLoginAt` | Date         | Không    | Thời gian đăng nhập gần nhất      |
-| `createdAt`   | Date         | Tự động  | Ngày tạo                          |
-| `updatedAt`   | Date         | Tự động  | Ngày cập nhật                     |
+| Field | Kiểu dữ liệu | Bắt buộc / mặc định | Mô tả |
+| --- | --- | --- | --- |
+| `fullName` | String | Có | Họ tên, trim |
+| `email` | String | Có | Trim, lowercase, unique |
+| `password` | String | Có | Băm bcrypt qua save hook; không plaintext |
+| `phone` | String | Không | Trim; không có unique index |
+| `role` | String | Mặc định farmer | Enum farmer / admin |
+| `avatar` | String | Mặc định chuỗi rỗng | URL ảnh đại diện |
+| `avatarPublicId` | String | Mặc định chuỗi rỗng | ID Cloudinary lưu cùng avatar; cleanup theo nguồn đã xác minh |
+| `isActive` | Boolean | Mặc định true | Trạng thái khóa/mở tài khoản |
+| `authVersion` | Number | Mặc định 0 | Min 0; đối chiếu phiên bản JWT |
+| `passwordChangedAt` | Date | Không | Thời điểm đổi mật khẩu |
+| `resetPasswordToken` | String | Không | SHA-256 của token email ngẫu nhiên |
+| `resetPasswordExpire` | Date | Không | Hết hạn link email sau 15 phút |
+| `resetPasswordState` | String | Không | pending / active; thiếu state không hợp lệ |
+| `resetOtpHash` | String | Không | SHA-256 của OTP; không plaintext |
+| `resetOtpState` | String | Không | pending / active; thiếu state không hợp lệ |
+| `resetOtpExpire` | Date | Không | Hết hạn OTP sau 5 phút |
+| `resetOtpAttempts` | Number | Mặc định 0 | Đếm nguyên tử số lần sai; từ chối khi >= 5 |
+| `resetOtpLastSentAt` | Date | Không | Thời điểm claim; cooldown 60 giây |
+| `createdAt` | Date | Tự động | Mongoose timestamps |
+| `updatedAt` | Date | Tự động | Mongoose timestamps |
+
+Các field address, avatarUrl và lastLoginAt trong schema đề xuất cũ không có trong User hiện tại. `toJSON()` loại password, avatarPublicId, authVersion và toàn bộ resetPassword*/resetOtp*; không suy ra các field này có `select: false` trong model. Optimistic concurrency bảo vệ password/passwordChangedAt/authVersion; vòng đời reset kiểm state/hash/hết hạn tại lần ghi cuối.
 
 Reset email token lifecycle (2026-10-18): resetPasswordState is optional enum pending/active and is never returned in user JSON. Issuance stores pending; only confirmed SMTP send plus a matching conditional DB write can activate. Reset lookup and the final save hook both require active, an active account, the same hash and an unexpired link. Consume hash, expiry and state together. Missing state (legacy link) fails closed; reissue a new link. Failed cleanup may leave a pending hash until reissue/expiry; it is never password-reset authority. No automatic deletion/TTL on the User collection.
 
