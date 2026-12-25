@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { adminService } from '../../services/adminService';
 import { useAuth } from '../../contexts/AuthContext';
+import useDialogFocus from '../../hooks/useDialogFocus';
 
 export default function AdminUsers() {
   const { user: currentUser } = useAuth();
@@ -75,8 +76,11 @@ export default function AdminUsers() {
     } finally { if (session.current(ticket)) { setActionLoading(false); session.release(ticket); } }
   };
 
+  const detailsRef = useDialogFocus(detailsModalOpen && Boolean(selectedUser), closeDetails);
+  const confirmRef = useDialogFocus(confirmModalOpen && Boolean(actionUser), () => { if (!actionLoading) setConfirmModalOpen(false); });
+
   return (
-    <div className="p-6 max-w-7xl mx-auto space-y-6">
+    <div className="sm:p-6 max-w-7xl mx-auto space-y-6">
       {/* Header */}
       <div>
         <h1 className="text-2xl font-bold text-slate-800 flex items-center">
@@ -92,18 +96,20 @@ export default function AdminUsers() {
           <input
             type="text"
             placeholder="Tìm theo tên hoặc email..."
+            aria-label="Tìm người dùng theo tên hoặc email"
             className="w-full pl-10 pr-4 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
           />
           <Search className="absolute left-3 top-2.5 text-slate-400" size={20} />
-          <button type="submit" className="hidden">Search</button>
+          <button type="submit" className="hidden">Tìm</button>
         </form>
 
-        <div className="flex gap-4 w-full md:w-auto">
+        <div className="flex flex-wrap lg:flex-nowrap gap-3 w-full md:w-auto">
           <div className="flex items-center gap-2">
             <Filter size={18} className="text-slate-400" />
             <select
+              aria-label="Lọc theo trạng thái"
               className="border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-white"
               value={filters.status}
               onChange={(e) => handleFilterChange('status', e.target.value)}
@@ -116,6 +122,7 @@ export default function AdminUsers() {
           <div className="flex items-center gap-2">
             <Shield size={18} className="text-slate-400" />
             <select
+              aria-label="Lọc theo vai trò"
               className="border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-white"
               value={filters.role}
               onChange={(e) => handleFilterChange('role', e.target.value)}
@@ -133,7 +140,7 @@ export default function AdminUsers() {
         {error ? (
           <div className="p-8 text-center text-red-500">
             <AlertCircle className="mx-auto mb-2" size={32} />
-            <p>{error}</p><button type="button" onClick={() => { setLoading(true); void fetchUsers(); }}>Thử lại</button>
+            <p>{error}</p><button type="button" onClick={() => { setLoading(true); void fetchUsers(); }} className="ml-3 shrink-0 px-3 min-h-[44px] rounded-lg border border-current font-semibold hover:bg-white/60">Thử lại</button>
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -186,6 +193,7 @@ export default function AdminUsers() {
                           onClick={() => openDetails(user)}
                           className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
                           title="Xem chi tiết"
+                          aria-label={`Xem chi tiết ${user.fullName}`}
                         >
                           <Eye size={18} />
                         </button>
@@ -196,6 +204,7 @@ export default function AdminUsers() {
                               onClick={() => confirmAction(user, 'lock')}
                               className="p-1.5 text-red-600 hover:bg-red-50 rounded-lg transition-colors"
                               title="Khóa tài khoản"
+                              aria-label={`Khóa tài khoản ${user.fullName}`}
                             >
                               <Lock size={18} />
                             </button>
@@ -204,6 +213,7 @@ export default function AdminUsers() {
                               onClick={() => confirmAction(user, 'unlock')}
                               className="p-1.5 text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors"
                               title="Mở khóa tài khoản"
+                              aria-label={`Mở khóa tài khoản ${user.fullName}`}
                             >
                               <Unlock size={18} />
                             </button>
@@ -219,13 +229,14 @@ export default function AdminUsers() {
         )}
         
         {/* Pagination */}
-        {!loading && users.length > 0 && (
-          <div className="p-4 border-t border-slate-100 flex items-center justify-between text-sm text-slate-500">
+        {!loading && !error && users.length > 0 && (
+          <div className="p-4 border-t border-slate-100 flex flex-wrap gap-3 items-center justify-between text-sm text-slate-500">
             <div>
               Hiển thị từ {(pagination.page - 1) * pagination.limit + 1} đến {Math.min(pagination.page * pagination.limit, pagination.total)} trong tổng số {pagination.total} người dùng
             </div>
             <div className="flex gap-1">
               <button
+                aria-label="Trang trước"
                 disabled={pagination.page <= 1}
                 onClick={() => handlePageChange(pagination.page - 1)}
                 className="p-1 rounded hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed"
@@ -236,6 +247,7 @@ export default function AdminUsers() {
                 Trang {pagination.page} / {pagination.totalPages}
               </span>
               <button
+                aria-label="Trang sau"
                 disabled={pagination.page >= pagination.totalPages}
                 onClick={() => handlePageChange(pagination.page + 1)}
                 className="p-1 rounded hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed"
@@ -250,20 +262,20 @@ export default function AdminUsers() {
       {/* Details Modal */}
       {detailsModalOpen && selectedUser && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="bg-white rounded-xl shadow-xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
+          <div ref={detailsRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Chi tiết người dùng" className="bg-white rounded-xl shadow-xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
             <div className="p-5 border-b border-slate-100 flex justify-between items-center bg-slate-50">
               <h2 className="text-lg font-bold text-slate-800 flex items-center">
                 <UserCheck className="mr-2 text-emerald-600" />
                 Chi tiết người dùng
               </h2>
-              <button onClick={closeDetails} className="text-slate-400 hover:text-slate-600 p-1">
+              <button onClick={closeDetails} aria-label="Đóng chi tiết" className="min-w-[44px] min-h-[44px] flex items-center justify-center text-slate-400 hover:text-slate-600 p-1">
                 <X size={20} />
               </button>
             </div>
             <div className="p-6 overflow-y-auto">
               {userDetailsLoading ? (
                 <div className="flex justify-center p-8 text-slate-500">Đang tải dữ liệu...</div>
-              ) : detailsError ? (<div role="alert">{detailsError}<button type="button" onClick={() => openDetails(selectedUser)}>Thử lại</button></div>) : userDetailsData ? (
+              ) : detailsError ? (<div role="alert">{detailsError}<button type="button" onClick={() => openDetails(selectedUser)} className="ml-3 shrink-0 px-3 min-h-[44px] rounded-lg border border-current font-semibold hover:bg-white/60">Thử lại</button></div>) : userDetailsData ? (
                 <div className="space-y-6">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="bg-slate-50 p-4 rounded-lg">
@@ -272,7 +284,7 @@ export default function AdminUsers() {
                     </div>
                     <div className="bg-slate-50 p-4 rounded-lg">
                       <p className="text-sm text-slate-500 mb-1">Email</p>
-                      <p className="font-medium text-slate-800">{userDetailsData.email}</p>
+                      <p className="font-medium text-slate-800 break-all">{userDetailsData.email}</p>
                     </div>
                     <div className="bg-slate-50 p-4 rounded-lg">
                       <p className="text-sm text-slate-500 mb-1">Số điện thoại</p>
@@ -322,7 +334,7 @@ export default function AdminUsers() {
       {/* Confirm Action Modal */}
       {confirmModalOpen && actionUser && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="bg-white rounded-xl shadow-xl w-full max-w-md overflow-hidden">
+          <div ref={confirmRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={actionType === 'lock' ? 'Xác nhận khóa tài khoản' : 'Xác nhận mở khóa tài khoản'} className="bg-white rounded-xl shadow-xl w-full max-w-md overflow-hidden">
             <div className={`p-4 border-b ${actionType === 'lock' ? 'bg-red-50 border-red-100' : 'bg-emerald-50 border-emerald-100'} flex items-center`}>
               {actionType === 'lock' ? (
                 <AlertTriangle className="text-red-600 mr-2" size={24} />

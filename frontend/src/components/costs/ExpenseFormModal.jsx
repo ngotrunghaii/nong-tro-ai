@@ -1,31 +1,27 @@
 import DraftSubmissionStatus from '../ui/DraftSubmissionStatus';
 import { useLedgerRequestScope } from '../../hooks/useLedgerRequestScope';
+import { useAreaSeasons } from '../../hooks/useAreaSeasons';
+import { seasonOptions } from '../../utils/seasonOptions';
+import SearchSelect from '../ui/SearchSelect';
 import DateInput from '../ui/DateInput';
 import { todayDateOnly, toDateOnly } from '../../utils/dateInput';
 import { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
 import useDialogFocus from '../../hooks/useDialogFocus';
 import { X, Wallet, AlertCircle, Loader2, Plus, ChevronUp, MapPin, WifiOff, Save, RefreshCw } from 'lucide-react';
 import apiClient from '../../services/apiClient';
+import useScrollToMessage from '../../hooks/useScrollToMessage';
 import { useNetworkStatus } from '../../hooks/useNetworkStatus';
+import RecordConflictNotice from '../ui/RecordConflictNotice';
+import { isRecordConflict, isUnconfirmedSave, reconcileSave, reloadErrorMessage, UNCONFIRMED_CREATE_MESSAGE } from '../../utils/recordConflict';
 import { useDraft } from '../../hooks/useDraft';
+import { CROP_OPTIONS } from '../../utils/cropTypes';
+import { EXPENSE_CATEGORY_LABELS, labelOptions } from '../../utils/labels';
 import MoneyInput from '../ui/MoneyInput';
 import { parseMoneyInput } from '../../utils/moneyInputValidation';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
-const CATEGORY_OPTIONS = [
-  { value: 'fertilizer',  label: 'Phân bón' },
-  { value: 'pesticide',   label: 'Thuốc BVTV' },
-  { value: 'seed',        label: 'Giống cây trồng' },
-  { value: 'labor',       label: 'Nhân công' },
-  { value: 'irrigation',  label: 'Tưới tiêu' },
-  { value: 'fuel',        label: 'Nhiên liệu' },
-  { value: 'equipment',   label: 'Thiết bị' },
-  { value: 'rent',        label: 'Thuê đất / thuê máy' },
-  { value: 'maintenance', label: 'Bảo trì' },
-  { value: 'transport',   label: 'Vận chuyển' },
-  { value: 'other',       label: 'Khác' },
-];
+const CATEGORY_OPTIONS = labelOptions(EXPENSE_CATEGORY_LABELS);
 
 const PAYMENT_STATUS_OPTIONS = [
   { value: 'paid',    label: 'Đã thanh toán' },
@@ -36,18 +32,6 @@ const PAYMENT_METHOD_OPTIONS = [
   { value: 'cash',          label: 'Tiền mặt' },
   { value: 'bank_transfer', label: 'Chuyển khoản' },
   { value: 'other',         label: 'Khác' },
-];
-
-const CROP_TYPE_OPTIONS = [
-  { value: 'rice',      label: 'Lúa' },
-  { value: 'cassava',   label: 'Mì / Sắn' },
-  { value: 'corn',      label: 'Bắp' },
-  { value: 'durian',    label: 'Sầu riêng' },
-  { value: 'vegetable', label: 'Rau màu' },
-  { value: 'fruit',     label: 'Cây ăn trái' },
-  { value: 'coffee',    label: 'Cà phê' },
-  { value: 'pepper',    label: 'Hồ tiêu' },
-  { value: 'other',     label: 'Khác' },
 ];
 
 const todayStr = () => todayDateOnly();
@@ -76,6 +60,20 @@ const INITIAL_AREA_FORM = {
   location: '',
 };
 
+const expenseToForm = (expense, defaultAreaId) => ({
+  cultivationAreaId: String(expense.cultivationArea || defaultAreaId || ''),
+  seasonId: expense.season?._id || expense.season?.id || (typeof expense.season === 'string' ? expense.season : ''),
+  title: expense.title || '',
+  category: expense.category || '',
+  amount: expense.amount !== undefined ? String(expense.amount) : '',
+  expenseDate: toDateInput(expense.expenseDate),
+  paymentStatus: expense.paymentStatus || 'paid',
+  paymentMethod: expense.paymentMethod || 'cash',
+  supplier: expense.supplier || '',
+  note: expense.note || '',
+  version: expense.version ?? 0,
+});
+
 // ─── Component ────────────────────────────────────────────────────────────────
 
 /**
@@ -102,20 +100,22 @@ export default function ExpenseFormModal({
   const dialogRef = useDialogFocus(isOpen);
   const isEditMode = Boolean(editingExpense);
   const [areas, setAreas] = useState(propAreas || []);
-  const [seasons, setSeasons] = useState([]);
 
   // ── Expense form state ────────────────────────────────────────────────────────
   const [form, setForm] = useState({ ...INITIAL_EXPENSE_FORM, cultivationAreaId: defaultAreaId || '' });
   const [errors, setErrors] = useState({});
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState(null);
+  const errorRef = useScrollToMessage(saveError);
   const [submissionRecovery, setSubmissionRecovery] = useState(null);
+  const [conflict, setConflict] = useState(null);
   const [successMsg, setSuccessMsg] = useState('');
   const isOnline = useNetworkStatus();
   const scope = useLedgerRequestScope([isOpen, defaultAreaId, editingExpense?.id || editingExpense?._id || 'new', form.cultivationAreaId].join('|'));
   const [submitScope, setSubmitScope] = useState(scope.key);
   if (submitScope !== scope.key) {
     setSubmitScope(scope.key);
+    setConflict(null);
     setSubmissionRecovery(null);
     setIsSaving(false);
     setSaveError(null);
@@ -129,6 +129,8 @@ export default function ExpenseFormModal({
   const [areaErrors, setAreaErrors] = useState({});
   const [isCreatingArea, setIsCreatingArea] = useState(false);
   const [areaCreateError, setAreaCreateError] = useState(null);
+  // One key per new area: sending the same save again returns the area that already exists.
+  const areaKeyRef = useRef(null);
 
   // Draft integration
   const { draftStatus, hasUnsyncedDraft, draftData, canAutosave, retryLoadDraft, markDraftDirty, getSubmissionKey, saveDraft, saveDraftDebounced, flushDraft, deleteDraft, isDraftReady } = useDraft('EXPENSE', 'EXPENSE_FORM');
@@ -138,27 +140,9 @@ export default function ExpenseFormModal({
 
   useEffect(() => { setAreas(propAreas || []); }, [propAreas]);
 
-  // Fetch seasons for current area
-  useEffect(() => {
-    let active = true;
-    const request = scope.begin('seasons');
-    const fetchAreaSeasons = async () => {
-      if (!form.cultivationAreaId) {
-        if (active && scope.current(request)) setSeasons([]);
-        return;
-      }
-      try {
-        const res = await apiClient.get(`/cultivation-areas/${form.cultivationAreaId}/seasons`);
-        if (active && scope.current(request)) setSeasons(res.data?.data?.items || []);
-      } catch {
-        if (active && scope.current(request)) setSeasons([]);
-      }
-    };
-    if (isOpen) {
-      fetchAreaSeasons();
-    }
-    return () => { active = false; };
-  }, [form.cultivationAreaId, isOpen, scope]);
+  // Every season of the current area, plus the one already saved with the record
+  const { status: seasonStatus, seasons, reload: reloadSeasons } = useAreaSeasons(form.cultivationAreaId, isOpen);
+  const seasonChoices = seasonOptions(seasons, form.seasonId, editingExpense?.season, seasonStatus === 'ready');
 
   // Sync draft check
   useEffect(() => {
@@ -183,23 +167,13 @@ export default function ExpenseFormModal({
   useEffect(() => {
     if (!isOpen) { hasUserEditedRef.current = false; return; }
     if (isEditMode && editingExpense) {
-      setForm({
-        cultivationAreaId: String(editingExpense.cultivationArea || defaultAreaId || ''),
-        seasonId: editingExpense.season?._id || editingExpense.season?.id || (typeof editingExpense.season === 'string' ? editingExpense.season : ''),
-        title: editingExpense.title || '',
-        category: editingExpense.category || '',
-        amount: editingExpense.amount !== undefined ? String(editingExpense.amount) : '',
-        expenseDate: toDateInput(editingExpense.expenseDate),
-        paymentStatus: editingExpense.paymentStatus || 'paid',
-        paymentMethod: editingExpense.paymentMethod || 'cash',
-        supplier: editingExpense.supplier || '',
-        note: editingExpense.note || '',
-      });
+      setForm(expenseToForm(editingExpense, defaultAreaId));
     } else if (!hasUserEditedRef.current) {
       setForm({ ...INITIAL_EXPENSE_FORM, cultivationAreaId: defaultAreaId || '' });
     }
     setErrors({});
     setSaveError(null);
+    setConflict(null);
     setSuccessMsg('');
     setShowQuickCreate(false);
     setAreaForm({ ...INITIAL_AREA_FORM });
@@ -249,13 +223,11 @@ export default function ExpenseFormModal({
     setShowDraftPrompt(false);
   };
 
+  // The form never holds draft content before "Khôi phục", so whatever is in it was typed by the user.
+  // Hide the prompt at once: autosave then covers new input while the old draft is being deleted.
   const handleDiscardDraft = async () => {
-    const ticket = scope.begin('discard');
-    const removed = await deleteDraft();
-    if (!removed || !scope.current(ticket)) return;
     setDraftPromptDismissed(true); setShowDraftPrompt(false);
-    hasUserEditedRef.current = false;
-    setForm({ ...INITIAL_EXPENSE_FORM, cultivationAreaId: defaultAreaId || '' });
+    if (!await deleteDraft()) setDraftPromptDismissed(false);
   };
 
   // ── Expense validation & submit ──────────────────────────────────────────
@@ -278,9 +250,11 @@ export default function ExpenseFormModal({
     if (!attempt) return;
     const isCurrent = () => scope.current(attempt);
     let sentSubmission = null;
+    let saved;
     setSubmissionRecovery(null);
     let succeeded = false;
     setSaveError(null);
+    setConflict(null);
 
     const errs = validateExpense();
     if (Object.keys(errs).length > 0) { setErrors(errs); scope.release(attempt); return; }
@@ -320,11 +294,12 @@ export default function ExpenseFormModal({
 
       if (isEditMode) {
         const expenseId = editingExpense.id || editingExpense._id;
-        await apiClient.put(
+        const response = await apiClient.put(
           `/cultivation-areas/${form.cultivationAreaId}/expenses/${expenseId}`,
-          body
+          { ...body, version: form.version }
         );
         if (!isCurrent()) return;
+        saved = response.data?.data;
         setSuccessMsg('Đã cập nhật chi phí.');
       } else {
         const payload = { ...body, cultivationAreaId: form.cultivationAreaId };
@@ -344,15 +319,45 @@ export default function ExpenseFormModal({
         if (!isCurrent()) return;
         setSuccessMsg('');
         onClose();
-        onSuccess();
+        onSuccess(saved);
       }, 700);
     } catch (err) {
       if (!isCurrent()) return;
       if (sentSubmission) setSubmissionRecovery(sentSubmission);
+      const unconfirmed = isUnconfirmedSave(err);
+      if (isEditMode && (unconfirmed || isRecordConflict(err))) { setConflict({ state: 'conflict', unconfirmed }); return; }
       console.error('Lỗi khi lưu chi phí:', err);
-      setSaveError(err.response?.data?.message || 'Lưu chi phí thất bại. Vui lòng thử lại.');
+      setSaveError(unconfirmed ? UNCONFIRMED_CREATE_MESSAGE : err.response?.data?.message || 'Lưu chi phí thất bại. Vui lòng thử lại.');
     } finally {
       if (isCurrent() && !succeeded) { scope.release(attempt); setIsSaving(false); }
+    }
+  };
+
+  // Replace the edited content with the server copy, only when the user asks for it.
+  const handleReloadLatest = async () => {
+    const ticket = scope.claim('submit');
+    if (!ticket) return;
+    const unconfirmed = Boolean(conflict?.unconfirmed);
+    setConflict({ state: 'reloading', unconfirmed });
+    try {
+      const id = editingExpense.id || editingExpense._id;
+      const response = await apiClient.get(`/cultivation-areas/${editingExpense.cultivationArea || defaultAreaId}/expenses/${id}`);
+      if (!scope.current(ticket)) return;
+      const latest = response.data?.data;
+      if (!latest || String(latest.id) !== String(id)) throw new Error('Invalid expenses response');
+      const latestForm = expenseToForm(latest, defaultAreaId);
+      if (unconfirmed) {
+        const result = reconcileSave({ ...form, amount: parseMoneyInput(form.amount).value }, latestForm);
+        if (result === 'saved') { onClose(); onSuccess(latest); } else setConflict({ state: result });
+        return;
+      }
+      setForm(latestForm);
+      setErrors({});
+      setConflict({ state: 'reloaded' });
+    } catch (err) {
+      if (scope.current(ticket)) setConflict({ state: 'conflict', unconfirmed, error: reloadErrorMessage(err) });
+    } finally {
+      scope.release(ticket);
     }
   };
 
@@ -384,7 +389,8 @@ export default function ExpenseFormModal({
         areaUnit: areaForm.areaUnit,
         location: areaForm.location.trim(),
         currentStage: 'planning',
-      });
+      }, { headers: { 'Idempotency-Key': areaKeyRef.current ??= crypto.randomUUID() } });
+      areaKeyRef.current = null;
 
       const newArea = res.data.data;
       const newId = newArea.id || newArea._id;
@@ -399,7 +405,8 @@ export default function ExpenseFormModal({
       setShowQuickCreate(false);
     } catch (err) {
       console.error('Lỗi khi tạo khu canh tác nhanh:', err);
-      setAreaCreateError(err.response?.data?.message || 'Tạo khu thất bại. Vui lòng thử lại.');
+      if (err.response?.data?.code === 'DRAFT_SUBMISSION_CONFLICT') areaKeyRef.current = null;
+      setAreaCreateError(isUnconfirmedSave(err) ? UNCONFIRMED_CREATE_MESSAGE : err.response?.data?.message || 'Tạo khu thất bại. Vui lòng thử lại.');
     } finally {
       setIsCreatingArea(false);
     }
@@ -450,8 +457,10 @@ export default function ExpenseFormModal({
 
           {submissionRecovery && <DraftSubmissionStatus key={scope.key + submissionRecovery.submissionKey} {...submissionRecovery} flow='expenses' />}
 
+          <RecordConflictNotice conflict={conflict} onReload={handleReloadLatest} />
+
           {saveError && (
-            <div className="flex items-start gap-2 bg-red-50 text-red-600 border border-red-200 rounded-xl px-4 py-3 text-sm">
+            <div ref={errorRef} role="alert" className="flex items-start gap-2 bg-red-50 text-red-600 border border-red-200 rounded-xl px-4 py-3 text-sm">
               <AlertCircle size={16} className="mt-0.5 shrink-0" />
               <span>{saveError}</span>
             </div>
@@ -574,7 +583,7 @@ export default function ExpenseFormModal({
                   <select value={areaForm.cropType} onChange={setArea('cropType')}
                     disabled={isCreatingArea} className={fieldSmCls(areaErrors.cropType)}>
                     <option value="">-- Chọn loại cây --</option>
-                    {CROP_TYPE_OPTIONS.map((o) => (
+                    {CROP_OPTIONS.map((o) => (
                       <option key={o.value} value={o.value}>{o.label}</option>
                     ))}
                   </select>
@@ -622,24 +631,23 @@ export default function ExpenseFormModal({
           </div>
 
           {/* Mùa vụ canh tác */}
-          {form.cultivationAreaId && seasons.length > 0 && (
+          {form.cultivationAreaId && (seasonStatus !== 'ready' || seasonChoices.length > 0) && (
             <div>
               <label className="block text-sm font-bold text-slate-700 mb-1.5">
                 Mùa vụ canh tác <span className="text-xs font-normal text-slate-500">(Tùy chọn)</span>
               </label>
-              <select
+              <SearchSelect
+                key={form.cultivationAreaId}
                 value={form.seasonId || ''}
                 onChange={setExpense('seasonId')}
+                options={seasonChoices}
+                emptyLabel="-- Chi phí chung / Không theo mùa vụ --"
+                noun="mùa vụ"
+                status={seasonStatus}
+                onRetry={reloadSeasons}
                 className={fieldCls()}
                 disabled={isSaving}
-              >
-                <option value="">-- Chi phí chung / Không theo mùa vụ --</option>
-                {seasons.map((s) => (
-                  <option key={s.id || s._id} value={s.id || s._id}>
-                    {s.name} ({s.status === 'active' ? 'Đang thực hiện' : s.status === 'planned' ? 'Kế hoạch' : 'Hoàn thành'})
-                  </option>
-                ))}
-              </select>
+              />
             </div>
           )}
 
@@ -746,7 +754,7 @@ export default function ExpenseFormModal({
             className="px-5 py-2.5 rounded-xl text-sm font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 transition-colors disabled:opacity-50">
             Hủy
           </button>
-          <button type="submit" form="expense-form" disabled={isSaving || !isOnline}
+          <button type="submit" form="expense-form" disabled={isSaving || conflict?.state === 'reloading' || !isOnline}
             className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition-colors disabled:opacity-60 shadow-sm">
             {isSaving ? (
               <><Loader2 size={15} className="animate-spin" /> Đang lưu...</>

@@ -71,7 +71,12 @@ module.exports=async()=>{
  await run('API-CONFIRM-UNSUPPORTED','Record that API ignores confirmPassword; no mismatch requirement in implemented contract',async()=>{const r=await s.register(valid({confirmPassword:'different'}));s.observe({status:r.status,supported:false});s.assert.equal(r.status,201);});
  for(const [kind,body]of [['null','null'],['array','[]'],['string','"value"'],['malformed','{"email":'],['oversize',JSON.stringify({padding:'x'.repeat(103000)})]])await invalid('API-BODY-'+kind,body,true,kind==='oversize'?413:400);
  await invalid('API-BODY-absent',undefined);
- await run('API-RATE-OBSERVE','Document absence of registration limiter; do not impose a new product threshold',async()=>{const statuses=[];for(let i=0;i<12;i++)statuses.push((await s.register({})).status);s.observe({sameIpRequests:12,statuses,rateLimitObserved:statuses.includes(429),routeMiddleware:s.router.stack.find(l=>l.route?.path==='/register').route.stack.length});s.assert.deepEqual(statuses,Array(12).fill(400));});
+ await run('API-RATE-LIMIT','15.4: one address creates 20 accounts per hour, then 429 with Retry-After and no new account; another address continues',async()=>{
+  const before=await s.User.countDocuments(),ip='198.51.100.7',statuses=[];for(let i=0;i<22;i++)statuses.push((await s.register(valid(),false,ip)).status);
+  const created=await s.User.countDocuments()-before,refused=await s.register(valid(),false,ip),other=await s.register(valid(),false,'198.51.100.8');
+  s.observe({statuses,created,retryAfter:refused.retryAfter,message:refused.data.message,other:other.status});
+  s.assert.deepEqual(statuses,[...Array(20).fill(201),429,429]);s.assert.equal(created,20);s.assert.ok(Number(refused.retryAfter)>0);s.assert.match(refused.data.message,/thử lại sau \d+ phút/);s.assert.equal(other.status,201);
+ });
 };
 module.exports.valid=valid;
 

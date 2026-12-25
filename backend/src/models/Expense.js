@@ -106,7 +106,7 @@ const expenseSchema = new mongoose.Schema(
 expenseSchema.set('toJSON', {
   transform: (doc, ret) => {
     ret.id = ret._id;
-    ret.version = ret.__v;
+    ret.version = ret.__v ?? 0;
     delete ret._id;
     delete ret.__v;
     return ret;

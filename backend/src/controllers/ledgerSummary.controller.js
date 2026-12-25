@@ -2,7 +2,8 @@ import mongoose from 'mongoose';
 import CultivationArea from '../models/CultivationArea.js';
 import Expense from '../models/Expense.js';
 import Harvest from '../models/Harvest.js';
-import { escapeLedgerSearch, validateLedgerQuery } from '../utils/ledgerValidation.js';
+import { searchFilter } from '../utils/searchPattern.js';
+import { validateLedgerQuery } from '../utils/ledgerValidation.js';
 
 // Choose today's calendar month in Vietnam. Ledger dates use the UTC boundaries of /reports/summary.
 export function ledgerMonths(now) {
@@ -16,13 +17,7 @@ export function ledgerMonths(now) {
 }
 
 async function summarize(model, filter, q, party, date, amount, months) {
-  const match = { ...filter };
-  if (q) {
-    const pattern = escapeLedgerSearch(q);
-    match.$or = ['title', party, 'note'].map(field => ({
-      [field]: { $regex: pattern, $options: 'i' },
-    }));
-  }
+  const match = { ...filter, ...searchFilter(q, ['title', party, 'note']) };
 
   const start = new Date(months[0] + '-01T00:00:00Z');
   const end = new Date(months.at(-1) + '-01T00:00:00Z');

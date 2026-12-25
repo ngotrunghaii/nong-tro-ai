@@ -1,7 +1,13 @@
 import mongoose from 'mongoose';
 import CultivationArea from '../models/CultivationArea.js';
+import { withDraftCreation } from '../utils/draftSubmission.js';
 import { uploadImageBuffer, deleteImageByPublicId } from '../services/cloudinaryService.js';
+import { searchFilter } from '../utils/searchPattern.js';
 import { successResponse, errorResponse } from '../utils/apiResponse.js';
+import { prepareImages } from '../utils/imageValidation.js';
+import { AREA_SIZE_TOO_LARGE, isAreaSizeTooLarge } from '../utils/areaSize.js';
+import { ARCHIVED_AREA, LIVE_AREA } from '../utils/liveArea.js';
+import { checkArchiveVersion, checkRecordVersion, isRecordConflict, RECORD_CONFLICT_MESSAGE } from '../utils/recordVersion.js';
 
 const isValidCoordinateValue = (val) => {
   if (typeof val === 'boolean') return false;
@@ -18,7 +24,21 @@ const isValidCoordinateValue = (val) => {
   return false;
 };
 
-export const createCultivationArea = async (req, res) => {
+const IMAGE_NOT_ATTACHED = 'Ảnh chưa được gửi kèm nên khu canh tác chưa được lưu. Vui lòng tải lại trang rồi chọn lại ảnh.';
+
+// Remove an uploaded image whose record was not saved. A save can commit even when its
+// acknowledgement is lost, so an image that a record already uses is kept.
+const discardUnsavedImage = async (image, userId) => {
+  if (!image?.publicId) return;
+  try {
+    if (await CultivationArea.exists({ user: userId, 'image.publicId': image.publicId })) return;
+    await deleteImageByPublicId(image.publicId);
+  } catch (e) {
+    console.error('Failed to rollback image:', e);
+  }
+};
+
+export const createCultivationArea = withDraftCreation(CultivationArea, 'AREA', async (req, res) => {
   let uploadedImage = null;
 
   try {
@@ -40,6 +60,8 @@ export const createCultivationArea = async (req, res) => {
       longitude,
     } = req.body;
 
+    if (!req.file && req.body.image !== undefined) return errorResponse(res, IMAGE_NOT_ATTACHED, [], 400);
+
     // Basic required field checks handled mostly by Mongoose, but we can do quick validation
     if (!name || !cropType || !areaSize || !location || !currentStage) {
       return errorResponse(res, 'Vui lòng điền đầy đủ thông tin bắt buộc.', [], 400);
@@ -48,6 +70,7 @@ export const createCultivationArea = async (req, res) => {
     if (Number(areaSize) <= 0 || isNaN(Number(areaSize))) {
       return errorResponse(res, 'Diện tích phải lớn hơn 0.', [], 400);
     }
+    if (isAreaSizeTooLarge(areaSize, areaUnit)) return errorResponse(res, AREA_SIZE_TOO_LARGE, [], 400);
 
     if (startDate) {
       const startYear = new Date(startDate).getFullYear();
@@ -149,6 +172,9 @@ export const createCultivationArea = async (req, res) => {
 
     // Upload image if exists and Cloudinary is configured (AFTER coordinate validation)
     if (req.file) {
+      const prepared = await prepareImages([req.file]);
+      if (prepared.error) return errorResponse(res, prepared.error, [], prepared.status, prepared.code);
+
       const cloudinaryReady =
         process.env.CLOUDINARY_CLOUD_NAME &&
         process.env.CLOUDINARY_API_KEY &&
@@ -157,17 +183,18 @@ export const createCultivationArea = async (req, res) => {
 
       if (cloudinaryReady) {
         try {
-          uploadedImage = await uploadImageBuffer(req.file.buffer);
+          uploadedImage = await uploadImageBuffer(prepared.buffers[0]);
         } catch (uploadError) {
           console.error('Image upload error:', uploadError);
           return errorResponse(res, 'Lỗi upload ảnh. Vui lòng thử lại.', [], 400);
         }
       } else {
-        console.warn('[CultivationArea] Cloudinary chưa được cấu hình — bỏ qua upload ảnh, tạo khu canh tác không có ảnh.');
+        return errorResponse(res, 'Hệ thống chưa thể lưu ảnh nên khu canh tác chưa được tạo. Vui lòng bỏ ảnh hoặc thử lại sau.', [], 400);
       }
     }
 
     const cultivationAreaData = {
+      ...(req.draftSubmission ? { _id: req.draftSubmission.recordId } : {}),
       user: req.user._id,
       name,
       cropType,
@@ -200,9 +227,7 @@ export const createCultivationArea = async (req, res) => {
     console.error('Create CultivationArea Error:', error);
 
     // Rollback image if savedArea failed
-    if (uploadedImage && uploadedImage.publicId) {
-      await deleteImageByPublicId(uploadedImage.publicId);
-    }
+    await discardUnsavedImage(uploadedImage, req.user._id);
 
     // Mongoose validation errors
     if (error.name === 'ValidationError') {
@@ -212,7 +237,7 @@ export const createCultivationArea = async (req, res) => {
 
     return errorResponse(res, 'Lỗi hệ thống khi tạo khu canh tác.', [], 500);
   }
-};
+});
 
 export const getCultivationAreas = async (req, res) => {
   try {
@@ -225,34 +250,32 @@ export const getCultivationAreas = async (req, res) => {
       limit = 10,
       sort = 'newest',
     } = req.query;
+    if ([search, cropType, currentStage, status, sort].some((value) => value !== undefined && typeof value !== 'string')) {
+      return errorResponse(res, 'Bộ lọc khu canh tác không hợp lệ.', [], 400);
+    }
 
     const filter = { user: req.user._id };
 
     // Filter by status
     if (status) {
-      if (['active', 'paused', 'archived'].includes(status)) {
-        filter.status = status;
+      if (status === 'archived') {
+        filter.$and = [ARCHIVED_AREA];
+      } else if (['active', 'paused'].includes(status)) {
+        Object.assign(filter, LIVE_AREA, { status });
       }
     } else {
-      filter.status = { $ne: 'archived' };
+      Object.assign(filter, LIVE_AREA);
     }
 
     if (cropType) filter.cropType = cropType;
     if (currentStage) filter.currentStage = currentStage;
 
     // Search by name or location
-    if (search) {
-      const searchStr = search.trim().substring(0, 100);
-      const searchRegex = new RegExp(searchStr.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, '\\$&'), 'i');
-      filter.$or = [
-        { name: searchRegex },
-        { location: searchRegex },
-      ];
-    }
+    Object.assign(filter, searchFilter(search, ['name', 'location']));
 
     // Pagination
-    const pageNumber = parseInt(page, 10) || 1;
-    const limitNumber = Math.min(parseInt(limit, 10) || 10, 50);
+    const pageNumber = Math.max(parseInt(page, 10) || 1, 1);
+    const limitNumber = Math.min(Math.max(parseInt(limit, 10) || 10, 1), 50);
     const skip = (pageNumber - 1) * limitNumber;
 
     // Sorting
@@ -279,7 +302,7 @@ export const getCultivationAreas = async (req, res) => {
     const totalPages = Math.ceil(totalItems / limitNumber);
 
     const areas = await CultivationArea.find(filter)
-      .sort(sortOption)
+      .sort({ ...sortOption, _id: 1 }) // the ID keeps equal values in one order across pages
       .skip(skip)
       .limit(limitNumber)
       .lean();
@@ -287,7 +310,7 @@ export const getCultivationAreas = async (req, res) => {
     // Map `_id` to `id` and remove internal Mongoose fields since we used lean()
     const mappedItems = areas.map((area) => {
       const { _id, __v, ...rest } = area;
-      return { id: _id, ...rest, version: __v };
+      return { id: _id, ...rest, version: __v ?? 0 };
     });
 
     return successResponse(res, 'Lấy danh sách khu canh tác thành công.', {
@@ -318,7 +341,7 @@ export const getCultivationStats = async (req, res) => {
       {
         $match: {
           user: matchUser,
-          status: { $ne: 'archived' },
+          ...LIVE_AREA,
         },
       },
       {
@@ -375,7 +398,7 @@ export const getCultivationAreaById = async (req, res) => {
     }
 
     const { _id, __v, ...rest } = area;
-    const mappedArea = { id: _id, ...rest, version: __v };
+    const mappedArea = { id: _id, ...rest, version: __v ?? 0 };
 
     return successResponse(res, 'Lấy chi tiết khu canh tác thành công.', mappedArea, 200);
   } catch (error) {
@@ -402,6 +425,11 @@ export const updateCultivationArea = async (req, res) => {
     if (!area) {
       return errorResponse(res, 'Không tìm thấy khu canh tác.', [], 404);
     }
+
+    // Before any image upload: a refused edit must not leave files behind.
+    const versionError = checkRecordVersion(area, req.body?.version);
+    if (versionError) return errorResponse(res, versionError.message, [], versionError.statusCode);
+    if (!req.file && req.body.image !== undefined) return errorResponse(res, IMAGE_NOT_ATTACHED, [], 400);
 
     const {
       name,
@@ -521,6 +549,10 @@ export const updateCultivationArea = async (req, res) => {
       }
     }
 
+    if ((areaSize !== undefined || areaUnit !== undefined) && isAreaSizeTooLarge(areaSize ?? area.areaSize, areaUnit ?? area.areaUnit)) {
+      return errorResponse(res, AREA_SIZE_TOO_LARGE, [], 400);
+    }
+
     const finalStartDate = startDate !== undefined ? startDate : area.startDate;
     const finalExpectedHarvestDate = expectedHarvestDate !== undefined ? expectedHarvestDate : area.expectedHarvestDate;
     
@@ -546,6 +578,9 @@ export const updateCultivationArea = async (req, res) => {
 
     // Upload image if exists and Cloudinary is configured (AFTER coordinate validation)
     if (req.file) {
+      const prepared = await prepareImages([req.file]);
+      if (prepared.error) return errorResponse(res, prepared.error, [], prepared.status, prepared.code);
+
       const cloudinaryReady =
         process.env.CLOUDINARY_CLOUD_NAME &&
         process.env.CLOUDINARY_API_KEY &&
@@ -554,7 +589,7 @@ export const updateCultivationArea = async (req, res) => {
 
       if (cloudinaryReady) {
         try {
-          uploadedImage = await uploadImageBuffer(req.file.buffer);
+          uploadedImage = await uploadImageBuffer(prepared.buffers[0]);
         } catch (uploadError) {
           console.error('Image upload error:', uploadError);
           return errorResponse(res, 'Lỗi upload ảnh. Vui lòng thử lại.', [], 400);
@@ -594,18 +629,22 @@ export const updateCultivationArea = async (req, res) => {
         : { lat: null, lng: null };
     }
 
-    const oldImage = area.image ? { url: area.image.url, publicId: area.image.publicId } : null;
+    const oldPublicId = area.image?.publicId;
+    // A new file wins over a removal request.
+    const removeImage = !uploadedImage && [true, 'true'].includes(req.body.removeImage);
 
     if (uploadedImage) {
       area.image = uploadedImage;
+    } else if (removeImage) {
+      area.set('image', undefined);
     }
 
     const savedArea = await area.save();
 
-    // If success and old image had publicId, delete it
-    if (uploadedImage && oldImage && oldImage.publicId) {
+    // Only after the record is saved: the replaced or removed image is no longer used
+    if ((uploadedImage || removeImage) && oldPublicId) {
       try {
-        await deleteImageByPublicId(oldImage.publicId);
+        await deleteImageByPublicId(oldPublicId);
       } catch (e) {
         console.error('Failed to delete old image:', e);
       }
@@ -613,26 +652,22 @@ export const updateCultivationArea = async (req, res) => {
 
     // Prepare response object like getById
     const { _id, __v, ...rest } = savedArea.toObject();
-    const mappedArea = { id: _id, ...rest, version: __v };
+    const mappedArea = { id: _id, ...rest, version: __v ?? 0 };
 
     return successResponse(res, 'Cập nhật khu canh tác thành công.', mappedArea, 200);
   } catch (error) {
     console.error('Update CultivationArea Error:', error);
 
     // Rollback image if savedArea failed
-    if (uploadedImage && uploadedImage.publicId) {
-      try {
-        await deleteImageByPublicId(uploadedImage.publicId);
-      } catch (e) {
-        console.error('Failed to rollback image:', e);
-      }
-    }
+    await discardUnsavedImage(uploadedImage, req.user._id);
 
     // Mongoose validation errors
     if (error.name === 'ValidationError') {
       const messages = Object.values(error.errors).map((val) => val.message);
       return errorResponse(res, messages.join(', '), [], 400);
     }
+
+    if (isRecordConflict(error)) return errorResponse(res, RECORD_CONFLICT_MESSAGE, [], 409);
 
     return errorResponse(res, 'Lỗi hệ thống khi cập nhật khu canh tác.', [], 500);
   }
@@ -655,16 +690,21 @@ export const archiveCultivationArea = async (req, res) => {
       return errorResponse(res, 'Không tìm thấy khu canh tác.', [], 404);
     }
 
+    // Repeating a delete that already succeeded is not a conflict.
+    const versionError = area.archivedAt ? null : checkArchiveVersion(area, req.body);
+    if (versionError) return errorResponse(res, versionError.message, [], versionError.statusCode);
+
     area.status = 'archived';
     area.archivedAt = new Date();
 
     const savedArea = await area.save();
 
     const { _id, __v, ...rest } = savedArea.toObject();
-    const mappedArea = { id: _id, ...rest, version: __v };
+    const mappedArea = { id: _id, ...rest, version: __v ?? 0 };
 
     return successResponse(res, 'Đã lưu trữ khu canh tác.', mappedArea, 200);
   } catch (error) {
+    if (isRecordConflict(error)) return errorResponse(res, RECORD_CONFLICT_MESSAGE, [], 409);
     console.error('Archive CultivationArea Error:', error);
     return errorResponse(res, 'Lỗi hệ thống khi lưu trữ khu canh tác.', [], 500);
   }

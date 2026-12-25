@@ -228,6 +228,14 @@ export default function ChatbotLauncher({ ref, isChatOpen, onOpen }) {
     move(direction);
   };
 
+  // Using the page is the sign that the hint is no longer needed. A click, not a pointerdown: hiding the hint changes the page padding.
+  useEffect(() => {
+    if (!showHint) return;
+    const handlePageClick = event => { if (event.target.closest?.('#main-content')) dismissHint(); };
+    document.addEventListener('click', handlePageClick);
+    return () => document.removeEventListener('click', handlePageClick);
+  }, [showHint]);
+
   const hintAbove = position && position.y - GAP - position.hintHeight >= position.minY;
   const hintBelow = position && position.y + position.height + GAP + position.hintHeight <= position.usableBottom;
   const hintX = position ? clamp(position.side === 'left' ? position.x : position.x + position.width - position.hintWidth, position.minX, position.usableRight - position.hintWidth) - position.x : 0;
@@ -253,10 +261,10 @@ export default function ChatbotLauncher({ ref, isChatOpen, onOpen }) {
         </span>
         <span ref={labelRef} className="shrink-0 whitespace-nowrap rounded-full border border-emerald-700 bg-white px-2.5 py-1.5 text-[13px] font-semibold leading-5 text-emerald-800 shadow-sm pointer-events-none">Hỏi AI</span>
       </button>
-      <div ref={hintRef} role="note" aria-hidden={!showHint || !(hintAbove || hintBelow)} className="absolute flex items-center rounded-xl border border-emerald-700 bg-white pl-3 text-xs leading-5 text-emerald-900 shadow-md"
+      <div ref={hintRef} role="note" aria-hidden={!showHint || !(hintAbove || hintBelow)} className="pointer-events-none absolute flex items-center rounded-xl border border-emerald-700 bg-white pl-3 text-xs leading-5 text-emerald-900 shadow-md"
         style={{ width: position?.hintWidth ?? 264, left: hintX, top: hintAbove ? -GAP - position.hintHeight : (position?.height ?? SIZE) + GAP, visibility: !showHint || !position || !(hintAbove || hintBelow) ? 'hidden' : undefined }}>
         <span id="chatbot-first-hint" className="min-w-0 flex-1">Chạm để hỏi · Kéo để di chuyển</span>
-        <button type="button" aria-label="Đóng hướng dẫn trợ lý AI" onClick={() => { dismissHint(); buttonRef.current?.focus({ preventScroll: true }); }} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-xl hover:bg-emerald-50"><span aria-hidden="true">×</span></button>
+        <button type="button" aria-label="Đóng hướng dẫn trợ lý AI" onClick={() => { dismissHint(); buttonRef.current?.focus({ preventScroll: true }); }} className="pointer-events-auto flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-xl hover:bg-emerald-50"><span aria-hidden="true">×</span></button>
       </div>
       </div>
       <p id="chatbot-position-help" className="sr-only">Nhấn Enter hoặc Space để mở trò chuyện. Dùng phím mũi tên để đổi vị trí nút, Home hoặc End để chuyển lên đầu hoặc xuống cuối. Có thể đổi vị trí trong mục Vị trí nút trợ lý của cửa sổ chat.</p>

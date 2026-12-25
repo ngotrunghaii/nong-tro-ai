@@ -18,6 +18,7 @@ import {
   Clock
 } from 'lucide-react';
 import { feedbackService } from '../services/feedbackService';
+import { foldText } from '../utils/searchText';
 import toast from 'react-hot-toast';
 
 export default function HelpPage() {
@@ -187,13 +188,13 @@ export default function HelpPage() {
   ];
 
   // Lọc hướng dẫn
-  const filteredSections = guideSections.map(section => {
-    const filteredItems = section.title.toLowerCase().includes(searchQuery.toLowerCase()) ? section.items : section.items.filter(item =>
-      item.label.toLowerCase().includes(searchQuery.toLowerCase()) || 
-      item.text.toLowerCase().includes(searchQuery.toLowerCase())
-    );
-    return { ...section, items: filteredItems };
-  }).filter(section => section.items.length > 0 || section.title.toLowerCase().includes(searchQuery.toLowerCase()));
+  const typedQuery = foldText(searchQuery);
+  const matchesQuery = text => foldText(text).includes(typedQuery);
+  const filteredSections = guideSections.map(section => ({
+    ...section,
+    items: matchesQuery(section.title) ? section.items
+      : section.items.filter(item => matchesQuery(item.label) || matchesQuery(item.text)),
+  })).filter(section => section.items.length > 0 || matchesQuery(section.title));
 
   const getStatusBadge = (status) => {
     switch (status) {

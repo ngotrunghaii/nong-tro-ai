@@ -4,6 +4,7 @@ import Harvest from '../models/Harvest.js';
 import FarmingLog from '../models/FarmingLog.js';
 import AiDiagnosis from '../models/AiDiagnosis.js';
 import { successResponse, errorResponse } from '../utils/apiResponse.js';
+import { LIVE_AREA } from '../utils/liveArea.js';
 import { buildQuantityInKgExpression, getHarvestUnitLabel } from '../utils/harvestUnits.js';
 
 export const getDashboardOverview = async (req, res) => {
@@ -11,10 +12,10 @@ export const getDashboardOverview = async (req, res) => {
     const userId = req.user._id || req.user.id;
 
     // 1. Fetch total areas
-    const totalAreas = await CultivationArea.countDocuments({ user: userId, archivedAt: null });
+    const totalAreas = await CultivationArea.countDocuments({ user: userId, ...LIVE_AREA });
 
     // 2. Fetch areas to join with other collections
-    const userAreas = await CultivationArea.find({ user: userId, archivedAt: null }).select('_id');
+    const userAreas = await CultivationArea.find({ user: userId, ...LIVE_AREA }).select('_id');
     const areaIds = userAreas.map(a => a._id);
 
     // 3. Fetch total cost
@@ -48,7 +49,7 @@ export const getDashboardOverview = async (req, res) => {
     ]);
 
     // 5. Recent Areas
-    const recentAreas = await CultivationArea.find({ user: userId, archivedAt: null })
+    const recentAreas = await CultivationArea.find({ user: userId, ...LIVE_AREA })
       .sort({ createdAt: -1 })
       .limit(3)
       .select('name cropType areaSize areaUnit currentStage status location');
@@ -61,17 +62,17 @@ export const getDashboardOverview = async (req, res) => {
 
     // 7. Recent Activities (Merge Logs, Expenses, Harvests)
     const logs = await FarmingLog.find({ cultivationArea: { $in: areaIds }, archivedAt: null })
-      .sort({ activityDate: -1 })
+      .sort({ activityDate: -1, createdAt: -1 })
       .limit(5)
       .populate('cultivationArea', 'name');
     
     const expenses = await Expense.find({ cultivationArea: { $in: areaIds }, archivedAt: null })
-      .sort({ expenseDate: -1 })
+      .sort({ expenseDate: -1, createdAt: -1 })
       .limit(5)
       .populate('cultivationArea', 'name');
       
     const harvests = await Harvest.find({ cultivationArea: { $in: areaIds }, archivedAt: null })
-      .sort({ harvestDate: -1 })
+      .sort({ harvestDate: -1, createdAt: -1 })
       .limit(5)
       .populate('cultivationArea', 'name');
 
@@ -90,6 +91,7 @@ export const getDashboardOverview = async (req, res) => {
         title: 'Chi phí: ' + e.category,
         date: e.expenseDate,
         areaName: e.cultivationArea?.name,
+        amount: e.amount,
         description: `${e.amount.toLocaleString('vi-VN')}đ - ${e.description || e.title || 'Không có ghi chú'}`
       })),
       ...harvests.map(h => ({
@@ -98,6 +100,7 @@ export const getDashboardOverview = async (req, res) => {
         title: 'Thu hoạch',
         date: h.harvestDate,
         areaName: h.cultivationArea?.name,
+        amount: h.totalRevenue || 0,
         description: `${h.quantity} ${getHarvestUnitLabel(h.unit)} - Doanh thu: ${(h.totalRevenue || 0).toLocaleString('vi-VN')}đ`
       }))
     ];

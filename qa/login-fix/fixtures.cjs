@@ -1,13 +1,35 @@
 'use strict';
 const s = require('../independent-codex/session.cjs'), h = require('../independent-codex/browser-helpers.cjs');
 module.exports = async () => {
-  for (const legacy of ['integration', 'mock']) await s.caseRun('QA01-LEGACY-CONTROL-' + legacy.toUpperCase(), 'unchanged historical bad payload, deliberate negative control', 'Real admin login with legacy ancillary payload', 'Reproduce missing heading and ErrorBoundary; does not redefine historical FAIL', async () => {
-    s.freshWindow(); const p = await h.newPage({ legacy }); try {
+  // These two payloads used to crash the admin page; it must now report the problem and recover.
+  for (const legacy of ['integration', 'mock']) await s.caseRun('QA01-ADMIN-BAD-DATA-' + legacy.toUpperCase(), 'admin dashboard answers 200 with the historical malformed payload, then recovers', 'Real admin login; check the error message, press Thử lại while still malformed, then after recovery', 'No crash; error message and working retry; valid figures shown after recovery', async () => {
+    const message = 'Không tải được tổng quan quản trị.', figures = { 'Tổng người dùng': '3', 'Đang hoạt động': '2', 'Bị khóa': '1', 'Khu canh tác': '0' };
+    s.freshWindow(); const options = { legacy }, p = await h.newPage(options); try {
+      const heading = p.page.getByRole('heading', { name: 'Tổng quan quản trị', exact: true });
+      const requests = () => p.logs.filter(l => l.path === '/api/admin/dashboard').map(l => l.fixture);
+      const failed = async () => {
+        await p.page.getByText(message, { exact: true }).waitFor();
+        s.assert.equal(await heading.count(), 0);
+        s.assert.ok(!(await p.page.locator('body').innerText()).includes('Đã xảy ra sự cố hiển thị'));
+        for (const title of Object.keys(figures)) s.assert.equal(await p.page.locator('main').getByText(title, { exact: true }).count(), 0);
+      };
+      const retry = async () => {
+        const before = requests().length;
+        await p.page.getByRole('button', { name: 'Thử lại', exact: true }).click();
+        await s.qr('@playwright/test').expect.poll(() => requests().length).toBe(before + 1);
+      };
       await h.fill(p, 'admin@codex-qa.invalid'); await p.page.locator('button[type="submit"]').click(); await h.wait(p, '/admin');
-      await p.page.getByText('Đã xảy ra sự cố hiển thị').waitFor();
-      const actual = { path: new URL(p.page.url()).pathname, headingVisible: await p.page.getByRole('heading', { name: 'Tổng quan quản trị', exact: true }).isVisible(), boundaryVisible: true, consoleErrors: p.consoleErrors };
-      s.assert.equal(actual.headingVisible, false); s.assert.ok(p.consoleErrors.some(e => e.includes('TypeError')));
-      return actual;
+      await failed(); s.assert.ok(requests().length > 0 && requests().every(f => f === legacy));
+      await retry(); await failed();
+      options.legacy = undefined; await retry(); await heading.waitFor();
+      s.assert.equal(requests().at(-1), 'contract');
+      const shown = {};
+      for (const title of Object.keys(figures)) shown[title] = await p.page.locator('main').getByText(title, { exact: true }).locator('xpath=following-sibling::h3').innerText();
+      s.assert.deepEqual(shown, figures);
+      s.assert.equal(await p.page.getByText(message, { exact: true }).count(), 0);
+      s.assert.equal(new URL(p.page.url()).pathname, '/admin');
+      s.assert.deepEqual(p.pageerrors, []); s.assert.ok(!p.consoleErrors.some(e => e.includes('TypeError')));
+      return { message, requests: requests(), shown, pageerrors: p.pageerrors };
     } finally { await h.finish(p); }
   });
   for (const kind of ['integration', 'mock']) await s.caseRun('QA01-FIXED-' + kind.toUpperCase(), 'execute repaired existing fixture under guarded QA setup', 'Login; check heading, root/reload, ErrorBoundary and console', 'Correct destination and healthy admin screen', async () => {

@@ -4,7 +4,10 @@ import { Plus, FolderOpen, AlertCircle } from 'lucide-react';
 import apiClient from '../services/apiClient';
 import { useAuth } from '../contexts/AuthContext';
 import { authStorage } from '../utils/authStorage';
+import { deleteErrorMessage, isRecordConflict } from '../utils/recordConflict';
 import { cropCodeToLabel, cropLabelToCode } from '../utils/cropTypes';
+import { STAGE_LABELS, AREA_STATUS_LABELS } from '../utils/labels';
+import { formatArea } from '../utils/formatUtils';
 
 import CultivationHero from '../components/cultivation/CultivationHero';
 import CultivationFilterBar from '../components/cultivation/CultivationFilterBar';
@@ -15,21 +18,6 @@ import CultivationPagination from '../components/cultivation/CultivationPaginati
 import durianImg   from '../assets/images/cultivation/durian-field.webp';
 import riceImg     from '../assets/images/cultivation/rice-field.webp';
 import cassavaImg  from '../assets/images/cultivation/cassava-field.webp';
-
-const STAGE_LABELS = {
-  planning: "Chuẩn bị",
-  seedling: "Ươm giống",
-  growing: "Sinh trưởng",
-  flowering: "Ra hoa",
-  harvesting: "Thu hoạch",
-  completed: "Kết thúc vụ",
-};
-
-const STATUS_LABELS = {
-  active: "Hoạt động",
-  paused: "Tạm dừng",
-  archived: "Đã lưu trữ",
-};
 
 const getFallbackImage = (cropType) => {
   if (cropType === 'rice') return riceImg;
@@ -53,6 +41,7 @@ export default function CultivationAreaListPage() {
   const [viewMode, setViewMode] = useState('grid');
 
   const [page, setPage] = useState(1);
+  const [perPage, setPerPage] = useState(10);
   const [totalItems, setTotalItems] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
   const [debouncedSearch, setDebouncedSearch] = useState('');
@@ -95,7 +84,6 @@ export default function CultivationAreaListPage() {
           totalAreas: d.totalAreas ?? 0,
           totalArea: d.totalAreaHa ?? 0,
           uniqueCropTypes: d.uniqueCropTypes ?? 0,
-          alerts: 0,
         });
       }
     } catch {
@@ -109,6 +97,14 @@ export default function CultivationAreaListPage() {
     }, 500);
     return () => clearTimeout(handler);
   }, [search]);
+
+  // An empty list goes back to loading in the same render as a filter change, so it is never read as "no data".
+  const viewKey = JSON.stringify([debouncedSearch, statusFilter, cropFilter, sortBy, page, perPage]);
+  const [loadedView, setLoadedView] = useState(viewKey);
+  if (loadedView !== viewKey) {
+    setLoadedView(viewKey);
+    if (areas.length === 0) setIsLoading(true);
+  }
 
   const fetchAreas = useCallback(async () => {
     const seq = ++fetchReqSeqRef.current;
@@ -128,7 +124,7 @@ export default function CultivationAreaListPage() {
       params.append('sort', apiSortBy);
       
       params.append('page', page);
-      params.append('limit', 10);
+      params.append('limit', perPage);
 
       const response = await apiClient.get(`/cultivation-areas?${params.toString()}`);
       if (!isMountedRef.current) return;
@@ -143,6 +139,12 @@ export default function CultivationAreaListPage() {
             || (cropFilter !== 'all' && cropLabelToCode(item.cropType) !== cropFilter))) {
         throw new Error('Invalid cultivation area results');
       }
+      const lastPage = Math.max(1, pagination.totalPages);
+      if (page > lastPage) {
+        // The records of this page are gone: move to the last page that exists.
+        setPage(lastPage);
+        return;
+      }
       setTotalItems(pagination.totalItems);
       setTotalPages(pagination.totalPages || 1);
       
@@ -151,7 +153,7 @@ export default function CultivationAreaListPage() {
         id: item.id || item._id,
         name: item.name || 'Chưa nhập',
         location: item.location || 'Chưa nhập',
-        area: item.areaSize ? `${item.areaSize} ${item.areaUnit || 'ha'}` : '0 ha',
+        area: formatArea(item.areaSize, item.areaUnit || 'ha'),
         cropType: typeof item.cropType === 'string' ? cropCodeToLabel(item.cropType.trim()) : '',
         cropTypeCode: item.cropType,
         currentStage: STAGE_LABELS[item.currentStage] || item.currentStage,
@@ -162,7 +164,7 @@ export default function CultivationAreaListPage() {
         expectedHarvestDate: item.expectedHarvestDate ? new Date(item.expectedHarvestDate).toLocaleDateString('vi-VN') : null,
         plantCount: item.plantCount,
         image: item.image?.secureUrl || getFallbackImage(item.cropType),
-        status: STATUS_LABELS[item.status] || item.status,
+        status: AREA_STATUS_LABELS[item.status] || item.status,
         statusCode: item.status,
       }));
       
@@ -181,7 +183,7 @@ export default function CultivationAreaListPage() {
         setIsLoading(false);
       }
     }
-  }, [debouncedSearch, statusFilter, cropFilter, sortBy, page]);
+  }, [debouncedSearch, statusFilter, cropFilter, sortBy, page, perPage]);
 
   useEffect(() => {
     fetchAreas();
@@ -220,7 +222,7 @@ export default function CultivationAreaListPage() {
 
       try {
         const targetId = String(area.id || area._id || '');
-        await apiClient.patch(`/cultivation-areas/${targetId}/archive`);
+        await apiClient.patch(`/cultivation-areas/${targetId}/archive`, { version: area.version });
 
         if (!isCurrentArchive()) return;
 
@@ -240,11 +242,23 @@ export default function CultivationAreaListPage() {
           alert('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
         } else if (error.response?.status === 404) {
           alert('Không tìm thấy khu canh tác.');
+        } else if (isRecordConflict(error)) {
+          await fetchAreas();
+          alert(deleteErrorMessage(error));
         } else {
           alert('Không thể xóa khu canh tác. Vui lòng thử lại.');
         }
       }
     }
+  };
+
+  const isFiltered = Boolean(debouncedSearch.trim()) || statusFilter !== 'all' || cropFilter !== 'all';
+  const handleClearFilters = () => {
+    setSearch('');
+    setDebouncedSearch('');
+    setStatusFilter('all');
+    setCropFilter('all');
+    setPage(1);
   };
 
   return (
@@ -264,9 +278,10 @@ export default function CultivationAreaListPage() {
 
       {/* ── ERROR & LOADING STATES ───────────────────────────────── */}
       {apiError && (
-        <div className="bg-red-50 text-red-600 p-4 rounded-xl border border-red-100 flex items-center gap-2">
-          <AlertCircle size={20} />
+        <div role="alert" className="bg-red-50 text-red-600 p-4 rounded-xl border border-red-100 flex items-center gap-2">
+          <AlertCircle size={20} className="shrink-0" />
           <span>{apiError}</span>
+          <button type="button" onClick={() => { fetchAreas(); fetchHeroStats(); }} className="ml-auto shrink-0 px-2 min-h-[36px] font-bold underline">Thử lại</button>
         </div>
       )}
 
@@ -278,7 +293,7 @@ export default function CultivationAreaListPage() {
       ) : !apiError && (
         <>
           {/* ── RESULT COUNT ────────────────────────────────────────── */}
-          {areas.length > 0 && (
+          {(areas.length > 0 || isFiltered) && (
             <p className="text-sm text-slate-500 px-1">
               Tìm thấy <span className="font-bold text-slate-700">{totalItems}</span> khu canh tác
             </p>
@@ -308,16 +323,16 @@ export default function CultivationAreaListPage() {
                 <FolderOpen size={32} strokeWidth={1.5} />
               </div>
               <h3 className="text-xl font-extrabold text-slate-800 mb-2">
-                {cropFilter !== 'all' ? 'Tìm thấy 0 khu canh tác' : 'Bạn chưa có khu canh tác nào'}
+                {isFiltered ? 'Không tìm thấy khu canh tác phù hợp' : 'Bạn chưa có khu canh tác nào'}
               </h3>
               <p className="text-slate-500 text-sm max-w-sm leading-relaxed mb-6">
-                {search || statusFilter !== 'all' || cropFilter !== 'all'
-                  ? 'Không có kết quả phù hợp với bộ lọc. Hãy thử thay đổi tiêu chí tìm kiếm.'
+                {isFiltered
+                  ? 'Hãy thử thay đổi từ khóa hoặc bộ lọc.'
                   : 'Hãy tạo khu canh tác đầu tiên để bắt đầu quản lý mùa vụ.'}
               </p>
-              {(search || statusFilter !== 'all' || cropFilter !== 'all') ? (
+              {isFiltered ? (
                 <button
-                  onClick={() => { setSearch(''); setStatusFilter('all'); setCropFilter('all'); setPage(1); }}
+                  onClick={handleClearFilters}
                   className="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-sm font-bold transition-colors w-full sm:w-auto min-h-[44px]"
                 >
                   Xóa bộ lọc
@@ -338,9 +353,10 @@ export default function CultivationAreaListPage() {
             <CultivationPagination 
               total={totalItems} 
               page={page} 
-              perPage={10} 
+              perPage={perPage}
               totalPages={totalPages}
               onPageChange={setPage}
+              onPerPageChange={(size) => { setPerPage(size); setPage(1); }}
             />
           )}
         </>

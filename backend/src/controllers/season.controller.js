@@ -1,9 +1,11 @@
 import mongoose from 'mongoose';
 import Season from '../models/Season.js';
 import CultivationArea from '../models/CultivationArea.js';
+import { searchFilter } from '../utils/searchPattern.js';
 import { successResponse, errorResponse } from '../utils/apiResponse.js';
+import { checkArchiveVersion } from '../utils/recordVersion.js';
+import { withDraftCreation } from '../utils/draftSubmission.js';
 import { seasonBody, seasonQuery, seasonInputError } from '../utils/seasonValidation.js';
-import { escapeLedgerSearch } from '../utils/ledgerValidation.js';
 const notFound = () => Object.assign(seasonInputError('Kh\u00f4ng t\u00ecm th\u1ea5y m\u00f9a v\u1ee5 ho\u1eb7c khu canh t\u00e1c.'), {
   status: 404
 });
@@ -41,11 +43,12 @@ function failure(res, error) {
   });
   return errorResponse(res, 'Kh\u00f4ng th\u1ec3 x\u1eed l\u00fd m\u00f9a v\u1ee5. Vui l\u00f2ng th\u1eed l\u1ea1i.', [], 500);
 }
-export const createSeason = async (req, res) => {
+export const createSeason = withDraftCreation(Season, 'SEASON', async (req, res) => {
   try {
     const area = await parent(req),
       input = seasonBody(req.body),
       season = await Season.create({
+        ...(req.draftSubmission ? { _id: req.draftSubmission.recordId } : {}),
         ...input,
         user: req.user._id,
         cultivationArea: area._id,
@@ -56,7 +59,7 @@ export const createSeason = async (req, res) => {
   } catch (e) {
     return failure(res, e);
   }
-};
+});
 export const getSeasons = async (req, res) => {
   try {
     await parent(req);
@@ -71,14 +74,7 @@ export const getSeasons = async (req, res) => {
         archivedAt: null
       };
     for (const field of ['status', 'cropType']) if (req.query[field]) filter[field] = req.query[field];
-    if (req.query.search) {
-      const regex = new RegExp(escapeLedgerSearch(req.query.search.trim().slice(0, 100)), 'i');
-      filter.$or = [{
-        name: regex
-      }, {
-        seasonCode: regex
-      }];
-    }
+    Object.assign(filter, searchFilter(req.query.search, ['name', 'seasonCode']));
     const totalItems = await Season.countDocuments(filter),
       totalPages = Math.ceil(totalItems / limit),
       rows = await Season.find(filter).sort(sort).skip((page - 1) * limit).limit(limit).lean();
@@ -135,6 +131,8 @@ export const updateSeason = async (req, res) => {
 export const archiveSeason = async (req, res) => {
   try {
     const season = await ownedSeason(req);
+    const versionError = checkArchiveVersion(season, req.body);
+    if (versionError) return errorResponse(res, versionError.message, [], versionError.statusCode);
     season.archivedAt = new Date();
     await season.save();
     return successResponse(res, '\u0110\u00e3 l\u01b0u tr\u1eef m\u00f9a v\u1ee5 th\u00e0nh c\u00f4ng.');

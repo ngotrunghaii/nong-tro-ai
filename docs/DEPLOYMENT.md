@@ -86,6 +86,14 @@ Nếu không nhận được email, xem log backend ở dòng `Reset email send/
 - [ ] Tải lại trang (F5/Reload) ở các route như `/overview` hoặc `/reports` không bị lỗi 404 (đã xử lý bằng `vercel.json`).
 - [ ] Cài đặt thử PWA trên điện thoại / máy tính thành công.
 
+## 10.1. VPS với Nginx và PM2
+
+- Triển khai backend trước, frontend ngay sau đó. Giao diện cũ không gửi `version` nên các thao tác sửa bị API mới từ chối cho đến khi người dùng tải bản giao diện mới.
+- Nginx: `client_max_body_size` ít nhất 30 MB (nhật ký có tối đa 5 ảnh, mỗi ảnh 5 MB); `proxy_read_timeout` ít nhất 60 giây; gửi `X-Forwarded-For` và `X-Forwarded-Proto`.
+- Backend đặt `trust proxy = 1`, đúng với một lớp proxy. Nếu có thêm CDN phía trước, giới hạn tần suất sẽ tính theo địa chỉ của CDN. Không mở cổng Node ra Internet.
+- Giới hạn tần suất và dung lượng ảnh nằm trong bộ nhớ từng tiến trình. Chạy PM2 chế độ `fork` với một tiến trình; mỗi tiến trình thêm sẽ nhân các giới hạn lên.
+- Không chạy `backend/src/scripts/seedDemoData.js` trên production: script đặt lại mật khẩu cố định cho tài khoản mẫu.
+
 ## 11. Bàn giao logger và dependency từ HEAD 118d2993 (2026-10-21)
 
 ### Request log an toàn

@@ -24,17 +24,17 @@ export default function AdminSidebar({ isOpen, onClose }) {
   const { logout } = useAuth();
 
   return (
-    <aside className={`fixed inset-y-0 left-0 z-40 w-64 bg-slate-900 border-r border-slate-800 flex flex-col transform transition-transform duration-300 md:translate-x-0 md:static ${isOpen ? 'translate-x-0' : '-translate-x-full'}`}>
+    <aside className={`fixed inset-y-0 left-0 z-40 w-64 bg-slate-900 border-r border-slate-800 flex flex-col transform transition-transform duration-300 md:translate-x-0 md:static ${isOpen ? 'translate-x-0' : '-translate-x-full max-md:invisible'}`}>
       {/* Logo Area */}
-      <div className="h-16 flex items-center px-5 border-b border-slate-800 shrink-0 gap-3">
+      <Link to="/admin" onClick={() => { if(window.innerWidth < 768 && onClose) onClose(); }} className="h-16 flex items-center px-5 border-b border-slate-800 shrink-0 gap-3">
         <div className="w-10 h-10 rounded-xl bg-slate-800 border border-slate-700 flex items-center justify-center shrink-0">
           <span className="text-emerald-500 font-bold text-xl">A</span>
         </div>
         <div className="flex flex-col justify-center min-w-0">
-          <span className="text-base font-bold text-white tracking-tight">Admin Portal</span>
+          <span className="text-base font-bold text-white tracking-tight">Trang quản trị</span>
           <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest mt-0.5">Nông Trợ AI</span>
         </div>
-      </div>
+      </Link>
 
       {/* Navigation */}
       <nav className="flex-1 overflow-y-auto py-4 px-3 space-y-1">

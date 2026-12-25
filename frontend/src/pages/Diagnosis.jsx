@@ -29,24 +29,17 @@ import apiClient from '../services/apiClient';
 import { createAiDiagnosis, getAiDiagnoses, checkAiHealth, deleteAiDiagnosis } from '../services/aiDiagnosisService';
 import { useNetworkStatus } from '../hooks/useNetworkStatus';
 import { checkImageFile, createDiagnosisPreview } from '../utils/diagnosisImage';
-
-// ─── Constants ───────────────────────────────────────────────────────────────
-
-const CROP_OPTIONS = [
-  'Mì / Sắn',
-  'Lúa',
-  'Bắp',
-  'Sầu riêng',
-  'Chuối',
-  'Rau màu',
-  'Khác',
-];
+import { CROP_OPTIONS, cropCodeToLabel, cropLabelToCode } from '../utils/cropTypes';
+import { loadAllPages, OPTIONS_PAGE_SIZE } from '../utils/loadAllPages';
+import CultivationPagination from '../components/cultivation/CultivationPagination';
+import SearchSelect from '../components/ui/SearchSelect';
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
 const HISTORY_LIMIT = 10;
+const FIRST_HISTORY = { status: 'loading', page: 1, total: 0 };
 
-function readHistory(response) {
+function readHistory(response, page) {
   const { items, pagination } = response?.data ?? {};
   if (response?.success !== true || !Array.isArray(items) || items.length > HISTORY_LIMIT ||
       items.some(item => typeof item?._id !== 'string' || !item._id.trim()) ||
@@ -54,14 +47,14 @@ function readHistory(response) {
     throw new Error('Invalid history response');
   }
   if (pagination !== undefined && (
-    pagination?.page !== 1 || pagination.limit !== HISTORY_LIMIT ||
+    pagination?.page !== page || pagination.limit !== HISTORY_LIMIT ||
     !Number.isInteger(pagination.total) || pagination.total < 0 ||
-    Math.min(pagination.total, HISTORY_LIMIT) !== items.length ||
+    Math.min(Math.max(pagination.total - (page - 1) * HISTORY_LIMIT, 0), HISTORY_LIMIT) !== items.length ||
     pagination.totalPages !== Math.ceil(pagination.total / HISTORY_LIMIT)
   )) {
     throw new Error('Invalid history pagination');
   }
-  return items.map(displayDiagnosis);
+  return { items: items.map(displayDiagnosis), page, total: pagination?.total ?? items.length };
 }
 
 function historyErrorMessage(error) {
@@ -136,8 +129,9 @@ export default function AIDiagnosisPage() {
 
   // ── Data state
   const [areas, setAreas] = useState([]);
-  const [areasLoading, setAreasLoading] = useState(true);
-  const [historyState, setHistoryState] = useState({ status: 'loading' });
+  const [areasStatus, setAreasStatus] = useState('loading');
+  const [historyState, setHistoryState] = useState(FIRST_HISTORY);
+  const historyRef = useRef(FIRST_HISTORY); // latest history state, for callbacks that outlive a render
   const historyLock = useRef(null);
   const historyLoading = historyState.status === 'loading';
   const history = historyState.items ?? [];
@@ -183,6 +177,7 @@ export default function AIDiagnosisPage() {
     acceptedImagesRef.current.urls.forEach(url => URL.revokeObjectURL(url));
     acceptedImagesRef.current = { files: [], urls: [] };
   };
+  const showHistory = next => { historyRef.current = next; setHistoryState(next); };
   useLayoutEffect(() => {
     mountedRef.current = true;
     invalidate();
@@ -190,8 +185,8 @@ export default function AIDiagnosisPage() {
     setImageFiles([]); setImagePreviewUrls([]); setImageError(''); setIsCheckingImages(false);
     setDiagnosisResult(null); setDiagnosisSource(null); setDiagnosisImages([]);
     setIsAnalyzing(false); setAnalyzingTooLong(false); setAnalyzeError(''); setFormErrors({});
-    setHistoryState({ status: 'loading' });
-    setAreas([]); setAiHealth(null); setAreasLoading(false); setCheckingHealth(false);
+    showHistory(FIRST_HISTORY);
+    setAreas([]); setAiHealth(null); setAreasStatus('loading'); setCheckingHealth(false);
     setSelectedDiagnosis(null); setIsModalOpen(false); setIsDeleting(false);
     if (fileInputRef.current) fileInputRef.current.value = '';
     return () => { mountedRef.current = false; invalidate(); };
@@ -204,40 +199,60 @@ export default function AIDiagnosisPage() {
     catch { if (current(request)) setAiHealth({ available: false }); }
     finally { if (current(request)) setCheckingHealth(false); }
   };
-  const fetchHistory = async () => {
+  const fetchHistory = async (target = historyRef.current.page) => {
     if (historyLock.current || !mountedRef.current || !token) return;
     const request = begin('history');
     historyLock.current = request;
-    setHistoryState({ status: 'loading' });
+    showHistory({ status: 'loading', page: target, total: historyRef.current.total });
     try {
-      const res = await getAiDiagnoses({ limit: HISTORY_LIMIT });
-      if (current(request)) setHistoryState({ status: 'ready', items: readHistory(res) });
+      for (let page = target; ;) {
+        const res = await getAiDiagnoses(page > 1 ? { limit: HISTORY_LIMIT, page } : { limit: HISTORY_LIMIT });
+        if (!current(request)) return;
+        const result = readHistory(res, page);
+        const lastPage = Math.max(1, Math.ceil(result.total / HISTORY_LIMIT));
+        if (page <= lastPage) { showHistory({ status: 'ready', ...result }); return; }
+        page = lastPage; // the records of this page are gone
+      }
     } catch (error) {
-      if (current(request)) setHistoryState({ status: 'error', message: historyErrorMessage(error) });
+      if (current(request)) showHistory({ ...historyRef.current, status: 'error', message: historyErrorMessage(error) });
     } finally {
       if (historyLock.current === request) historyLock.current = null;
     }
   };
-  const updateHistory = update => {
+  const reloadHistory = page => {
     // A read started before a successful write may return an outdated list.
-    if (historyLock.current) {
-      historyLock.current = null;
-      return fetchHistory();
-    }
-    setHistoryState(prev => prev.status === 'ready' ? { ...prev, items: update(prev.items) } : prev);
+    historyLock.current = null;
+    return fetchHistory(page);
+  };
+  const addToHistory = diagnosis => {
+    const { status, page, items, total } = historyRef.current;
+    if (historyLock.current || (status === 'ready' && page > 1)) return reloadHistory(1);
+    if (status !== 'ready') return;
+    const others = items.filter(item => item._id !== diagnosis._id);
+    showHistory({ status, page, items: [diagnosis, ...others].slice(0, HISTORY_LIMIT), total: total + (others.length === items.length ? 1 : 0) });
+  };
+  const removeFromHistory = id => {
+    const { status, page, items, total } = historyRef.current;
+    // Beyond one page, the next record has to be read from the server to fill the gap.
+    if (historyLock.current || (status === 'ready' && total > HISTORY_LIMIT)) return reloadHistory(page);
+    if (status !== 'ready') return;
+    const others = items.filter(item => item._id !== id);
+    showHistory({ status, page, items: others, total: others.length });
+  };
+  const fetchAreas = async () => {
+    const request = begin('areas');
+    setAreasStatus('loading');
+    try {
+      const all = await loadAllPages(
+        async page => (await apiClient.get('/cultivation-areas', { params: { page, limit: OPTIONS_PAGE_SIZE } })).data?.data,
+        () => current(request)
+      );
+      if (all && current(request)) { setAreas(all); setAreasStatus('ready'); }
+    } catch { if (current(request)) setAreasStatus('error'); }
   };
   useEffect(() => {
     if (!token) return;
-    fetchHealth(); fetchHistory();
-    const request = begin('areas');
-    setAreasLoading(true);
-    (async () => {
-      try {
-        const res = await apiClient.get('/cultivation-areas', { params: { limit: 100 } });
-        if (current(request)) setAreas(Array.isArray(res.data?.data?.items) ? res.data.data.items : []);
-      } catch { if (current(request)) setAreas([]); }
-      finally { if (current(request)) setAreasLoading(false); }
-    })();
+    fetchHealth(); fetchHistory(1); fetchAreas();
     // The session key is the lifetime of every request started by this effect.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionKey]);
@@ -254,7 +269,7 @@ export default function AIDiagnosisPage() {
     try {
       await deleteAiDiagnosis(id);
       if (!isCurrentArchive()) return;
-      updateHistory(prev => prev.filter(item => item._id !== id));
+      removeFromHistory(id);
       if (selectedDiagnosisRef.current?._id === id) closeModal();
     } catch {
       if (isCurrentArchive()) alert('Không thể xóa chẩn đoán. Vui lòng thử lại sau.');
@@ -344,6 +359,17 @@ export default function AIDiagnosisPage() {
     setImagePreviewUrls(next.urls);
   };
 
+  // The crop follows the chosen area; it can still be changed afterwards.
+  const handleAreaChange = (e) => {
+    const area = areas.find(a => String(a.id || a._id) === e.target.value);
+    const crop = cropLabelToCode(area?.cropType);
+    setSelectedAreaId(e.target.value);
+    if (crop) {
+      setSelectedCrop(crop);
+      setFormErrors((prev) => ({ ...prev, crop: '' }));
+    }
+  };
+
   // ─── Submit form ──────────────────────────────────────────────────────────
 
   const validate = () => {
@@ -396,8 +422,7 @@ export default function AIDiagnosisPage() {
         setDiagnosisResult(diagnosis.result);
         setDiagnosisSource(diagnosis.source || 'ai-vision');
         setDiagnosisImages(diagnosis.images || (diagnosis.image ? [diagnosis.image] : []));
-        // Thêm vào đầu lịch sử mà không cần reload toàn bộ
-        updateHistory(prev => [diagnosis, ...prev.filter(item => item._id !== diagnosis._id)]);
+        addToHistory(diagnosis);
       } else {
         setAnalyzeError('Kết quả trả về không hợp lệ. Vui lòng thử lại.');
       }
@@ -412,7 +437,8 @@ export default function AIDiagnosisPage() {
 
       // Bảng message thân thiện theo code
       const codeMessages = {
-        INVALID_IMAGE: 'Ảnh không hợp lệ hoặc không đọc được. Vui lòng kiểm tra ảnh và thử lại.',
+        INVALID_IMAGE: backendMessage || 'Ảnh không hợp lệ hoặc không đọc được. Vui lòng kiểm tra ảnh và thử lại.',
+        IMAGE_BUSY: backendMessage || 'Hệ thống đang xử lý nhiều ảnh. Vui lòng thử lại sau ít phút.',
         NO_API_KEY: 'Dịch vụ AI chưa được cấu hình. Vui lòng liên hệ quản trị viên.',
         AI_RATE_LIMIT: '⏳ Dịch vụ AI đang đạt giới hạn sử dụng. Vui lòng thử lại sau vài phút.',
         AI_UNAVAILABLE: '🔄 Dịch vụ AI hiện đang quá tải, vui lòng thử lại sau.',
@@ -646,27 +672,19 @@ export default function AIDiagnosisPage() {
                 <label className="block text-sm font-medium text-slate-700 mb-1.5">
                   Khu canh tác
                 </label>
-                {areasLoading ? (
-                  <div className="h-10 bg-slate-100 rounded-xl animate-pulse" />
-                ) : (
-                  <select
-                    value={selectedAreaId}
-                    onChange={(e) => setSelectedAreaId(e.target.value)}
-                    disabled={isAnalyzing}
-                    className="w-full px-3 py-2.5 bg-white border border-slate-200 rounded-xl text-sm text-slate-700 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100 outline-none transition-all disabled:opacity-60"
-                  >
-                    <option value="">— Chọn khu canh tác (không bắt buộc) —</option>
-                    {areas.length === 0 ? (
-                      <option disabled>Chưa có khu canh tác</option>
-                    ) : (
-                      areas.map((a) => (
-                        <option key={a.id || a._id} value={a.id || a._id}>
-                          {a.name}
-                        </option>
-                      ))
-                    )}
-                  </select>
-                )}
+                <SearchSelect
+                  value={selectedAreaId}
+                  onChange={handleAreaChange}
+                  options={areas.map((a) => ({ value: String(a.id || a._id), label: a.name }))}
+                  emptyLabel={areasStatus === 'ready' && areas.length === 0
+                    ? 'Chưa có khu canh tác'
+                    : '— Chọn khu canh tác (không bắt buộc) —'}
+                  noun="khu canh tác"
+                  status={areasStatus}
+                  onRetry={fetchAreas}
+                  disabled={isAnalyzing}
+                  className="w-full px-3 py-2.5 bg-white border border-slate-200 rounded-xl text-sm text-slate-700 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100 outline-none transition-all disabled:opacity-60"
+                />
               </div>
 
               {/* Dropdown Loại cây */}
@@ -686,7 +704,7 @@ export default function AIDiagnosisPage() {
                 >
                   <option value="">— Chọn loại cây —</option>
                   {CROP_OPTIONS.map((c) => (
-                    <option key={c} value={c}>{c}</option>
+                    <option key={c.value} value={c.value}>{c.label}</option>
                   ))}
                 </select>
                 {formErrors.crop && (
@@ -993,7 +1011,7 @@ export default function AIDiagnosisPage() {
             Lịch sử chẩn đoán gần đây
           </h2>
           <button
-            onClick={fetchHistory}
+            onClick={() => fetchHistory()}
             disabled={historyLoading}
             className="text-xs text-emerald-600 hover:text-emerald-800 font-medium flex items-center gap-1"
           >
@@ -1081,7 +1099,7 @@ export default function AIDiagnosisPage() {
                       {item.cultivationArea?.name || '—'}
                     </td>
                     <td className="px-6 py-4 text-slate-600 whitespace-nowrap">
-                      {item.cropType || '—'}
+                      {cropCodeToLabel(item.cropType) || '—'}
                     </td>
                     <td className="px-6 py-4 text-slate-700 font-medium max-w-[180px]">
                       <span className="line-clamp-2">
@@ -1132,11 +1150,25 @@ export default function AIDiagnosisPage() {
           </div>
         )}
 
+        {historyState.status !== 'error' && historyState.total > HISTORY_LIMIT && (
+          <div className="px-6 border-t border-slate-100">
+            <CultivationPagination
+              total={historyState.total}
+              page={historyState.page}
+              perPage={HISTORY_LIMIT}
+              totalPages={Math.ceil(historyState.total / HISTORY_LIMIT)}
+              itemLabel="lần chẩn đoán"
+              onPageChange={fetchHistory}
+              disabled={historyLoading}
+            />
+          </div>
+        )}
+
         {/* Footer */}
         {!historyLoading && history.length > 0 && (
           <div className="px-6 py-3.5 border-t border-slate-100 bg-slate-50/30 flex justify-center">
             <button
-              onClick={fetchHistory}
+              onClick={() => fetchHistory()}
               className="inline-flex items-center gap-1.5 text-sm font-medium text-emerald-700 hover:text-emerald-800 transition-colors"
             >
               Làm mới lịch sử
@@ -1205,7 +1237,7 @@ export default function AIDiagnosisPage() {
                 </div>
                 <div className="bg-white p-3 rounded-xl border border-slate-200/60 shadow-sm">
                   <p className="text-[10px] uppercase font-bold text-slate-400 tracking-wider mb-1">Loại cây</p>
-                  <p className="text-sm font-semibold text-slate-700">{selectedDiagnosis.cropType || '—'}</p>
+                  <p className="text-sm font-semibold text-slate-700">{cropCodeToLabel(selectedDiagnosis.cropType) || '—'}</p>
                 </div>
                 <div className="bg-white p-3 rounded-xl border border-slate-200/60 shadow-sm">
                   <p className="text-[10px] uppercase font-bold text-slate-400 tracking-wider mb-1">Khu canh tác</p>

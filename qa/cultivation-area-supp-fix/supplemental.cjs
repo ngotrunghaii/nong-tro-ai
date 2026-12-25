@@ -1236,7 +1236,7 @@ async function appNavigate(page, toUrl) {
           location: 'Ấp 1', latitude: 10.5, longitude: 106.5, coordinates: { lat: 10.5, lng: 106.5 }, currentStage: 'growing', status: 'active'
         });
 
-        const r = await s.request('PUT', `/api/cultivation-areas/${doc._id}`, { latitude: true, longitude: 106.5 }, testToken);
+        const r = await s.request('PUT', `/api/cultivation-areas/${doc._id}`, { latitude: true, longitude: 106.5, version: doc.__v }, testToken);
         const afterDoc = await s.CultivationArea.findById(doc._id).lean();
 
         s.observe({ status: r.status, body: r.data, afterLatitude: afterDoc.latitude });
@@ -1260,7 +1260,7 @@ async function appNavigate(page, toUrl) {
           location: 'Ấp 1', latitude: 10.5, longitude: 106.5, coordinates: { lat: 10.5, lng: 106.5 }, currentStage: 'growing', status: 'active'
         });
 
-        const r = await s.request('PUT', `/api/cultivation-areas/${doc._id}`, { coordinates: [10.5, 106.5] }, testToken);
+        const r = await s.request('PUT', `/api/cultivation-areas/${doc._id}`, { coordinates: [10.5, 106.5], version: doc.__v }, testToken);
         const afterDoc = await s.CultivationArea.findById(doc._id).lean();
 
         s.observe({ status: r.status, body: r.data, afterLatitude: afterDoc.latitude });
@@ -1292,7 +1292,7 @@ async function appNavigate(page, toUrl) {
         s.assert.equal(doc2.longitude, 106.6297);
 
         // 3. PUT xóa cả cặp
-        const r3 = await s.request('PUT', `/api/cultivation-areas/${doc2._id}`, { latitude: '', longitude: '' }, testToken);
+        const r3 = await s.request('PUT', `/api/cultivation-areas/${doc2._id}`, { latitude: '', longitude: '', version: doc2.__v }, testToken);
         s.assert.equal(r3.status, 200);
         const doc3 = await s.CultivationArea.findById(doc2._id).lean();
         s.assert.equal(doc3.latitude, null);

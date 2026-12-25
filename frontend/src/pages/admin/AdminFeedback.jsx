@@ -97,6 +97,7 @@ export default function AdminFeedback() {
             <input
               type="text"
               placeholder="Tìm theo tiêu đề hoặc email..."
+              aria-label="Tìm theo tiêu đề hoặc email"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="w-full pl-10 pr-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500"
@@ -104,6 +105,7 @@ export default function AdminFeedback() {
           </form>
           <div className="flex flex-col sm:flex-row gap-3">
             <select
+              aria-label="Lọc theo trạng thái"
               value={status}
               onChange={(e) => { if (status !== e.target.value) { setStatus(e.target.value); setPage(1); setLoading(true); } }}
               className="px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 bg-white"
@@ -115,6 +117,7 @@ export default function AdminFeedback() {
               <option value="CLOSED">Đóng</option>
             </select>
             <select
+              aria-label="Lọc theo danh mục"
               value={category}
               onChange={(e) => { if (category !== e.target.value) { setCategory(e.target.value); setPage(1); setLoading(true); } }}
               className="px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 bg-white"
@@ -132,7 +135,7 @@ export default function AdminFeedback() {
         </div>
 
         <div className="overflow-x-auto">
-          {listError && <div role="alert" className="p-4 text-red-700">{listError} <button type="button" onClick={() => { setLoading(true); void fetchFeedbacks(); }}>Thử lại</button></div>}
+          {listError && <div role="alert" className="p-4 text-red-700">{listError} <button type="button" onClick={() => { setLoading(true); void fetchFeedbacks(); }} className="ml-3 shrink-0 px-3 min-h-[44px] rounded-lg border border-current font-semibold hover:bg-white/60">Thử lại</button></div>}
           {loading ? (
             <div className="flex justify-center items-center h-64 text-emerald-600">
               <Loader2 className="w-8 h-8 animate-spin" />
@@ -169,6 +172,7 @@ export default function AdminFeedback() {
                         onClick={() => openModal(fb)}
                         className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 hover:bg-emerald-100 transition-colors"
                         title="Xem chi tiết"
+                        aria-label={`Xem chi tiết phản hồi ${fb.subject}`}
                       >
                         <Eye size={16} />
                       </button>
@@ -177,7 +181,7 @@ export default function AdminFeedback() {
                 ))}
               </tbody>
             </table>
-          ) : (
+          ) : !listError && (
             <div className="text-center py-16 text-slate-500 flex flex-col items-center">
               <MessageSquare size={48} className="text-slate-300 mb-4" />
               <p className="text-lg font-medium">Không tìm thấy phản hồi nào</p>
@@ -187,7 +191,7 @@ export default function AdminFeedback() {
         </div>
 
         {/* Pagination */}
-        {pagination.totalPages > 1 && (
+        {!listError && pagination.totalPages > 1 && (
           <div className="px-6 py-4 border-t border-slate-200 bg-slate-50 flex items-center justify-between">
             <span className="text-sm text-slate-500">
               Trang {pagination.page} / {pagination.totalPages}

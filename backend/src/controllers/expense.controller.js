@@ -1,9 +1,11 @@
+import { searchFilter } from '../utils/searchPattern.js';
 import { withDraftCreation } from '../utils/draftSubmission.js';
-import { validateLedgerBody, validateLedgerQuery, escapeLedgerSearch, ledgerDateEnd } from '../utils/ledgerValidation.js';
+import { validateLedgerBody, validateLedgerQuery, ledgerDateEnd } from '../utils/ledgerValidation.js';
 import mongoose from 'mongoose';
 import Expense from '../models/Expense.js';
 import CultivationArea from '../models/CultivationArea.js';
 import { validateSeasonRelation } from '../utils/seasonRelation.js';
+import { checkArchiveVersion, checkRecordVersion, isRecordConflict, RECORD_CONFLICT_MESSAGE } from '../utils/recordVersion.js';
 import { parseMoneyValue } from '../utils/moneyValidation.js';
 import {
   EXPENSE_CATEGORIES,
@@ -163,13 +165,7 @@ export const getExpenses = async (req, res, next) => {
       if (fromDate) query.expenseDate.$gte = new Date(fromDate);
       if (toDate) query.expenseDate.$lte = ledgerDateEnd(toDate);
     }
-    if (q) {
-      query.$or = [
-        { title: { $regex: escapeLedgerSearch(q), $options: 'i' } },
-        { supplier: { $regex: escapeLedgerSearch(q), $options: 'i' } },
-        { note: { $regex: escapeLedgerSearch(q), $options: 'i' } },
-      ];
-    }
+    Object.assign(query, searchFilter(q, ['title', 'supplier', 'note']));
 
     const pageNumber = Math.max(parseInt(page, 10) || 1, 1);
     const limitNumber = Math.min(Math.max(parseInt(limit, 10) || 10, 1), 100);
@@ -177,7 +173,7 @@ export const getExpenses = async (req, res, next) => {
 
     const [items, totalItems] = await Promise.all([
       Expense.find(query)
-        .sort({ expenseDate: -1, createdAt: -1 })
+        .sort({ expenseDate: -1, createdAt: -1, _id: -1 }) // the ID keeps equal dates in one order across pages
         .skip(skip)
         .limit(limitNumber)
         .populate('season', 'name seasonCode cropType status'),
@@ -223,6 +219,25 @@ export const getExpenses = async (req, res, next) => {
 };
 
 /**
+ * @desc    Get one expense (reload the latest data while editing)
+ * @route   GET /api/cultivation-areas/:cultivationAreaId/expenses/:expenseId
+ * @access  Private
+ */
+export const getExpenseById = async (req, res, next) => {
+  try {
+    if (Object.values(req.params).some(value => !/^[a-f0-9]{24}$/i.test(value))) return res.status(400).json({ success: false, message: 'Invalid resource ID.' });
+    const { cultivationAreaId, expenseId } = req.params;
+    const area = await verifyCultivationArea(res, cultivationAreaId, req.user._id);
+    if (!area) return;
+    const expense = await verifyExpense(res, expenseId, cultivationAreaId, req.user._id);
+    if (!expense) return;
+    return res.status(200).json({ success: true, message: 'Lấy chi phí thành công.', data: expense.toJSON() });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
  * @desc    Update an expense
  * @route   PUT /api/cultivation-areas/:cultivationAreaId/expenses/:expenseId
  * @access  Private
@@ -241,6 +256,9 @@ export const updateExpense = async (req, res, next) => {
 
     const expense = await verifyExpense(res, expenseId, cultivationAreaId, userId);
     if (!expense) return;
+
+    const versionError = checkRecordVersion(expense, req.body.version);
+    if (versionError) return res.status(versionError.statusCode).json({ success: false, message: versionError.message });
 
     // Only allow these fields — never user / cultivationArea / archivedAt
     const { title, category, amount, expenseDate, paymentStatus, paymentMethod, supplier, note } = req.body;
@@ -310,6 +328,7 @@ export const updateExpense = async (req, res, next) => {
       data: expense.toJSON(),
     });
   } catch (error) {
+    if (isRecordConflict(error)) return res.status(409).json({ success: false, message: RECORD_CONFLICT_MESSAGE });
     if (error.name === 'ValidationError') {
       const messages = Object.values(error.errors).map((val) => val.message);
       return res.status(400).json({ success: false, message: 'Dữ liệu không hợp lệ: ' + messages.join(', ') });
@@ -335,6 +354,9 @@ export const archiveExpense = async (req, res, next) => {
     const expense = await verifyExpense(res, expenseId, cultivationAreaId, userId);
     if (!expense) return;
 
+    const versionError = checkArchiveVersion(expense, req.body);
+    if (versionError) return res.status(versionError.statusCode).json({ success: false, message: versionError.message });
+
     expense.archivedAt = new Date();
     await expense.save();
 
@@ -344,6 +366,7 @@ export const archiveExpense = async (req, res, next) => {
       data: expense.toJSON(),
     });
   } catch (error) {
+    if (isRecordConflict(error)) return res.status(409).json({ success: false, message: RECORD_CONFLICT_MESSAGE });
     next(error);
   }
 };

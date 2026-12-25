@@ -1,5 +1,6 @@
 import { useNavigate } from "react-router-dom";
-import { Plus, Map, Leaf, AlertTriangle, LayoutGrid } from "lucide-react";
+import { Plus, Map, Leaf, LayoutGrid } from "lucide-react";
+import { formatArea } from "../../utils/formatUtils";
 import cultivationHeroBg from "../../assets/images/cultivation/cultivation-hero-bg.webp";
 
 function buildStatCards(stats) {
@@ -13,7 +14,7 @@ function buildStatCards(stats) {
       iconColor: "text-emerald-600",
     },
     {
-      value: stats ? `${stats.totalArea} ha` : "–",
+      value: stats ? formatArea(stats.totalArea, "ha") : "–",
       label: "Tổng diện tích",
       sub: "Canh tác",
       icon: Map,
@@ -28,16 +29,11 @@ function buildStatCards(stats) {
       iconBg: "bg-amber-100",
       iconColor: "text-amber-600",
     },
-    {
-      value: stats ? String(stats.alerts) : "0",
-      label: "Cảnh báo",
-      sub: "Hiện tại",
-      icon: AlertTriangle,
-      iconBg: "bg-red-100",
-      iconColor: "text-red-500",
-    },
   ];
 }
+
+// A number of more than 7 characters does not fit in half a row at the large size.
+const numberSize = value => value.split(/\s+/).some(word => word.length > 7) ? "text-2xl" : "text-3xl";
 
 export default function CultivationHero({ onAddNew, stats }) {
   const navigate = useNavigate();
@@ -93,14 +89,6 @@ export default function CultivationHero({ onAddNew, stats }) {
               <Plus size={18} />
               Thêm khu canh tác mới
             </button>
-
-            <button
-              type="button"
-              className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/30 bg-white/10 px-5 py-3 text-sm font-extrabold text-white backdrop-blur transition hover:bg-white/15 min-h-[48px]"
-            >
-              <Map size={18} />
-              Xem bản đồ
-            </button>
           </div>
         </div>
 
@@ -113,7 +101,7 @@ export default function CultivationHero({ onAddNew, stats }) {
               return (
                 <div
                   key={stat.label}
-                  className="rounded-2xl border border-white/60 bg-white/90 p-5 shadow-xl shadow-emerald-950/10 backdrop-blur-md"
+                  className="first:col-span-2 rounded-2xl border border-white/60 bg-white/90 p-5 shadow-xl shadow-emerald-950/10 backdrop-blur-md"
                 >
                   <div
                     className={`mb-4 flex h-11 w-11 items-center justify-center rounded-2xl ${stat.iconBg} ${stat.iconColor}`}
@@ -121,7 +109,7 @@ export default function CultivationHero({ onAddNew, stats }) {
                     <Icon size={20} />
                   </div>
 
-                  <p className="text-3xl font-black leading-none text-slate-950">
+                  <p className={`${numberSize(stat.value)} font-black [overflow-wrap:anywhere] leading-none text-slate-950`}>
                     {stat.value}
                   </p>
 

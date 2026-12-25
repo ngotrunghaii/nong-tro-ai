@@ -1,39 +1,15 @@
 import DateInput from '../ui/DateInput';
 import { todayDateOnly, toDateOnly } from '../../utils/dateInput';
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import useDialogFocus from '../../hooks/useDialogFocus';
 import { useLedgerRequestScope } from '../../hooks/useLedgerRequestScope';
 import { HARVEST_UNIT_LABELS } from '../../utils/harvestUnits';
 import { X, Sprout, AlertCircle, Loader2 } from 'lucide-react';
 import apiClient from '../../services/apiClient';
-const CROP_TYPE_OPTIONS = [{
-  value: 'durian',
-  label: 'Sầu riêng'
-}, {
-  value: 'rice',
-  label: 'Lúa'
-}, {
-  value: 'cassava',
-  label: 'Mì / sắn'
-}, {
-  value: 'corn',
-  label: 'Bắp'
-}, {
-  value: 'vegetable',
-  label: 'Rau màu'
-}, {
-  value: 'fruit',
-  label: 'Cây ăn trái'
-}, {
-  value: 'coffee',
-  label: 'Cà phê'
-}, {
-  value: 'pepper',
-  label: 'Hồ tiêu'
-}, {
-  value: 'other',
-  label: 'Khác'
-}];
+import useScrollToMessage from '../../hooks/useScrollToMessage';
+import { isRecordConflict, isUnconfirmedSave, reconcileSave, RECORD_CONFLICT_MESSAGE, UNCONFIRMED_CREATE_MESSAGE } from '../../utils/recordConflict';
+import { CROP_OPTIONS } from '../../utils/cropTypes';
+
 const STATUS_OPTIONS = [{
   value: 'planned',
   label: 'Đang kế hoạch'
@@ -67,9 +43,10 @@ export default function SeasonFormModal({
   cultivationAreaId,
   editingSeason,
   defaultCropType,
-  onSuccess
+  onSuccess,
+  onUnconfirmedClose
 }) {
-  const dialogRef = useDialogFocus(isOpen);
+  const editedRef = useRef(false);
   const isEditMode = Boolean(editingSeason);
   const scope = useLedgerRequestScope('season-form:' + cultivationAreaId + '|' + isOpen + '|' + (editingSeason?.id || editingSeason?._id || 'new'));
   const seed = (season = editingSeason) => ({
@@ -92,20 +69,34 @@ export default function SeasonFormModal({
     [errors, setErrors] = useState({}),
     [isSaving, setIsSaving] = useState(false),
     [isReloading, setIsReloading] = useState(false),
-    [hasConflict, setHasConflict] = useState(false),
+    // null, 'conflict' (changed elsewhere) or 'unconfirmed' (the answer to the save was lost)
+    [conflict, setConflict] = useState(null),
     [saveError, setSaveError] = useState(null),
     [successMsg, setSuccessMsg] = useState('');
+  const errorRef = useScrollToMessage(saveError);
+  // One key per new season: sending the same save again returns the season that already exists.
+  const creationKeyRef = useRef(null);
   if (viewKey !== scope.key) {
     setViewKey(scope.key);
     setForm(seed());
     setErrors({});
     setIsSaving(false);
     setIsReloading(false);
-    setHasConflict(false);
+    setConflict(null);
     setSaveError(null);
     setSuccessMsg('');
   }
+  const handleClose = () => {
+    // A save that was sent but not confirmed may be in the list by now.
+    if (creationKeyRef.current) onUnconfirmedClose?.();
+    onClose();
+  };
+  const dialogRef = useDialogFocus(isOpen, () => {
+    if (isSaving || (editedRef.current && !window.confirm('Đóng và bỏ các thay đổi chưa lưu?'))) return;
+    handleClose();
+  });
   const handleChange = field => e => {
+    editedRef.current = true;
     setForm(prev => ({
       ...prev,
       [field]: e.target.value
@@ -152,7 +143,11 @@ export default function SeasonFormModal({
         note: form.note.trim()
       };
       if (isEditMode) payload.version = form.version;
-      if (isEditMode) await apiClient.put('/cultivation-areas/' + cultivationAreaId + '/seasons/' + (editingSeason.id || editingSeason._id), payload);else await apiClient.post('/cultivation-areas/' + cultivationAreaId + '/seasons', payload);
+      if (isEditMode) await apiClient.put('/cultivation-areas/' + cultivationAreaId + '/seasons/' + (editingSeason.id || editingSeason._id), payload);else {
+        creationKeyRef.current ??= crypto.randomUUID();
+        await apiClient.post('/cultivation-areas/' + cultivationAreaId + '/seasons', payload, { headers: { 'Idempotency-Key': creationKeyRef.current } });
+        creationKeyRef.current = null;
+      }
       if (!scope.current(ticket)) return;
       setSuccessMsg('\u0110\u00e3 l\u01b0u m\u00f9a v\u1ee5 th\u00e0nh c\u00f4ng!');
       waiting = true;
@@ -164,8 +159,12 @@ export default function SeasonFormModal({
       }, 700);
     } catch (e) {
       if (scope.current(ticket)) {
-        setHasConflict(isEditMode && e.response?.status === 409);
-        setSaveError(e.response?.data?.message || 'Ch\u01b0a x\u00e1c nh\u1eadn k\u1ebft qu\u1ea3 l\u01b0u. H\u00e3y ki\u1ec3m tra danh s\u00e1ch tr\u01b0\u1edbc khi g\u1eedi l\u1ea1i.');
+        const unconfirmed = isUnconfirmedSave(e);
+        if (e.response?.data?.code === 'DRAFT_SUBMISSION_CONFLICT') creationKeyRef.current = null;
+        setConflict(!isEditMode ? null : unconfirmed ? 'unconfirmed' : isRecordConflict(e) ? 'conflict' : null);
+        setSaveError(unconfirmed && !isEditMode ? UNCONFIRMED_CREATE_MESSAGE
+          : unconfirmed ? 'Chưa xác nhận được kết quả lưu do mất kết nối hoặc máy chủ phản hồi chậm.'
+            : e.response?.data?.message || 'Chưa xác nhận kết quả lưu. Hãy kiểm tra danh sách trước khi gửi lại.');
       }
     } finally {
       if (scope.current(ticket) && !waiting) {
@@ -191,9 +190,17 @@ export default function SeasonFormModal({
           !toDateOnly(latest.startDate) || !toDateOnly(latest.expectedEndDate)) {
         throw new Error('Invalid season response');
       }
+      if (conflict === 'unconfirmed') {
+        const result = reconcileSave(form, seed(latest), Object.keys(INITIAL_FORM));
+        if (result === 'saved') { onSuccess?.(); onClose(); return; }
+        setConflict(result === 'conflict' ? 'conflict' : null);
+        setSaveError(result === 'conflict' ? RECORD_CONFLICT_MESSAGE
+          : 'Máy chủ chưa ghi nhận thay đổi này. Nội dung đang sửa vẫn được giữ, hãy bấm lưu lại.');
+        return;
+      }
       setForm(seed(latest));
       setErrors({});
-      setHasConflict(false);
+      setConflict(null);
       setSuccessMsg('Đã tải bản mới. Hãy kiểm tra và chỉnh sửa trước khi lưu.');
     } catch (error) {
       if (scope.current(ticket)) {
@@ -224,7 +231,7 @@ export default function SeasonFormModal({
               <p className="text-xs text-slate-500">Quản lý mục tiêu và kế hoạch sản xuất</p>
             </div>
           </div>
-          <button aria-label="Đóng mùa vụ" onClick={onClose} disabled={isSaving} className="w-11 h-11 shrink-0 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors">
+          <button aria-label="Đóng mùa vụ" onClick={handleClose} disabled={isSaving} className="w-11 h-11 shrink-0 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors">
             <X size={18} />
           </button>
         </div>
@@ -235,15 +242,17 @@ export default function SeasonFormModal({
               <span>✓</span> {successMsg}
             </div>}
 
-          {saveError && <div role="alert" className="p-3 bg-red-50 border border-red-200 text-red-600 rounded-xl text-xs font-semibold flex items-center gap-2">
+          {saveError && <div ref={errorRef} role="alert" className="p-3 bg-red-50 border border-red-200 text-red-600 rounded-xl text-xs font-semibold flex items-center gap-2">
               <AlertCircle size={15} className="shrink-0" />
               <span>{saveError}</span>
             </div>}
 
-          {hasConflict && <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-sm text-amber-900">
-            <p>Nội dung đang sửa được giữ lại. Tải bản mới sẽ thay nội dung này bằng dữ liệu mới nhất trên máy chủ.</p>
-            <button type="button" aria-label="Tải lại bản mới" aria-busy={isReloading} onClick={handleReloadLatest} disabled={isSaving} className="mt-2 min-h-11 px-3 py-2 rounded-lg border border-amber-300 font-semibold disabled:opacity-60">
-              {isReloading ? <><Loader2 size={15} aria-hidden="true" className="inline animate-spin mr-2" />Đang tải lại...</> : 'Tải lại bản mới'}
+          {conflict && <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-sm text-amber-900">
+            <p>{conflict === 'unconfirmed'
+              ? 'Thay đổi có thể đã được lưu hoặc chưa. Nội dung đang sửa được giữ lại. Hãy kiểm tra trước khi lưu lại.'
+              : 'Nội dung đang sửa được giữ lại. Nếu vừa mất kết nối, có thể chính lần lưu trước của bạn đã thành công. Tải bản mới sẽ thay nội dung này bằng dữ liệu mới nhất trên máy chủ.'}</p>
+            <button type="button" aria-label={conflict === 'unconfirmed' ? 'Kiểm tra kết quả lưu' : 'Tải lại bản mới'} aria-busy={isReloading} onClick={handleReloadLatest} disabled={isSaving} className="mt-2 min-h-11 px-3 py-2 rounded-lg border border-amber-300 font-semibold disabled:opacity-60">
+              {isReloading ? <><Loader2 size={15} aria-hidden="true" className="inline animate-spin mr-2" />{conflict === 'unconfirmed' ? 'Đang kiểm tra...' : 'Đang tải lại...'}</> : conflict === 'unconfirmed' ? 'Kiểm tra kết quả lưu' : 'Tải lại bản mới'}
             </button>
           </div>}
 
@@ -263,7 +272,7 @@ export default function SeasonFormModal({
                 Loại cây trồng
               </label>
               <select value={form.cropType} onChange={handleChange('cropType')} disabled={isSaving} className={fieldCls()}>
-                {CROP_TYPE_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+                {CROP_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
               </select>
             </div>
             <div>
@@ -339,7 +348,7 @@ export default function SeasonFormModal({
 
           {/* Buttons */}
           <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2.5">
-            <button type="button" onClick={onClose} disabled={isSaving} className="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 transition-colors">
+            <button type="button" onClick={handleClose} disabled={isSaving} className="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 transition-colors">
               Hủy
             </button>
             <button type="submit" disabled={isSaving} className="flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition-colors shadow-sm disabled:opacity-60 cursor-pointer">

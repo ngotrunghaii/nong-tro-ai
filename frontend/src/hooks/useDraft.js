@@ -11,7 +11,7 @@ export function useDraft(draftType, draftId) {
   const scope = useLedgerRequestScope('draft|' + compositeDraftId);
   const [state, setState] = useState({ key: '', ready: false, status: null, data: null, recovered: false });
   const timer = useRef(null), revision = useRef(null), submission = useRef(null);
-  const pending = useRef(null), committed = useRef(null);
+  const pending = useRef(null), committed = useRef(null), replaced = useRef(false);
   const view = state.key === scope.key ? state : { ready: false, status: null, data: null, recovered: false };
   // Manual submission must respect the same read and validation checks as autosave.
   const canWrite = !!userId && view.ready && view.status !== 'INVALID' && view.status !== 'UNSYNCED';
@@ -22,6 +22,7 @@ export function useDraft(draftType, draftId) {
       if (!isCurrentRead()) return;
       committed.current = revision.current = draftRevision(draft);
       submission.current = draft?.submissionId || null;
+      replaced.current = false;
       setState({ key: scope.key, ready: true, data: draft || null, recovered: !!draft,
         status: draft && !isValidDraft(draft) ? 'INVALID' : draft ? 'UNSYNCED' : null });
     }).catch(() => { if (isCurrentRead()) setState({ key: scope.key, ready: false, status: 'LOAD_ERROR', data: null, recovered: false }); });
@@ -52,7 +53,9 @@ export function useDraft(draftType, draftId) {
       if (!result || !scope.current(attempt)) return null;
       pending.current = null;
       submission.current = result.submissionId;
-      setState(previous => ({ ...previous, status: 'SAVED' }));
+      const removedCopy = replaced.current ? { data: null, recovered: false } : null;
+      replaced.current = false;
+      setState(previous => ({ ...previous, ...removedCopy, status: 'SAVED' }));
       return result.revision;
     }).catch(() => {
       job.writing = null;
@@ -109,19 +112,31 @@ export function useDraft(draftType, draftId) {
     queueDraft(form, images, areaId, false), [queueDraft]);
   const saveDraftDebounced = useCallback((form, images = [], areaId = '') =>
     queueDraft(form, images, areaId, true), [queueDraft]);
-  const deleteDraft = useCallback(async (version = revision.current) => {
+  // Without a version this is the user's "Bỏ bản nháp": the stored copy goes, even if a newer write was queued and cancelled.
+  const deleteDraft = useCallback(async submitted => {
     if (!userId) return false;
+    const discarding = submitted === undefined, version = discarding ? revision.current : submitted;
+    // The old copy stays when it cannot be discarded: input typed meanwhile must not be saved over it.
+    const keepOldCopy = status => {
+      if (discarding) cancelPending();
+      setState(previous => ({ ...previous, key: scope.key, status: status || (previous.status === 'SAVING' ? null : previous.status) }));
+    };
     if (version === revision.current) cancelPending();
     const attempt = scope.begin('delete');
     try {
-      const removed = await indexedDBService.deleteDraft(compositeDraftId, { userId, revision: version, isCurrent: () => scope.current(attempt) });
+      const removed = await indexedDBService.deleteDraft(compositeDraftId, { userId, revision: discarding ? [version, committed.current] : version, isCurrent: () => scope.current(attempt) });
+      if (!removed && discarding && scope.current(attempt)) keepOldCopy();
       if (removed && scope.current(attempt) && version === revision.current) {
         committed.current = revision.current = null; submission.current = null;
         setState({ key: scope.key, ready: true, status: null, data: null, recovered: false });
+      } else if (removed && scope.current(attempt) && (discarding || version === committed.current)) {
+        // New input was queued during the delete: it starts a new draft instead of updating the removed one.
+        // The removed copy leaves the state with that save, so the queued write is not restarted.
+        committed.current = null; submission.current = null; replaced.current = true;
       }
       return removed;
     } catch {
-      if (scope.current(attempt)) setState(previous => ({ ...previous, key: scope.key, status: 'ERROR' }));
+      if (scope.current(attempt)) keepOldCopy('ERROR');
       return false;
     }
   }, [scope, userId, compositeDraftId, cancelPending]);

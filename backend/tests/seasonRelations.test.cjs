@@ -12,6 +12,7 @@ const sources = {
   units: readSource('utils/harvestUnits.js'),
   money: readSource('utils/moneyValidation.js'),
   quantity: readSource('utils/harvestValidation.js'),
+  version: readSource('utils/recordVersion.js'),
   logs: readSource('controllers/farmingLog.controller.js'),
   expenses: readSource('controllers/expense.controller.js'),
   harvests: readSource('controllers/harvest.controller.js'),
@@ -57,7 +58,7 @@ async function verify(flow, mode, scenario, field = 'seasonId') {
   const queries = [];
   let writes = 0;
   let uploads = 0;
-  const original = { _id: RECORD, user: USER, cultivationArea: AREA, season: OTHER, archivedAt: null, quantity: 1, unitPrice: 100, title: 'Original synthetic record' };
+  const original = { _id: RECORD, user: USER, cultivationArea: AREA, season: OTHER, archivedAt: null, quantity: 1, unitPrice: 100, title: 'Original synthetic record', __v: 3 };
   let persisted = clone(original);
   class RecordModel {
     constructor(data) { Object.assign(this, { _id: RECORD, archivedAt: null }, clone(data)); }
@@ -83,18 +84,20 @@ async function verify(flow, mode, scenario, field = 'seasonId') {
   const quantity = loadWithMocks(sources.quantity, {});
   const ledger = loadWithMocks(sources.ledger, {});
   const units = loadWithMocks(sources.units, {});
+  const version = loadWithMocks(sources.version, {});
   const controllers = loadWithMocks(sources[flow.source], {
-    mongoose, ...relation, ...money, ...quantity, ...ledger, ...units, [flow.model]: RecordModel,
+    mongoose, ...relation, ...money, ...quantity, ...ledger, ...units, ...version, [flow.model]: RecordModel,
     // Requests here carry no Idempotency-Key, for which the real wrapper calls the controller directly.
     withDraftCreation: (_model, _kind, controller) => controller,
     CultivationArea: { async findById() { return { _id: AREA, user: USER, status: 'active', archivedAt: null }; } },
     FARMING_LOG_ACTIVITY_TYPES: ['note'], EXPENSE_CATEGORIES: ['seed'],
     PAYMENT_STATUSES: ['paid'], PAYMENT_METHODS: ['cash'],
+    async prepareImages(files) { return { buffers: files.map(file => file.buffer) }; },
     async uploadImageBuffer() { uploads++; throw new Error('External service forbidden'); },
     async deleteImageByPublicId() { throw new Error('External service forbidden'); },
   });
   const selected = Object.hasOwn(scenario, 'selection') ? scenario.selection : SEASON;
-  const body = mode === 'create' ? clone(flow.body) : {};
+  const body = mode === 'create' ? clone(flow.body) : { version: scenario.version ?? 3 };
   if (!scenario.omitted) body[field] = selected;
   const req = { user: { _id: USER }, params: { cultivationAreaId: AREA, [flow.idParam]: RECORD }, body };
   // Rejected log creates must stop before even inspecting upload configuration.
@@ -117,12 +120,13 @@ async function verify(flow, mode, scenario, field = 'seasonId') {
     } else {
       assert.deepEqual(persisted, original);
       assert.equal(typeof res.body.message, 'string');
-      if (scenario.expected === 400) assert.match(res.body.message, scenario.archivedAt ? /lưu trữ/ : /ID mùa vụ không hợp lệ/);
+      if (scenario.version !== undefined) assert.match(res.body.message, scenario.expected === 409 ? /phiên khác/ : /phiên bản dữ liệu/);
+      else if (scenario.expected === 400) assert.match(res.body.message, scenario.archivedAt ? /lưu trữ/ : /ID mùa vụ không hợp lệ/);
       else assert.match(res.body.message, /không tồn tại|không thuộc/);
     }
   }
   assert.equal(uploads, 0);
-  const hasSelection = !scenario.omitted && selected !== '' && selected !== null && typeof selected === 'string' && /^[a-f\d]{24}$/i.test(selected);
+  const hasSelection = scenario.version === undefined && !scenario.omitted && selected !== '' && selected !== null && typeof selected === 'string' && /^[a-f\d]{24}$/i.test(selected);
   assert.equal(queries.length, hasSelection ? 1 : 0);
   if (queries.length) assert.deepEqual(queries[0], { _id: selected, user: USER, cultivationArea: AREA });
 }
@@ -131,5 +135,6 @@ for (const flow of flows) for (const mode of ['create', 'update']) {
   for (const scenario of cases) test(flow[mode] + ': ' + scenario.name, () => verify(flow, mode, scenario));
   for (const scenario of [cases[1], cases[4], cases[9]]) test(flow[mode] + ': legacy season alias / ' + scenario.name, () => verify(flow, mode, scenario, 'season'));
   for (const selection of [false, 0, 123, { _id: SEASON }, [SEASON]]) test(flow[mode] + ': reject non-string ID ' + JSON.stringify(selection), () => verify(flow, mode, { selection, expected: 400 }));
+  if (mode === 'update') for (const [version, expected] of [[2, 409], [4, 409], ['2', 409], ['x', 400], [-1, 400], [1.5, 400]]) test(flow[mode] + ': version ' + JSON.stringify(version) + ' does not save', () => verify(flow, mode, { version, expected }));
   test(flow[mode] + ': database query failure does not save', () => verify(flow, mode, { queryError: true }));
 }

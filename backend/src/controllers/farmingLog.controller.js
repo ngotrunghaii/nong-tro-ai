@@ -1,9 +1,12 @@
+import { searchFilter } from '../utils/searchPattern.js';
 import { withDraftCreation } from '../utils/draftSubmission.js';
-import { validateLedgerBody, validateLedgerQuery, escapeLedgerSearch, ledgerDateEnd } from '../utils/ledgerValidation.js';
+import { validateLedgerBody, validateLedgerQuery, ledgerDateEnd } from '../utils/ledgerValidation.js';
 import mongoose from 'mongoose';
 import FarmingLog, { FARMING_LOG_ACTIVITY_TYPES } from '../models/FarmingLog.js';
 import CultivationArea from '../models/CultivationArea.js';
 import { validateSeasonRelation } from '../utils/seasonRelation.js';
+import { checkArchiveVersion, checkRecordVersion, isRecordConflict, RECORD_CONFLICT_MESSAGE } from '../utils/recordVersion.js';
+import { prepareImages } from '../utils/imageValidation.js';
 import { uploadImageBuffer, deleteImageByPublicId } from '../services/cloudinaryService.js';
 
 // ─── Shared helper ────────────────────────────────────────────────────────────
@@ -93,6 +96,10 @@ export const createFarmingLog = withDraftCreation(FarmingLog, 'FARMING_LOG', asy
 
     // 3. Upload images to Cloudinary (if any files attached)
     if (req.files && req.files.length > 0) {
+      // Check every image before the first upload, so a bad one leaves nothing behind.
+      const prepared = await prepareImages(req.files);
+      if (prepared.error) return res.status(prepared.status).json({ success: false, code: prepared.code, message: prepared.error });
+
       const cloudinaryReady =
         process.env.CLOUDINARY_CLOUD_NAME &&
         process.env.CLOUDINARY_API_KEY &&
@@ -104,9 +111,9 @@ export const createFarmingLog = withDraftCreation(FarmingLog, 'FARMING_LOG', asy
 
       const folder = `${process.env.CLOUDINARY_FOLDER || 'nong-tro-ai'}/farming-logs`;
 
-      for (const file of req.files) {
+      for (const buffer of prepared.buffers) {
         try {
-          const result = await uploadImageBuffer(file.buffer, { folder });
+          const result = await uploadImageBuffer(buffer, { folder });
           uploadedImages.push(result);
         } catch (uploadErr) {
           console.error('[FarmingLog] Lỗi upload ảnh:', uploadErr);
@@ -226,20 +233,12 @@ export const getFarmingLogs = async (req, res, next) => {
       }
     }
 
-    if (keyword && keyword.trim()) {
-      const escaped = keyword.trim().replace(/[-[\]{}()*+?.,\\^$|#\s]/g, '\\$&');
-      const regex = new RegExp(escaped, 'i');
-      filter.$or = [
-        { content:   regex },
-        { performer: regex },
-        { note:      regex },
-      ];
-    }
+    Object.assign(filter, searchFilter(keyword, ['content', 'performer', 'note']));
 
     // 4. Query — newest activity first, then newest created
     const [items, totalItems] = await Promise.all([
       FarmingLog.find(filter)
-        .sort({ activityDate: -1, createdAt: -1 })
+        .sort({ activityDate: -1, createdAt: -1, _id: -1 })
         .skip(skip)
         .limit(limitNumber)
         .populate('season', 'name seasonCode cropType status'),
@@ -265,6 +264,25 @@ export const getFarmingLogs = async (req, res, next) => {
     });
   } catch (error) {
     console.error('[FarmingLog] getFarmingLogs error:', error);
+    next(error);
+  }
+};
+
+/**
+ * @desc    Lấy một nhật ký canh tác (tải dữ liệu mới nhất khi đang sửa)
+ * @route   GET /api/cultivation-areas/:cultivationAreaId/farming-logs/:logId
+ * @access  Private
+ */
+export const getFarmingLogById = async (req, res, next) => {
+  try {
+    if (Object.values(req.params).some(value => !/^[a-f0-9]{24}$/i.test(value))) return res.status(400).json({ success: false, message: 'Invalid resource ID.' });
+    const { cultivationAreaId, logId } = req.params;
+    const area = await verifyCultivationArea(res, cultivationAreaId, req.user._id);
+    if (!area) return;
+    const log = await FarmingLog.findOne({ _id: logId, cultivationArea: cultivationAreaId, user: req.user._id, archivedAt: null });
+    if (!log) return res.status(404).json({ success: false, message: 'Nhật ký canh tác không tồn tại hoặc đã bị xóa.' });
+    return res.status(200).json({ success: true, message: 'Lấy nhật ký canh tác thành công.', data: log.toJSON() });
+  } catch (error) {
     next(error);
   }
 };
@@ -298,6 +316,9 @@ export const updateFarmingLog = async (req, res, next) => {
     if (!log) {
       return res.status(404).json({ success: false, message: 'Nhật ký canh tác không tồn tại hoặc đã bị xóa.' });
     }
+
+    const versionError = checkRecordVersion(log, req.body.version);
+    if (versionError) return res.status(versionError.statusCode).json({ success: false, message: versionError.message });
 
     // 3. Extract and validate body
     const { activityType, activityDate, content, performer, note } = req.body;
@@ -355,6 +376,7 @@ export const updateFarmingLog = async (req, res, next) => {
       data: log.toJSON(),
     });
   } catch (error) {
+    if (isRecordConflict(error)) return res.status(409).json({ success: false, message: RECORD_CONFLICT_MESSAGE });
     console.error('[FarmingLog] updateFarmingLog error:', error);
     next(error);
   }
@@ -387,6 +409,9 @@ export const archiveFarmingLog = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Nhật ký canh tác không tồn tại hoặc đã bị xóa.' });
     }
 
+    const versionError = checkArchiveVersion(log, req.body);
+    if (versionError) return res.status(versionError.statusCode).json({ success: false, message: versionError.message });
+
     // 3. Soft delete
     log.archivedAt = new Date();
     await log.save();
@@ -397,6 +422,7 @@ export const archiveFarmingLog = async (req, res, next) => {
       data: {},
     });
   } catch (error) {
+    if (isRecordConflict(error)) return res.status(409).json({ success: false, message: RECORD_CONFLICT_MESSAGE });
     console.error('[FarmingLog] archiveFarmingLog error:', error);
     next(error);
   }

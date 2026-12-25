@@ -8,6 +8,7 @@ import {
   getHealth,
 } from '../controllers/aiDiagnosisController.js';
 import { protect } from '../middleware/authMiddleware.js';
+import { limitImageUploads } from '../middlewares/imageUploadLimit.js';
 import { uploadAiDiagnosisImages } from '../middlewares/uploadMiddleware.js';
 
 const router = express.Router();
@@ -24,7 +25,7 @@ const aiLimiter = rateLimit({
 // POST /api/ai-diagnosis  — upload ảnh + tạo chẩn đoán
 // GET  /api/ai-diagnosis  — lấy lịch sử chẩn đoán
 router.route('/')
-  .post(protect, aiLimiter, uploadAiDiagnosisImages, createDiagnosis)
+  .post(protect, limitImageUploads(3), aiLimiter, uploadAiDiagnosisImages, createDiagnosis)
   .get(protect, getDiagnoses);
 
 // GET /api/ai-diagnosis/health — kiểm tra trạng thái AI Vision

@@ -1,6 +1,7 @@
 import React from 'react';
 import { MapPin, Sprout, Ruler, TreeDeciduous, Info, LocateFixed } from 'lucide-react';
 import { cropCodeToLabel } from '../../utils/cropTypes';
+import { formatArea } from '../../utils/formatUtils';
 
 const stageOptions = [
   { label: "Chuẩn bị", value: "planning" },
@@ -26,7 +27,7 @@ export default function CultivationFormSummary({ formData }) {
 
   const displayName = name?.trim() || null;
   const displayCrop = cropType ? cropCodeToLabel(cropType) : null;
-  const displayArea = areaSize ? `${areaSize} ${areaUnit === 'm2' ? 'm²' : 'ha'}` : null;
+  const displayArea = areaSize ? formatArea(areaSize, areaUnit || 'ha') : null;
   const displayStage = getOptionLabel(stageOptions, currentStage, null);
   const displayLocation = location?.trim() || null;
 

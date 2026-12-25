@@ -1,46 +1,45 @@
 import React from 'react';
 import { ArrowRight, Wallet, Wheat, Clock } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { getVietnameseName, formatMoney } from '../../utils/formatUtils';
+import { formatMoney } from '../../utils/formatUtils';
+import { ACTIVITY_LABELS, EXPENSE_CATEGORY_LABELS } from '../../utils/labels';
+
+const TYPE_LABELS = { log: 'Nhật ký', expense: 'Chi phí', harvest: 'Thu hoạch' };
+const recordDate = new Intl.DateTimeFormat('vi-VN', {
+  day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Asia/Ho_Chi_Minh',
+});
 
 export default function OverviewActivityTimeline({ activities }) {
   let displayActivities = [];
   
   if (activities && activities.length > 0) {
     displayActivities = activities.map((act, idx) => {
-      const dateObj = new Date(act.date);
+      const date = new Date(act.date);
+      const parts = Number.isNaN(date.getTime()) ? {}
+        : Object.fromEntries(recordDate.formatToParts(date).map(part => [part.type, part.value]));
       const isExpense = act.type === 'expense';
       const isHarvest = act.type === 'harvest';
       
-      const translateType = (type) => {
-        return getVietnameseName(type) || type;
-      };
-
-      const translatedType = translateType(act.type);
-
       let title = act.title;
-      if (act.type === 'expense' && title.includes('Chi phí:')) {
-        const cat = title.split('Chi phí:')[1].trim();
-        title = `Thêm chi phí ${getVietnameseName(cat).toLowerCase()}`;
+      if (isExpense) {
+        const category = String(act.title || '').replace(/^Chi phí:\s*/, '');
+        title = `Chi phí ${(EXPENSE_CATEGORY_LABELS[category] || category).toLowerCase()}`;
       } else if (act.type === 'log') {
-        title = `${getVietnameseName(act.title)} cho ${act.areaName || 'khu canh tác'}`;
-      } else if (act.type === 'harvest') {
-        title = `Ghi nhận thu hoạch ${act.areaName || ''}`;
+        title = ACTIVITY_LABELS[act.title] || act.title;
       }
 
       return {
-        id: act._id || idx,
-        time: dateObj.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }),
-        date: dateObj.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' }),
-        type: translatedType,
+        id: act.id || idx,
+        day: parts.day ? `${parts.day}/${parts.month}` : '—',
+        year: parts.year || '',
+        type: TYPE_LABELS[act.type] || 'Hoạt động',
         typeColor: isExpense ? 'bg-amber-100 text-amber-700' : isHarvest ? 'bg-emerald-100 text-emerald-700' : 'bg-blue-100 text-blue-700',
         iconBg: isExpense ? 'bg-amber-100' : isHarvest ? 'bg-emerald-100' : 'bg-blue-100',
         iconColor: isExpense ? 'text-amber-600' : isHarvest ? 'text-emerald-600' : 'text-blue-600',
         icon: isExpense ? <Wallet size={16} /> : isHarvest ? <Wheat size={16} /> : <Clock size={16} />,
         title: title,
-        location: act.areaName || 'Chưa cập nhật vị trí',
-        area: '',
-        cost: isExpense && act.amount ? formatMoney(act.amount) : null,
+        location: act.areaName || 'Khu canh tác',
+        cost: Number.isFinite(act.amount) ? formatMoney(act.amount) : null,
         lineColor: isExpense ? 'bg-amber-300' : isHarvest ? 'bg-emerald-300' : 'bg-blue-300',
       };
     });
@@ -61,8 +60,8 @@ export default function OverviewActivityTimeline({ activities }) {
             <div key={act.id} className="flex items-start gap-2.5 sm:gap-4 py-3 sm:py-4 group hover:bg-slate-50/40 -mx-3.5 px-3.5 sm:-mx-6 sm:px-6 transition-colors">
               {/* Time col */}
               <div className="shrink-0 w-10 sm:w-12 text-right mt-0.5">
-                <p className="text-xs sm:text-[13px] font-bold text-slate-700 leading-none">{act.time}</p>
-                <p className="text-[10px] sm:text-[11px] text-slate-400 mt-1">{act.date}</p>
+                <p className="text-xs sm:text-[13px] font-bold text-slate-700 leading-none">{act.day}</p>
+                <p className="text-[10px] sm:text-[11px] text-slate-400 mt-1">{act.year}</p>
               </div>
 
               {/* Timeline icon */}

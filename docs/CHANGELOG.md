@@ -1,3 +1,27 @@
+## [2026-12-26] - Sửa lỗi sau nghiệm thu (nhiệm vụ 15.1–15.9)
+
+### An toàn dữ liệu
+- Ô nhập tiền không còn nối số mới vào số cũ khi sửa hoặc nhập lại (BUG-01).
+- Mọi lần sửa khu, mùa vụ, chi phí, thu hoạch và nhật ký gửi kèm `version`. Bản đã bị phiên khác thay đổi trả 409 và giao diện cho tải lại bản mới (BUG-04). Xóa từ danh sách cũ cũng bị chặn theo `version`.
+- Tạo khu và mùa vụ dùng `Idempotency-Key` như ba form có nháp, nên mất phản hồi rồi gửi lại không tạo bản ghi trùng.
+- Bản nháp không mất nội dung vừa gõ khi đang bỏ hoặc khôi phục nháp cũ. Yêu cầu có ảnh có thời gian chờ dài hơn yêu cầu thường.
+- Sau khi lưu, danh sách Chi phí, Thu hoạch và Nhật ký nhận ngay bản vừa lưu, nên mở sửa lại khi mạng chậm không bị báo xung đột với chính mình.
+- Khi xóa nháp cũ thất bại, nội dung đang gõ không ghi đè lên nháp cũ và nút “Bỏ bản nháp” bấm lại được.
+- Ảnh tải lên được kiểm tra nội dung thật, xóa GPS và siêu dữ liệu, giới hạn dung lượng nhận cùng lúc. Đăng nhập, đăng ký và Google có giới hạn tần suất riêng.
+
+### Danh sách và số liệu
+- Mùa vụ, nhật ký, lịch sử chẩn đoán và danh sách khu tải đủ mọi trang; tìm kiếm không phân biệt dấu và khoảng trắng thừa. Tổng quan và Hồ sơ hiển thị đủ sản lượng theo từng đơn vị.
+- Báo cáo PDF tính chiều cao dòng theo độ dài nội dung. Trước đây tên khu hoặc tên khoản chi dài làm trang bị cắt chân trang, có thể mất dòng dữ liệu.
+- Tên file Excel, PDF theo ngày trên máy người dùng thay vì ngày UTC. Chân trang PDF dùng `www.nongtroai.id.vn`.
+
+### Giao diện
+- Một bảng nhãn dùng chung (`frontend/src/utils/labels.js`, `cropTypes.js`) cho loại cây, giai đoạn, trạng thái khu, hoạt động và nhóm chi phí; không còn mã tiếng Anh, chữ hỏng, `m2` hoặc giờ 07:00 giả.
+- Trang “Không tìm thấy trang” thay cho trang trắng. Tìm nhanh Ctrl + K có thêm Đổi mật khẩu, Bản nháp, Gửi phản hồi và chọn bằng phím mũi tên.
+- Bỏ nút “Xem bản đồ” không có chức năng, ô “Cảnh báo” luôn bằng 0 và chữ “demo”. Phím Escape đóng các hộp thoại; hỏi lại khi có nội dung chưa lưu.
+- Trên điện thoại, cuối trang luôn chừa đủ chỗ để nút **Hỏi AI** không che nút chuyển trang. Thẻ quản trị đếm bản ghi ghi là “Khoản chi phí”, “Đợt thu hoạch”.
+- Trang quản trị không tràn ngang trên điện thoại. Trang Hồ sơ, chi tiết khu và sửa khu có nút Thử lại khi tải lỗi.
+- Diện tích quy đổi vượt mức tính chính xác bị từ chối ở cả giao diện và API.
+
 ## [2026-12-25] - Hoàn thiện quên mật khẩu qua email
 
 - API quên mật khẩu trả lời trước rồi mới gửi email. Trước đây API chờ SMTP nên thời gian phản hồi để lộ email có tài khoản, và trang báo lỗi khi SMTP chậm quá 10 giây.

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Leaf, UserPlus, CheckCircle, AlertCircle, Loader2 } from 'lucide-react';
 import { authService } from '../services/authService';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import GoogleSignIn from '../components/auth/GoogleSignIn';
 
 export default function RegisterPage() {
@@ -165,7 +165,7 @@ export default function RegisterPage() {
               name="email"
               value={formData.email}
               onChange={handleChange}
-              placeholder="Nông Trợ AI"
+              placeholder="ten@vidu.com"
               className="w-full px-4 py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-colors text-base"
               disabled={status === 'loading'}
             />
@@ -216,6 +216,13 @@ export default function RegisterPage() {
             {status === 'loading' ? 'Đang xử lý...' : 'Đăng ký'}
           </button>
         </form>
+
+        <p className="mt-6 text-center text-sm text-slate-600">
+          Đã có tài khoản?{' '}
+          <Link to="/login" className="font-medium text-emerald-600 hover:text-emerald-500 transition-colors">
+            Đăng nhập
+          </Link>
+        </p>
       </div>
     </div>
   );

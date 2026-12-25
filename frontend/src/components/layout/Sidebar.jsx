@@ -42,11 +42,11 @@ export default function Sidebar({ isOpen, onClose }) {
       style={{ borderColor: '#e5e7eb' }}
     >
       {/* Logo Area */}
-      <div style={{ height: 72, display: 'flex', alignItems: 'center', padding: '0 20px', borderBottom: '1px solid #e5e7eb', flexShrink: 0, gap: 14 }}>
+      <Link to="/overview" aria-label="Nông Trợ AI — Tổng quan" style={{ height: 72, display: 'flex', alignItems: 'center', padding: '0 20px', borderBottom: '1px solid #e5e7eb', flexShrink: 0, gap: 14 }}>
         <div style={{ width: 44, height: 44, borderRadius: 12, background: '#ecfdf5', border: '1px solid #d1fae5', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
           <img
             src="/logo-nth-icon.png"
-            alt="Nông Trợ AI"
+            alt=""
             style={{ width: '84%', height: '84%', objectFit: 'contain' }}
           />
         </div>
@@ -54,7 +54,7 @@ export default function Sidebar({ isOpen, onClose }) {
           <span style={{ fontSize: 16, fontWeight: 800, color: '#0f172a', letterSpacing: '-0.02em', lineHeight: 1.15, whiteSpace: 'nowrap' }}>Nông Trợ AI</span>
           <span style={{ fontSize: 10, fontWeight: 600, color: '#059669', textTransform: 'uppercase', letterSpacing: '0.06em', marginTop: 2 }}>Quản lý canh tác</span>
         </div>
-      </div>
+      </Link>
 
       {/* Navigation */}
       <nav className="flex-1 overflow-y-auto py-4 px-3 space-y-0.5">
@@ -106,7 +106,7 @@ export default function Sidebar({ isOpen, onClose }) {
         )}
         <div style={{ background: '#f8fafc', borderRadius: 10, padding: '10px 12px', fontSize: 11, border: '1px solid #f1f5f9' }}>
           <p style={{ fontWeight: 700, color: '#334155', marginBottom: 2 }}>Hệ thống Nông Trợ AI</p>
-          <p style={{ color: '#94a3b8', fontWeight: 500 }}>Phiên bản demo 1.0.0</p>
+          <p style={{ color: '#94a3b8', fontWeight: 500 }}>Phiên bản 1.0.0</p>
         </div>
       </div>
     </aside>

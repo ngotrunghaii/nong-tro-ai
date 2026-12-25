@@ -369,6 +369,41 @@ for (const form of forms) {
     assert.deepEqual(await read(),[]);
   });
 
+  test(kind + ': input typed while a discard fails is neither saved over the old draft nor blocks the next discard', async t => {
+    const {page,input,read,button,open,saved} = await start(t,form);
+    await input.fill('old');
+    await saved.waitFor();
+    await button('Hủy').click();
+    await open();
+    await page.evaluate(() => {
+      const remove = IDBObjectStore.prototype.delete;
+      window.hold = true;
+      IDBObjectStore.prototype.delete = function(key) {
+        const store = this, req = remove.call(store,key);
+        const wait = () => { if (window.hold) store.count().onsuccess = wait; else if (!window.allow) store.transaction.abort(); };
+        wait();
+        return req;
+      };
+    });
+    await button('Bỏ bản nháp').click();
+    await input.focus();
+    await page.keyboard.type('new');
+    await page.waitForTimeout(200);
+    await page.evaluate(() => {window.hold=false});
+    await button('Khôi phục').waitFor();
+    await input.focus();
+    await page.keyboard.press('End');
+    await page.keyboard.type(' text');
+    await page.waitForTimeout(1250);
+    assert.deepEqual(await read(),['old']);
+    assert.equal(await input.inputValue(),'new text');
+    await page.evaluate(() => {window.allow=true});
+    await button('Bỏ bản nháp').click();
+    await saved.waitFor();
+    assert.equal(await button('Khôi phục').count(),0);
+    assert.deepEqual(await read(),['new text']);
+  });
+
   test(kind + ': switch during debounce isolates both accounts', async t => {
     const {page,input,read,open,restore,saved} = await start(t,form);
     await input.fill('A saved');

@@ -1,28 +1,25 @@
 import DraftSubmissionStatus from '../ui/DraftSubmissionStatus';
 import { useLedgerRequestScope } from '../../hooks/useLedgerRequestScope';
+import { useAreaSeasons } from '../../hooks/useAreaSeasons';
+import { seasonOptions } from '../../utils/seasonOptions';
+import SearchSelect from '../ui/SearchSelect';
 import DateInput from '../ui/DateInput';
 import { todayDateOnly, toDateOnly } from '../../utils/dateInput';
 import {useState, useRef, useEffect, useLayoutEffect } from 'react';
 import { Upload, ChevronDown, Loader2, X, ImageIcon, WifiOff, Save, RefreshCw } from 'lucide-react';
 import apiClient from '../../services/apiClient';
+import useScrollToMessage from '../../hooks/useScrollToMessage';
 import { useNetworkStatus } from '../../hooks/useNetworkStatus';
+import RecordConflictNotice from '../ui/RecordConflictNotice';
+import { isRecordConflict, isUnconfirmedSave, reconcileSave, reloadErrorMessage, UNCONFIRMED_CREATE_MESSAGE } from '../../utils/recordConflict';
+import { imageRequestConfig } from '../../utils/imageRequest';
 import { useDraft } from '../../hooks/useDraft';
+import { ACTIVITY_LABELS } from '../../utils/labels';
+import { createDiagnosisPreview } from '../../utils/diagnosisImage';
 
 // ─── Activity type: label → API enum ────────────────────────────────────────
-const ACTIVITY_TYPE_ENUM = {
-  'Bón phân':          'fertilizer',
-  'Tưới nước':         'watering',
-  'Phun thuốc':        'pesticide',
-  'Kiểm tra sâu bệnh': 'pest_check',
-  'Làm cỏ':            'weeding',
-  'Thu hoạch':         'harvest',
-  'Ghi chú':           'note',
-  'Khác':              'other',
-};
-
-const ENUM_TO_LABEL = Object.fromEntries(
-  Object.entries(ACTIVITY_TYPE_ENUM).map(([k, v]) => [v, k])
-);
+const ENUM_TO_LABEL = ACTIVITY_LABELS;
+const ACTIVITY_TYPE_ENUM = Object.fromEntries(Object.entries(ACTIVITY_LABELS).map(([value, label]) => [label, value]));
 
 const ACTIVITY_TYPES = Object.keys(ACTIVITY_TYPE_ENUM);
 
@@ -82,20 +79,34 @@ const buildDefault = (areas, defaultAreaId) => ({
   note:         '',
 });
 
+const logToForm = (log, defaultAreaId) => ({
+  areaId:       log.cultivationArea || defaultAreaId,
+  seasonId:     log.season?._id || log.season?.id || (typeof log.season === 'string' ? log.season : ''),
+  activityType: ENUM_TO_LABEL[log.activityType] || '',
+  date:         log.activityDate ? toDateOnly(log.activityDate) : '',
+  content:      log.content || '',
+  performer:    log.performer || '',
+  note:         log.note || '',
+  version:      log.version ?? 0,
+});
+
 // ─── Component ───────────────────────────────────────────────────────────────
 export default function FarmingLogForm({ areas = [], defaultAreaId = '', editingLog = null, onCancel, onSave }) {
   const [form, setForm]           = useState(() => buildDefault(areas, defaultAreaId));
   const hasUserEditedRef = useRef(false);
-  const [seasons, setSeasons]     = useState([]);
+  const seededLogRef = useRef(null);
   const [errors, setErrors]       = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError]   = useState('');
+  const errorRef = useScrollToMessage(submitError);
   const [submissionRecovery, setSubmissionRecovery] = useState(null);
+  const [conflict, setConflict] = useState(null);
   const isOnline = useNetworkStatus();
   const scope = useLedgerRequestScope([defaultAreaId, editingLog?.id || editingLog?._id || 'new', form.areaId].join('|'));
   const [submitScope, setSubmitScope] = useState(scope.key);
   if (submitScope !== scope.key) {
     setSubmitScope(scope.key);
+    setConflict(null);
     setSubmissionRecovery(null);
     setIsSubmitting(false);
     setSubmitError('');
@@ -105,25 +116,9 @@ export default function FarmingLogForm({ areas = [], defaultAreaId = '', editing
 
   const isEditing = !!editingLog;
 
-  // Fetch seasons for current area
-  useEffect(() => {
-    let active = true;
-    const request = scope.begin('seasons');
-    const fetchAreaSeasons = async () => {
-      if (!form.areaId) {
-        if (active && scope.current(request)) setSeasons([]);
-        return;
-      }
-      try {
-        const res = await apiClient.get(`/cultivation-areas/${form.areaId}/seasons`);
-        if (active && scope.current(request)) setSeasons(res.data?.data?.items || []);
-      } catch {
-        if (active && scope.current(request)) setSeasons([]);
-      }
-    };
-    fetchAreaSeasons();
-    return () => { active = false; };
-  }, [form.areaId, scope]);
+  // Every season of the current area, plus the one already saved with the log
+  const { status: seasonStatus, seasons, reload: reloadSeasons } = useAreaSeasons(form.areaId);
+  const seasonChoices = seasonOptions(seasons, form.seasonId, editingLog?.season, seasonStatus === 'ready');
 
   // ── Image state ───────────────────────────────────────────────────────────
   // Each item: { file: File, previewUrl: string }
@@ -134,6 +129,14 @@ export default function FarmingLogForm({ areas = [], defaultAreaId = '', editing
   const [imageError, setImageError] = useState('');
   const [dragOver, setDragOver]     = useState(false);
   const fileInputRef = useRef(null);
+  const [isCheckingImages, setIsCheckingImages] = useState(false);
+  const imageCheckRef = useRef(null);
+  const cancelImageCheck = () => {
+    imageCheckRef.current?.abort();
+    imageCheckRef.current = null;
+    setIsCheckingImages(false);
+  };
+  useEffect(() => () => imageCheckRef.current?.abort(), []);
 
   // ── Draft integration ─────────────────────────────────────────────────────
   const { draftStatus, hasUnsyncedDraft, draftData, canAutosave, retryLoadDraft, markDraftDirty, getSubmissionKey, saveDraft, saveDraftDebounced, flushDraft, deleteDraft, isDraftReady } = useDraft('FARMING_LOG', 'FARMING_LOG_FORM');
@@ -163,23 +166,22 @@ export default function FarmingLogForm({ areas = [], defaultAreaId = '', editing
 
   useEffect(() => {
     {
+      // A new `areas` array must not bring back the old copy over edited or reloaded content.
+      if (editingLog && seededLogRef.current === editingLog) return;
+      seededLogRef.current = editingLog;
       if (editingLog) {
-        setForm({
-          areaId:       editingLog.cultivationArea || defaultAreaId,
-          seasonId:     editingLog.season?._id || editingLog.season?.id || (typeof editingLog.season === 'string' ? editingLog.season : ''),
-          activityType: ENUM_TO_LABEL[editingLog.activityType] || '',
-          date:         editingLog.activityDate ? toDateOnly(editingLog.activityDate) : '',
-          content:      editingLog.content || '',
-          performer:    editingLog.performer || '',
-          note:         editingLog.note || '',
-        });
+        setForm(logToForm(editingLog, defaultAreaId));
         // Clear any previous images when switching to edit mode
+        imageCheckRef.current?.abort();
+        imageCheckRef.current = null;
+        setIsCheckingImages(false);
         setImageFiles([]);
       } else if (!hasUserEditedRef.current) {
         setForm(buildDefault(areas, defaultAreaId));
       }
       setErrors({});
       setSubmitError('');
+      setConflict(null);
     }
   }, [editingLog, areas, defaultAreaId]);
 
@@ -192,7 +194,8 @@ export default function FarmingLogForm({ areas = [], defaultAreaId = '', editing
   };
 
   // ── Image handlers ────────────────────────────────────────────────────────
-  const addFiles = (fileList) => {
+  const addFiles = async (fileList) => {
+    if (imageCheckRef.current) return;
     setImageError('');
     const incoming = Array.from(fileList);
     const current  = imageFiles.length;
@@ -207,6 +210,10 @@ export default function FarmingLogForm({ areas = [], defaultAreaId = '', editing
         setImageError(`Ảnh "${file.name}" vượt quá 5MB.`);
         return;
       }
+      if (file.size === 0) {
+        setImageError(`Ảnh "${file.name}" rỗng (0 byte). Vui lòng chọn ảnh khác.`);
+        return;
+      }
       valid.push(file);
     }
 
@@ -215,11 +222,33 @@ export default function FarmingLogForm({ areas = [], defaultAreaId = '', editing
       return;
     }
 
-    const newItems = valid.map((file) => ({
-      file,
-      previewUrl: URL.createObjectURL(file),
-    }));
-    if (!isEditing && newItems.length) markDraftDirty();
+    if (!valid.length) return;
+
+    // Decode before accepting, so a renamed or damaged file never reaches the form or its draft.
+    const check = imageCheckRef.current = new AbortController();
+    const newItems = [];
+    let failed = null;
+    setIsCheckingImages(true);
+    try {
+      for (const file of valid) {
+        failed = file;
+        newItems.push({ file, previewUrl: await createDiagnosisPreview(file, check.signal) });
+      }
+      failed = null;
+    } catch {
+      newItems.forEach(({ previewUrl }) => URL.revokeObjectURL(previewUrl));
+    }
+    if (check.signal.aborted) {
+      if (!failed) newItems.forEach(({ previewUrl }) => URL.revokeObjectURL(previewUrl));
+      return;
+    }
+    imageCheckRef.current = null;
+    setIsCheckingImages(false);
+    if (failed) {
+      setImageError(`Ảnh "${failed.name}" bị hỏng hoặc không đúng định dạng nên các ảnh vừa chọn chưa được thêm. Vui lòng chọn ảnh khác.`);
+      return;
+    }
+    if (!isEditing) markDraftDirty();
     setImageFiles((prev) => [...prev, ...newItems]);
   };
 
@@ -234,6 +263,7 @@ export default function FarmingLogForm({ areas = [], defaultAreaId = '', editing
 
   // ── Draft Actions ──────────────────────────────────────────────────────────
   const handleRestoreDraft = () => {
+    cancelImageCheck();
     hasUserEditedRef.current = true;
     if (!isEditing) markDraftDirty();
     if (draftData) {
@@ -250,14 +280,11 @@ export default function FarmingLogForm({ areas = [], defaultAreaId = '', editing
     setShowDraftPrompt(false);
   };
 
+  // The form never holds draft content before "Khôi phục", so whatever is in it was typed by the user.
+  // Hide the prompt at once: autosave then covers new input while the old draft is being deleted.
   const handleDiscardDraft = async () => {
-    const ticket = scope.begin('discard');
-    const removed = await deleteDraft();
-    if (!removed || !scope.current(ticket)) return;
     setDraftPromptDismissed(true); setShowDraftPrompt(false);
-    hasUserEditedRef.current = false;
-    setForm(buildDefault(areas, defaultAreaId));
-    imageFiles.forEach(({ previewUrl }) => URL.revokeObjectURL(previewUrl)); setImageFiles([]);
+    if (!await deleteDraft()) setDraftPromptDismissed(false);
   };
 
   // ── Validate ──────────────────────────────────────────────────────────────
@@ -274,6 +301,7 @@ export default function FarmingLogForm({ areas = [], defaultAreaId = '', editing
   // ── Submit ────────────────────────────────────────────────────────────────
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (imageCheckRef.current) return;
     const attempt = scope.claim('submit');
     if (!attempt) return;
     const isCurrent = () => scope.current(attempt);
@@ -284,6 +312,7 @@ export default function FarmingLogForm({ areas = [], defaultAreaId = '', editing
     if (Object.keys(errs).length > 0) { setErrors(errs); scope.release(attempt); return; }
 
     setSubmitError('');
+    setConflict(null);
 
     // An offline submit can only request a local save. The draft indicator reports its outcome.
     if (!isOnline && !isEditing) {
@@ -317,6 +346,7 @@ export default function FarmingLogForm({ areas = [], defaultAreaId = '', editing
             performer:    form.performer.trim(),
             note:         form.note.trim(),
             seasonId:     form.seasonId || null,
+            version:      form.version,
           }
         );
       } else if (imageFiles.length > 0) {
@@ -334,7 +364,7 @@ export default function FarmingLogForm({ areas = [], defaultAreaId = '', editing
         response = await apiClient.post(
           `/cultivation-areas/${form.areaId}/farming-logs`,
           fd,
-          { headers: { 'Content-Type': undefined, 'Idempotency-Key': submissionKey } }
+          { ...imageRequestConfig(true, imageFiles.length), headers: { 'Content-Type': undefined, 'Idempotency-Key': submissionKey } }
         );
       } else {
         // Plain JSON — no images
@@ -368,11 +398,41 @@ export default function FarmingLogForm({ areas = [], defaultAreaId = '', editing
     } catch (err) {
       if (!isCurrent()) return;
       if (sentSubmission) setSubmissionRecovery(sentSubmission);
+      const unconfirmed = isUnconfirmedSave(err);
+      if (isEditing && (unconfirmed || isRecordConflict(err))) { setConflict({ state: 'conflict', unconfirmed }); return; }
       console.error('[FarmingLogForm] submit error:', err);
-      const msg = err.response?.data?.message || 'Không thể tạo nhật ký canh tác. Vui lòng thử lại.';
+      const msg = unconfirmed ? UNCONFIRMED_CREATE_MESSAGE : err.response?.data?.message || `Không thể ${isEditing ? 'cập nhật' : 'tạo'} nhật ký canh tác. Vui lòng thử lại.`;
       setSubmitError(msg);
     } finally {
       if (isCurrent()) { scope.release(attempt); setIsSubmitting(false); }
+    }
+  };
+
+  // Replace the edited content with the server copy, only when the user asks for it.
+  const handleReloadLatest = async () => {
+    const ticket = scope.claim('submit');
+    if (!ticket) return;
+    const unconfirmed = Boolean(conflict?.unconfirmed);
+    setConflict({ state: 'reloading', unconfirmed });
+    try {
+      const id = editingLog.id || editingLog._id;
+      const response = await apiClient.get(`/cultivation-areas/${editingLog.cultivationArea || defaultAreaId}/farming-logs/${id}`);
+      if (!scope.current(ticket)) return;
+      const latest = response.data?.data;
+      if (!latest || String(latest.id) !== String(id)) throw new Error('Invalid farming-logs response');
+      const latestForm = logToForm(latest, defaultAreaId);
+      if (unconfirmed) {
+        const result = reconcileSave(form, latestForm);
+        if (result === 'saved') onSave?.(latest); else setConflict({ state: result });
+        return;
+      }
+      setForm(latestForm);
+      setErrors({});
+      setConflict({ state: 'reloaded' });
+    } catch (err) {
+      if (scope.current(ticket)) setConflict({ state: 'conflict', unconfirmed, error: reloadErrorMessage(err) });
+    } finally {
+      scope.release(ticket);
     }
   };
 
@@ -402,9 +462,11 @@ export default function FarmingLogForm({ areas = [], defaultAreaId = '', editing
 
           {submissionRecovery && <DraftSubmissionStatus key={scope.key + submissionRecovery.submissionKey} {...submissionRecovery} flow='farming-logs' />}
 
+          <RecordConflictNotice conflict={conflict} onReload={handleReloadLatest} />
+
           {/* API submit error */}
           {submitError && (
-            <div className="bg-red-50 border border-red-200 text-red-600 text-xs font-semibold px-3 py-2.5 rounded-xl">
+            <div ref={errorRef} role="alert" className="bg-red-50 border border-red-200 text-red-600 text-xs font-semibold px-3 py-2.5 rounded-xl">
               {submitError}
             </div>
           )}
@@ -485,28 +547,22 @@ export default function FarmingLogForm({ areas = [], defaultAreaId = '', editing
           </Field>
 
           {/* Mùa vụ canh tác */}
-          {form.areaId && seasons.length > 0 && (
+          {form.areaId && (seasonStatus !== 'ready' || seasonChoices.length > 0) && (
             <Field label="Mùa vụ canh tác (Tùy chọn)">
-              <div className="relative">
-                <select
-                  id="farminglog-season"
-                  value={form.seasonId || ''}
-                  onChange={(e) => handleChange('seasonId', e.target.value)}
-                  disabled={isSubmitting}
-                  className={`${inputClass(false)} appearance-none pr-8 disabled:opacity-60`}
-                >
-                  <option value="">-- Nhật ký chung / Không theo mùa vụ --</option>
-                  {seasons.map((s) => {
-                    const id = s.id || s._id;
-                    return (
-                      <option key={id} value={id}>
-                        {s.name} ({s.status === 'active' ? 'Đang thực hiện' : s.status === 'planned' ? 'Kế hoạch' : 'Hoàn thành'})
-                      </option>
-                    );
-                  })}
-                </select>
-                <ChevronDown size={14} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
-              </div>
+              <SearchSelect
+                key={form.areaId}
+                id="farminglog-season"
+                value={form.seasonId || ''}
+                onChange={(e) => handleChange('seasonId', e.target.value)}
+                options={seasonChoices}
+                emptyLabel="-- Nhật ký chung / Không theo mùa vụ --"
+                noun="mùa vụ"
+                status={seasonStatus}
+                onRetry={reloadSeasons}
+                disabled={isSubmitting}
+                className={`${inputClass(false)} appearance-none pr-8 disabled:opacity-60`}
+                chevron
+              />
             </Field>
           )}
 
@@ -646,6 +702,7 @@ export default function FarmingLogForm({ areas = [], defaultAreaId = '', editing
                 }}
               />
 
+              {isCheckingImages && <p role="status" className="text-xs text-slate-500 mt-1">Đang kiểm tra ảnh...</p>}
               {imageFiles.length > 0 && (
                 <p className="text-xs text-slate-400 mt-1">
                   {imageFiles.length}/{MAX_IMAGE_COUNT} ảnh đã chọn
@@ -675,7 +732,7 @@ export default function FarmingLogForm({ areas = [], defaultAreaId = '', editing
           <button
             type="button"
             onClick={handleCancel}
-            disabled={isSubmitting}
+            disabled={isSubmitting || isCheckingImages}
             className="flex-1 px-4 py-2.5 border border-slate-300 rounded-xl text-sm font-semibold text-slate-600 bg-white hover:bg-slate-50 transition-colors disabled:opacity-60"
           >
             Hủy
@@ -683,7 +740,7 @@ export default function FarmingLogForm({ areas = [], defaultAreaId = '', editing
           <button
             type="submit"
             id="farminglog-submit"
-            disabled={isSubmitting || !isOnline}
+            disabled={isSubmitting || isCheckingImages || conflict?.state === 'reloading' || !isOnline}
             className="flex-1 px-4 py-2.5 bg-emerald-600 text-white rounded-xl text-sm font-bold hover:bg-emerald-700 active:bg-emerald-800 transition-colors shadow-sm disabled:opacity-70 flex items-center justify-center gap-2"
           >
             {isSubmitting ? (

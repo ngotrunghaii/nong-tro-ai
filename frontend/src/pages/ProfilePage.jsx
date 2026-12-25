@@ -7,7 +7,8 @@ import {
   User, Mail, Shield, AlertTriangle, Loader2, Map, Wallet, CalendarDays,
   BookOpen, FileText, ChevronRight, Camera, Edit2, Lock, Phone
 } from 'lucide-react';
-import { formatMoney, formatQuantity } from '../utils/formatUtils';
+import { formatMoney, longNumberClass } from '../utils/formatUtils';
+import { formatHarvestQuantitySummary, summarizeHarvestQuantities } from '../utils/harvestUnits';
 import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
 
@@ -16,6 +17,7 @@ export default function ProfilePage() {
   const userId = user?._id || user?.id;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [statsAttempt, setStatsAttempt] = useState(0);
   const [dashboardData, setDashboardData] = useState(null);
 
   const [isEditing, setIsEditing] = useState(false);
@@ -83,7 +85,8 @@ export default function ProfilePage() {
       try {
         setLoading(true);
         const res = await dashboardService.getOverview();
-        if (isCurrent() && res?.success) setDashboardData(res.data);
+        if (!res?.success || !res.data?.stats) throw new Error('Dashboard response has no statistics');
+        if (isCurrent()) setDashboardData(res.data);
       } catch (err) {
         if (isCurrent()) {
           console.error(err);
@@ -95,7 +98,7 @@ export default function ProfilePage() {
     };
     fetchStats();
     return () => { statsSequences.current++; };
-  }, [userId, sessionRevision]);
+  }, [userId, sessionRevision, statsAttempt]);
 
   const handleInputChange = (e) => {
     const { name, value } = e.target;
@@ -189,7 +192,8 @@ export default function ProfilePage() {
   };
 
   const getInitial = (name) => name ? name.charAt(0).toUpperCase() : 'N';
-  const stats = dashboardData?.stats || { totalAreas: 0, totalCost: 0, totalHarvest: 0, totalHarvestQuantity: 0, estimatedProfit: 0 };
+  const stats = dashboardData?.stats;
+  const harvestText = stats ? formatHarvestQuantitySummary(summarizeHarvestQuantities(stats.harvestQuantities || [{ unit: 'kg', quantity: stats.totalHarvestQuantity }])) : '';
   const userRoleStr = user?.role === 'admin' ? 'Quản trị viên' : 'Tài khoản nông hộ';
   const userRoleDesc = user?.role === 'admin' ? 'Quản trị viên' : 'Người quản lý nông hộ';
   
@@ -417,17 +421,18 @@ export default function ProfilePage() {
               <p className="text-sm text-slate-500">Tổng hợp nhanh dữ liệu đang được ghi nhận từ các khu canh tác.</p>
             </div>
             
-            {loading ? (
+            {loading || (!error && !stats) ? (
               <div className="flex justify-center py-6">
                 <Loader2 className="animate-spin text-slate-400" size={24} />
               </div>
             ) : error ? (
               <div className="bg-red-50 text-red-600 p-3 rounded-lg flex items-center text-sm">
                 <AlertTriangle className="mr-2 shrink-0" size={16} />
-                {error}
+                <span className="flex-1">{error}</span>
+                <button type="button" onClick={() => { setLoading(true); setError(null); setStatsAttempt(value => value + 1); }} className="ml-3 shrink-0 min-h-[44px] px-4 rounded-lg border border-red-200 bg-white font-bold hover:bg-red-50">Thử lại</button>
               </div>
             ) : (
-              <div className="grid grid-cols-1 min-[480px]:grid-cols-2 lg:grid-cols-4 gap-3">
+              <div className="grid grid-cols-1 min-[480px]:grid-cols-2 min-[1440px]:grid-cols-4 gap-3">
                 <div className="bg-slate-50 rounded-xl p-3 border border-slate-100 flex flex-col justify-center">
                   <p className="text-[11px] text-slate-500 font-semibold mb-1 uppercase tracking-wide">Tổng khu canh tác</p>
                   <p className="text-lg font-bold text-slate-800">{stats.totalAreas} khu</p>
@@ -435,21 +440,19 @@ export default function ProfilePage() {
                 
                 <div className="bg-slate-50 rounded-xl p-3 border border-slate-100 flex flex-col justify-center">
                   <p className="text-[11px] text-slate-500 font-semibold mb-1 uppercase tracking-wide">Tổng chi phí</p>
-                  <p className="text-lg font-bold text-slate-800 line-clamp-1">{formatMoney(stats.totalCost)}</p>
+                  <p className={`${longNumberClass(formatMoney(stats.totalCost), 'text-lg')} font-bold text-slate-800 [overflow-wrap:anywhere]`}>{formatMoney(stats.totalCost)}</p>
                 </div>
                 
                 <div className="bg-slate-50 rounded-xl p-3 border border-slate-100 flex flex-col justify-center">
                   <p className="text-[11px] text-slate-500 font-semibold mb-1 uppercase tracking-wide">Tổng thu hoạch</p>
-                  <p className="text-lg font-bold text-slate-800 line-clamp-1">
-                    {stats.totalHarvestQuantity >= 1000 
-                      ? formatQuantity(stats.totalHarvestQuantity / 1000, 'tấn') 
-                      : formatQuantity(stats.totalHarvestQuantity, 'kg')}
+                  <p className={`${longNumberClass(harvestText, 'text-lg')} font-bold text-slate-800 [overflow-wrap:anywhere]`}>
+                    {harvestText}
                   </p>
                 </div>
                 
                 <div className="bg-slate-50 rounded-xl p-3 border border-slate-100 flex flex-col justify-center">
                   <p className={`text-[11px] font-semibold mb-1 uppercase tracking-wide ${stats.estimatedProfit >= 0 ? 'text-emerald-600' : 'text-red-500'}`}>Lợi nhuận tạm tính</p>
-                  <p className={`text-lg font-bold line-clamp-1 ${stats.estimatedProfit >= 0 ? 'text-emerald-700' : 'text-red-600'}`}>
+                  <p className={`${longNumberClass('+' + formatMoney(stats.estimatedProfit), 'text-lg')} font-bold [overflow-wrap:anywhere] ${stats.estimatedProfit >= 0 ? 'text-emerald-700' : 'text-red-600'}`}>
                     {stats.estimatedProfit > 0 ? '+' : ''}{formatMoney(stats.estimatedProfit)}
                   </p>
                 </div>
@@ -486,10 +489,6 @@ export default function ProfilePage() {
               <li className="flex items-start">
                 <span className="mr-1.5 mt-0.5">•</span>
                 <span>Mỗi tài khoản chỉ xem và quản lý dữ liệu canh tác của chính mình.</span>
-              </li>
-              <li className="flex items-start">
-                <span className="mr-1.5 mt-0.5">•</span>
-                <span>Dữ liệu demo được dùng để minh họa quy trình vận hành của hệ thống.</span>
               </li>
               <li className="flex items-start">
                 <span className="mr-1.5 mt-0.5">•</span>

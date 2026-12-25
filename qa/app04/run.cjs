@@ -21,13 +21,10 @@ const originalFinish = h.finish;
 h.finish = async p => {
   const body = await p.page.locator('body').innerText();
   const renderErrors = p.consoleErrors.filter(e => /TypeError|ReferenceError|Cannot read|error occurred|ErrorBoundary/.test(e));
-  const expectedLegacy = s.current?.id.startsWith('QA01-LEGACY-CONTROL');
   await originalFinish(p);
-  if (!expectedLegacy) {
-    s.assert.ok(!body.includes('Đã xảy ra sự cố hiển thị'));
-    s.assert.deepEqual(p.pageerrors, []);
-    s.assert.deepEqual(renderErrors, []);
-  }
+  s.assert.ok(!body.includes('Đã xảy ra sự cố hiển thị'));
+  s.assert.deepEqual(p.pageerrors, []);
+  s.assert.deepEqual(renderErrors, []);
 };
 process.once('SIGINT', () => { s.cancelled = true; s.browser?.close().catch(() => {}); });
 (async () => {

@@ -3,30 +3,17 @@ import { useLedgerRequestScope } from '../../hooks/useLedgerRequestScope';
 import { getHarvestUnitLabel } from '../../utils/harvestUnits';
 import { Plus, Search, CalendarDays, Sprout, TrendingUp, DollarSign, Edit, Trash2, Clock, CheckCircle2 } from 'lucide-react';
 import apiClient from '../../services/apiClient';
+import { deleteErrorMessage, isRecordConflict } from '../../utils/recordConflict';
+import { seasonStatusLabel } from '../../utils/seasonOptions';
+import { cropCodeToLabel } from '../../utils/cropTypes';
 import SeasonFormModal from './SeasonFormModal';
-const SEASON_STATUS = {
-  planned: 'Đang kế hoạch',
-  active: 'Đang thực hiện',
-  completed: 'Đã hoàn thành',
-  cancelled: 'Đã hủy'
-};
 const SEASON_STATUS_COLORS = {
   planned: 'bg-blue-100 text-blue-700',
   active: 'bg-emerald-100 text-emerald-700',
   completed: 'bg-slate-100 text-slate-700',
   cancelled: 'bg-red-100 text-red-700'
 };
-const CROP_LABELS = {
-  durian: "Sầu riêng",
-  rice: "Lúa",
-  cassava: "Mì / sắn",
-  corn: "Bắp",
-  vegetable: "Rau màu",
-  fruit: "Cây ăn trái",
-  coffee: "Cà phê",
-  pepper: "Hồ tiêu",
-  other: "Khác"
-};
+
 export default function SeasonListSection({
   cultivationAreaId,
   defaultCropType
@@ -120,12 +107,15 @@ export default function SeasonListSection({
     try {
       if (!window.confirm('L\u01b0u tr\u1eef m\u00f9a v\u1ee5 ' + season.name + '?')) return;
       setArchiving(true);
-      await apiClient.patch('/cultivation-areas/' + cultivationAreaId + '/seasons/' + (season.id || season._id) + '/archive');
+      await apiClient.patch('/cultivation-areas/' + cultivationAreaId + '/seasons/' + (season.id || season._id) + '/archive', { version: season.version });
       if (!scope.current(ticket)) return;
       notify('\u0110\u00e3 l\u01b0u tr\u1eef m\u00f9a v\u1ee5.');
       await fetchSeasons();
     } catch (e) {
-      if (scope.current(ticket)) setApiError(e.response?.data?.message || 'Kh\u00f4ng th\u1ec3 l\u01b0u tr\u1eef m\u00f9a v\u1ee5. Vui l\u00f2ng th\u1eed l\u1ea1i.');
+      if (isRecordConflict(e) && scope.current(ticket)) {
+        await fetchSeasons();
+        if (scope.current(ticket)) window.alert(deleteErrorMessage(e));
+      } else if (scope.current(ticket)) setApiError(e.response?.data?.message || 'Kh\u00f4ng th\u1ec3 l\u01b0u tr\u1eef m\u00f9a v\u1ee5. Vui l\u00f2ng th\u1eed l\u1ea1i.');
     } finally {
       if (scope.current(ticket)) {
         setArchiving(false);
@@ -134,6 +124,7 @@ export default function SeasonListSection({
     }
   };
   const filteredSeasons = seasons;
+  const isFiltered = Boolean(search.trim()) || statusFilter !== 'all';
   return <div className="mt-12 space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -187,14 +178,14 @@ export default function SeasonListSection({
                       {season.seasonCode && <p className="text-xs text-slate-500 font-mono mt-0.5">{season.seasonCode}</p>}
                     </div>
                     <span className={`shrink-0 inline-flex items-center text-[10px] font-bold px-2.5 py-1 rounded-full ${SEASON_STATUS_COLORS[season.status] || 'bg-slate-100 text-slate-700'}`}>
-                      {SEASON_STATUS[season.status] || season.status}
+                      {seasonStatusLabel(season.status)}
                     </span>
                   </div>
                   
                   <div className="space-y-3 mt-4 text-sm">
                     <div className="flex items-center gap-2 text-slate-600">
                       <Sprout size={14} className="text-emerald-500 shrink-0" />
-                      <span>{CROP_LABELS[season.cropType] || season.cropType}</span>
+                      <span>{cropCodeToLabel(season.cropType)}</span>
                     </div>
                     <div className="flex items-center gap-2 text-slate-600">
                       <CalendarDays size={14} className="text-blue-500 shrink-0" />
@@ -234,13 +225,19 @@ export default function SeasonListSection({
           <div className="w-16 h-16 bg-emerald-50 rounded-full flex items-center justify-center mb-4 text-emerald-500">
             <Sprout size={32} />
           </div>
-          <h3 className="text-lg font-bold text-slate-800 mb-2">Chưa có mùa vụ nào</h3>
+          <h3 className="text-lg font-bold text-slate-800 mb-2">{isFiltered ? 'Không tìm thấy mùa vụ phù hợp' : 'Chưa có mùa vụ nào'}</h3>
           <p className="text-slate-500 text-sm max-w-sm mb-6">
-            {search || statusFilter !== 'all' ? 'Không có mùa vụ nào phù hợp với bộ lọc hiện tại.' : 'Hãy tạo mùa vụ đầu tiên để bắt đầu quản lý canh tác cho khu này.'}
+            {isFiltered ? 'Không có mùa vụ nào phù hợp với bộ lọc hiện tại.' : 'Hãy tạo mùa vụ đầu tiên để bắt đầu quản lý canh tác cho khu này.'}
           </p>
-          <button onClick={handleOpenCreate} className="px-5 py-2.5 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded-xl text-sm font-bold transition-colors cursor-pointer">
+          {isFiltered ? <button type="button" onClick={() => {
+          setSearch('');
+          setStatusFilter('all');
+          setPage(1);
+        }} className="px-5 py-2.5 min-h-[44px] bg-slate-100 text-slate-700 hover:bg-slate-200 rounded-xl text-sm font-bold transition-colors cursor-pointer">
+            Xóa bộ lọc
+          </button> : <button onClick={handleOpenCreate} className="px-5 py-2.5 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded-xl text-sm font-bold transition-colors cursor-pointer">
             + Tạo mùa vụ
-          </button>
+          </button>}
         </div>}
 
       <div className="flex items-center justify-end gap-3 text-sm">
@@ -253,7 +250,7 @@ export default function SeasonListSection({
       <SeasonFormModal key={scope.key + '|' + isModalOpen + '|' + (editingSeason?.id || editingSeason?._id || 'new')} isOpen={isModalOpen} onClose={() => {
       setIsModalOpen(false);
       setEditingSeason(null);
-    }} cultivationAreaId={cultivationAreaId} defaultCropType={defaultCropType} editingSeason={editingSeason} onSuccess={() => {
+    }} onUnconfirmedClose={fetchSeasons} cultivationAreaId={cultivationAreaId} defaultCropType={defaultCropType} editingSeason={editingSeason} onSuccess={() => {
       notify('\u0110\u00e3 l\u01b0u m\u00f9a v\u1ee5.');
       void fetchSeasons();
     }} />

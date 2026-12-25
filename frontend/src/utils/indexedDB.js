@@ -120,7 +120,7 @@ export const indexedDBService = {
     const read = store.get(draftId);
     onSuccess(read, () => {
       if (!current() || !owns(read.result, options.userId)) return;
-      if (Object.hasOwn(options, 'revision') && draftRevision(read.result) !== options.revision) return;
+      if (Object.hasOwn(options, 'revision') && ![].concat(options.revision).includes(draftRevision(read.result))) return;
       store.delete(draftId); done(true);
     });
   }, options),

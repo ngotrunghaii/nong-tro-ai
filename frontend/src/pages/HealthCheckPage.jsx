@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Leaf, Activity, CheckCircle, AlertCircle, RefreshCw } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { healthService } from '../services/healthService';
 
 export default function HealthCheckPage() {
@@ -17,11 +18,11 @@ export default function HealthCheckPage() {
         setStatus('success');
       } else {
         setStatus('error');
-        setErrorMsg('Phản hồi từ server không hợp lệ.');
+        setErrorMsg('Phản hồi từ máy chủ không hợp lệ.');
       }
     } catch (error) {
       setStatus('error');
-      setErrorMsg(error.message || 'Không thể kết nối đến server.');
+      setErrorMsg(error.message || 'Không thể kết nối đến máy chủ.');
     }
   };
 
@@ -54,7 +55,7 @@ export default function HealthCheckPage() {
             {status === 'loading' && (
               <div className="flex items-center text-slate-500">
                 <RefreshCw size={20} className="animate-spin mr-3 text-emerald-500" />
-                <span>Đang kiểm tra kết nối backend...</span>
+                <span>Đang kiểm tra kết nối...</span>
               </div>
             )}
 
@@ -77,7 +78,7 @@ export default function HealthCheckPage() {
                   <span className="font-medium">Kết nối thất bại</span>
                 </div>
                 <p className="text-sm text-red-500 mt-2 ml-8">{errorMsg}</p>
-                <p className="text-xs text-slate-500 mt-2 ml-8">Vui lòng kiểm tra xem backend đã chạy ở port 5000 chưa.</p>
+                <p className="text-xs text-slate-500 mt-2 ml-8">Vui lòng kiểm tra mạng rồi bấm “Kiểm tra lại”. Nếu vẫn không được, hệ thống có thể đang bảo trì.</p>
               </div>
             )}
           </div>
@@ -96,6 +97,7 @@ export default function HealthCheckPage() {
           )}
           Kiểm tra lại
         </button>
+        <Link to="/" className="mt-3 flex min-h-[44px] items-center justify-center text-sm font-semibold text-emerald-700 hover:underline">Về trang chính</Link>
       </div>
     </div>
   );

@@ -114,19 +114,11 @@ export const loginUser = async (req, res, next) => {
     // Find user by email
     const user = await User.findOne({ email });
 
-    if (!user) {
-      return errorResponse(res, LOGIN_FAILURE_MESSAGE, [], 401);
-    }
+    // Always compare, before any other check: skipping it for an unknown or locked account would reveal
+    // by response time which emails are registered. An empty user has no password and never matches.
+    const isMatch = await (user ?? new User()).matchPassword(password);
 
-    // Check if account is active
-    if (user.isActive === false) {
-      return errorResponse(res, LOGIN_FAILURE_MESSAGE, [], 401);
-    }
-
-    // Compare password
-    const isMatch = await user.matchPassword(password);
-
-    if (!isMatch) {
+    if (!user || user.isActive === false || !isMatch) {
       return errorResponse(res, LOGIN_FAILURE_MESSAGE, [], 401);
     }
 
@@ -165,7 +157,8 @@ export const getUserProfile = async (req, res, next) => {
 };
 
 import { uploadImageBuffer } from '../services/cloudinaryService.js';
-import { MAX_AVATAR_BYTES, AVATAR_SIZE_MESSAGE, isDecodableAvatar, managedAvatar, cleanupUnreferencedAvatar } from '../utils/profileAvatar.js';
+import { prepareImages } from '../utils/imageValidation.js';
+import { MAX_AVATAR_BYTES, AVATAR_SIZE_MESSAGE, managedAvatar, cleanupUnreferencedAvatar } from '../utils/profileAvatar.js';
 
 export const updateUserProfile = async (req, res, next) => {
   try {
@@ -196,13 +189,12 @@ export const updateUserProfile = async (req, res, next) => {
 
 
     if (req.file?.buffer?.length > MAX_AVATAR_BYTES) return errorResponse(res, AVATAR_SIZE_MESSAGE, [], 400);
-    if (req.file && !(await isDecodableAvatar(req.file.buffer))) {
-      return errorResponse(res, 'Định dạng tệp ảnh không hợp lệ hoặc bị hỏng.', [], 400);
-    }
+    const prepared = req.file && await prepareImages([req.file]);
+    if (prepared?.error) return errorResponse(res, prepared.error, [], prepared.status, prepared.code);
     let uploadResult = null;
     let newAsset = null;
     if (req.file) {
-      uploadResult = await uploadImageBuffer(req.file.buffer, { folder: 'nongtro-ai/avatars', overwrite: false });
+      uploadResult = await uploadImageBuffer(prepared.buffers[0], { folder: 'nongtro-ai/avatars', overwrite: false });
       newAsset = managedAvatar({ avatar: uploadResult?.secureUrl, avatarPublicId: uploadResult?.publicId });
       if (!newAsset) throw new Error('Invalid avatar storage metadata');
     }

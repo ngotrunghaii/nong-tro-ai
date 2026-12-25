@@ -30,6 +30,7 @@ import {
 import { useLedgerRequestScope } from '../hooks/useLedgerRequestScope';
 import apiClient from '../services/apiClient';
 import { reportService } from '../services/reportService';
+import { formatMoney } from '../utils/formatUtils';
 import { formatHarvestQuantity, summarizeHarvestQuantities, formatHarvestQuantitySummary, LEDGER_ROUNDING_NOTE } from '../utils/harvestUnits';
 
 const COLORS = ['#10b981', '#3b82f6', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#14b8a6', '#f97316', '#64748b', '#0ea5e9'];
@@ -48,6 +49,8 @@ function ReportsPage() {
   const [dateRangeError, setDateRangeError] = useState(null);
   
   const [areas, setAreas] = useState([]);
+  const [areasError, setAreasError] = useState(false);
+  const lastParamsRef = useRef({});
   const [reportData, setReportData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -55,25 +58,30 @@ function ReportsPage() {
   const [exportingExcel, setExportingExcel] = useState(false);
 
   // Fetch areas across pages (backend caps limit at 50)
+  const [areasAttempt, setAreasAttempt] = useState(0);
+  const readAreas = useCallback(async request => {
+    const items = [];
+    for (let page = 1; ; page++) {
+      const response = await apiClient.get('/cultivation-areas', { params: { page, limit: 50 } });
+      if (!scope.current(request)) return null;
+      const data = response.data?.data;
+      items.push(...(data?.items || []));
+      if (!data?.pagination?.hasNextPage && !(page < data?.pagination?.totalPages)) return items;
+    }
+  }, [scope]);
   useEffect(() => {
     const request = scope.begin('areas');
     const fetchAreas = async () => {
       try {
-        const items = [];
-        for (let page = 1; ; page++) {
-          const response = await apiClient.get('/cultivation-areas', { params: { page, limit: 50 } });
-          if (!scope.current(request)) return;
-          const data = response.data?.data;
-          items.push(...(data?.items || []));
-          if (!data?.pagination?.hasNextPage && !(page < data?.pagination?.totalPages)) break;
-        }
-        if (scope.current(request)) setAreas(items);
+        const items = await readAreas(request);
+        if (items) { setAreas(items); setAreasError(false); }
       } catch (err) {
         console.error('Failed to fetch areas:', err);
+        if (scope.current(request)) setAreasError(true);
       }
     };
     fetchAreas();
-  }, [scope]);
+  }, [scope, readAreas, areasAttempt]);
 
   const validateDateRange = () => {
     if (!reportDateInputValidity(dateFiltersRef.current)) return false;
@@ -87,6 +95,7 @@ function ReportsPage() {
 
   const loadReport = useCallback(params => {
     const request = scope.begin('report');
+    lastParamsRef.current = params;
     return reportService.getReportSummary(params).then(response => {
       if (scope.current(request)) setReportData(response);
     }).catch(err => {
@@ -108,6 +117,11 @@ function ReportsPage() {
     return loadReport(params);
   };
 
+  const handleRetry = () => {
+    if (areasError) setAreasAttempt(value => value + 1);
+    if (error) { setLoading(true); setError(null); loadReport(lastParamsRef.current); }
+  };
+
   const handleFilterSubmit = (e) => {
     e.preventDefault();
     fetchReport();
@@ -119,10 +133,6 @@ function ReportsPage() {
     setDateFrom('');
     setDateTo('');
     setLoading(true); setError(null); loadReport({});
-  };
-
-  const formatMoney = (amount) => {
-    return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(amount || 0);
   };
 
   const formatDate = (dateStr) => {
@@ -138,6 +148,9 @@ function ReportsPage() {
   };
 
   const prepareExportData = async (params, request) => {
+    // Without the area list the file would silently miss its areas, so load it again first.
+    const exportAreas = areasError ? await readAreas(request) : areas;
+    if (!exportAreas) return null;
     const currentSummary = await reportService.getReportSummary(params);
     if (!scope.current(request)) return null;
     const readAll = async type => {
@@ -163,10 +176,10 @@ function ReportsPage() {
       throw new Error('Export changed while loading. Retry.');
     }
     const areaId = params.cultivationAreaId || 'all';
-    const targetArea = areas.find(a => String(a.id || a._id) === String(areaId));
+    const targetArea = exportAreas.find(a => String(a.id || a._id) === String(areaId));
     return {
       ...currentSummary, expenses: fullExpenses, harvests: fullHarvests,
-      areas: areaId === 'all' ? areas : (targetArea ? [targetArea] : []),
+      areas: areaId === 'all' ? exportAreas : (targetArea ? [targetArea] : []),
       filters: { ...params, cultivationAreaId: areaId, areaId, area: areaId === 'all' ? 'Tất cả khu canh tác' : targetArea?.name }
     };
   };
@@ -219,6 +232,8 @@ function ReportsPage() {
     (recentHarvests && recentHarvests.length > 0)
   );
 
+  const isFiltered = Object.values(reportData?.filters || {}).some(value => value && value !== 'all');
+
   return (
     <div className="w-full space-y-4 sm:space-y-6 max-w-7xl mx-auto">
       {/* HEADER */}
@@ -239,7 +254,7 @@ function ReportsPage() {
             </p>
           </div>
           {hasData && (
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-3 w-full sm:w-auto">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-3 w-full sm:w-auto md:shrink-0">
               <button
                 onClick={handleExportExcel}
                 disabled={exportingExcel || exportingPdf}
@@ -319,17 +334,24 @@ function ReportsPage() {
           </div>
         </form>
         {dateRangeError && <p id="report-date-range-error" role="alert" className="text-rose-500 text-xs sm:text-sm mt-3 font-medium">{dateRangeError}</p>}
-        {error && <p className="text-rose-500 text-xs sm:text-sm mt-3 font-medium">{error}</p>}
+        {(error || areasError) && (
+          <p role="alert" className="text-rose-500 text-xs sm:text-sm mt-3 font-medium">
+            {error || 'Không thể tải danh sách khu canh tác.'}
+            <button type="button" onClick={handleRetry} className="ml-2 min-h-[36px] font-bold underline">Thử lại</button>
+          </p>
+        )}
       </div>
 
-        {!hasData ? (
+        {!hasData && error ? null : !hasData ? (
           <div className="bg-white rounded-xl border border-slate-200 p-10 flex flex-col items-center justify-center text-center">
             <div className="w-16 h-16 bg-slate-50 rounded-full flex items-center justify-center mb-4">
               <FileText size={32} className="text-slate-400" />
             </div>
-            <h3 className="text-lg font-bold text-slate-800 mb-2">Chưa có dữ liệu</h3>
+            <h3 className="text-lg font-bold text-slate-800 mb-2">{isFiltered ? 'Không có dữ liệu phù hợp với bộ lọc' : 'Chưa có dữ liệu'}</h3>
             <p className="text-sm text-slate-500 max-w-md">
-              Bạn chưa có ghi nhận chi phí hay đợt thu hoạch nào trong khoảng thời gian này.
+              {isFiltered
+                ? 'Không có khoản chi phí hay đợt thu hoạch nào khớp với khu và khoảng thời gian đã chọn.'
+                : 'Bạn chưa có ghi nhận chi phí hay đợt thu hoạch nào.'}
             </p>
           </div>
         ) : (

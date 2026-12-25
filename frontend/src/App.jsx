@@ -18,6 +18,8 @@ const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage'));
 const ResetPasswordPage = lazy(() => import('./pages/ResetPasswordPage'));
 const ChangePasswordPage = lazy(() => import('./pages/ChangePasswordPage'));
 
+const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
+
 // Farmer App Pages (Lazy)
 const OverviewPage = lazy(() => import('./pages/OverviewPage'));
 const CultivationAreaListPage = lazy(() => import('./pages/CultivationAreaListPage'));
@@ -79,6 +81,7 @@ function App() {
             <Route path="cultivation-areas" element={<AdminCultivationAreas />} />
             <Route path="activities" element={<AdminActivities />} />
             <Route path="feedback" element={<AdminFeedback />} />
+            <Route path="*" element={<NotFoundPage />} />
           </Route>
 
           {/* App Routes with Layout */}
@@ -101,6 +104,8 @@ function App() {
             <Route path="/drafts" element={<DraftsPage />} />
             <Route path="/change-password" element={<ChangePasswordPage />} />
           </Route>
+
+          <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </Suspense>
     </AuthProvider>

@@ -48,4 +48,3 @@ export function publicFeedback(row, detail = false) {
 }
 
 export const feedbackIdValid = id => typeof id === 'string' && /^[a-f0-9]{24}$/i.test(id);
-export const escapeFeedbackSearch = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

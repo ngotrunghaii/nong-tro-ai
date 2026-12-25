@@ -1,36 +1,21 @@
 import { useLedgerRequestScope } from '../../hooks/useLedgerRequestScope';
-import { useState, useEffect, useCallback } from 'react';
+import { Fragment, useState, useEffect, useCallback } from 'react';
 import { 
   Map, Search, Filter, Eye, ChevronLeft, ChevronRight, X, AlertCircle
 } from 'lucide-react';
 import { adminService } from '../../services/adminService';
+import useDialogFocus from '../../hooks/useDialogFocus';
+import { CROP_OPTIONS, cropCodeToLabel } from '../../utils/cropTypes';
+import { formatArea, formatMoney, longNumberClass } from '../../utils/formatUtils';
+import { HARVEST_UNIT_LABELS } from '../../utils/harvestUnits';
+import { AREA_STATUS_LABELS, FARMING_METHOD_LABELS, STAGE_LABELS, WATER_SOURCE_LABELS, labelOptions } from '../../utils/labels';
 
-const CROP_TYPE_LABELS = {
-  durian: 'Sầu riêng',
-  rice: 'Lúa',
-  cassava: 'Mì/Sắn',
-  corn: 'Bắp',
-  vegetable: 'Rau màu',
-  fruit: 'Cây ăn quả',
-  coffee: 'Cà phê',
-  pepper: 'Hồ tiêu',
-  other: 'Khác'
-};
+// First, last and the pages next to the current one, so that many pages still fit on a phone.
+const visiblePages = (page, totalPages) => [...new Set([1, page - 1, page, page + 1, totalPages])]
+  .filter(number => number >= 1 && number <= totalPages)
+  .sort((a, b) => a - b);
 
-const STATUS_LABELS = {
-  active: 'Hoạt động',
-  paused: 'Tạm dừng',
-  archived: 'Lưu trữ'
-};
-
-const STAGE_LABELS = {
-  planning: 'Lên kế hoạch',
-  seedling: 'Cây con / Xuống giống',
-  growing: 'Phát triển',
-  flowering: 'Ra hoa / Nuôi trái',
-  harvesting: 'Thu hoạch',
-  completed: 'Hoàn thành'
-};
+const vnNumber = value => Number(value).toLocaleString('vi-VN');
 
 export default function AdminCultivationAreas() {
   const session = useLedgerRequestScope('admin-areas');
@@ -87,8 +72,10 @@ export default function AdminCultivationAreas() {
   };
   const closeDetails = () => { session.begin('detail'); setSelectedArea(null); setAreaDetailsData(null); setDetailsError(''); setDetailsModalOpen(false); };
 
+  const detailsRef = useDialogFocus(detailsModalOpen, closeDetails);
+
   return (
-    <div className="p-6 max-w-7xl mx-auto space-y-6">
+    <div className="sm:p-6 max-w-7xl mx-auto space-y-6">
       {/* Header */}
       <div>
         <h1 className="text-2xl font-bold text-slate-800 flex items-center">
@@ -104,38 +91,39 @@ export default function AdminCultivationAreas() {
           <input
             type="text"
             placeholder="Tìm theo tên khu, vị trí, chủ sở hữu..."
+            aria-label="Tìm theo tên khu, vị trí, chủ sở hữu"
             className="w-full pl-10 pr-4 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
           />
           <Search className="absolute left-3 top-2.5 text-slate-400" size={20} />
-          <button type="submit" className="hidden">Search</button>
+          <button type="submit" className="hidden">Tìm</button>
         </form>
 
-        <div className="flex gap-4 w-full md:w-auto">
+        <div className="flex flex-wrap lg:flex-nowrap gap-3 w-full md:w-auto">
           <div className="flex items-center gap-2">
             <Filter size={18} className="text-slate-400" />
             <select
               className="border border-slate-200 rounded-lg py-2 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-white"
+              aria-label="Lọc theo cây trồng"
               value={filters.cropType}
               onChange={(e) => handleFilterChange('cropType', e.target.value)}
             >
               <option value="">Tất cả cây trồng</option>
-              {Object.entries(CROP_TYPE_LABELS).map(([key, label]) => (
-                <option key={key} value={key}>{label}</option>
+              {CROP_OPTIONS.map(option => (
+                <option key={option.value} value={option.value}>{option.label}</option>
               ))}
             </select>
           </div>
           <div className="flex items-center gap-2">
             <select
               className="border border-slate-200 rounded-lg py-2 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-white"
+              aria-label="Lọc theo trạng thái"
               value={filters.status}
               onChange={(e) => handleFilterChange('status', e.target.value)}
             >
               <option value="">Tất cả trạng thái</option>
-              <option value="active">Hoạt động</option>
-              <option value="paused">Tạm dừng</option>
-              <option value="archived">Lưu trữ</option>
+              {labelOptions(AREA_STATUS_LABELS).map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
             </select>
           </div>
         </div>
@@ -145,7 +133,7 @@ export default function AdminCultivationAreas() {
       {error && (
         <div className="bg-red-50 text-red-600 p-4 rounded-lg flex items-center">
           <AlertCircle className="mr-2" size={20} />
-          {error}<button type="button" onClick={() => { setLoading(true); void fetchAreas(); }}>Thử lại</button>
+          {error}<button type="button" onClick={() => { setLoading(true); void fetchAreas(); }} className="ml-3 shrink-0 px-3 min-h-[44px] rounded-lg border border-current font-semibold hover:bg-white/60">Thử lại</button>
         </div>
       )}
 
@@ -178,7 +166,7 @@ export default function AdminCultivationAreas() {
               ) : areas.length === 0 ? (
                 <tr>
                   <td colSpan="8" className="py-8 text-center text-slate-500">
-                    Không tìm thấy khu canh tác nào.
+                    {error ? 'Chưa tải được danh sách khu canh tác.' : 'Không tìm thấy khu canh tác nào.'}
                   </td>
                 </tr>
               ) : (
@@ -195,10 +183,10 @@ export default function AdminCultivationAreas() {
                       <div className="text-xs text-slate-500">{area.owner?.email || 'N/A'}</div>
                     </td>
                     <td className="py-3 px-4 text-slate-600">
-                      {CROP_TYPE_LABELS[area.cropType] || area.cropType}
+                      {cropCodeToLabel(area.cropType)}
                     </td>
                     <td className="py-3 px-4 text-slate-600">
-                      {area.areaSize} {area.areaUnit}
+                      {formatArea(area.areaSize, area.areaUnit)}
                     </td>
                     <td className="py-3 px-4 text-slate-600 truncate max-w-[150px]" title={area.location}>
                       {area.location}
@@ -214,7 +202,7 @@ export default function AdminCultivationAreas() {
                             ? 'bg-amber-50 text-amber-700 border-amber-200'
                             : 'bg-slate-100 text-slate-700 border-slate-200'
                       }`}>
-                        {STATUS_LABELS[area.status] || area.status}
+                        {AREA_STATUS_LABELS[area.status] || area.status}
                       </span>
                     </td>
                     <td className="py-3 px-4 text-center">
@@ -222,6 +210,7 @@ export default function AdminCultivationAreas() {
                         onClick={() => openDetails(area)}
                         className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
                         title="Xem chi tiết"
+                        aria-label={`Xem chi tiết ${area.name}`}
                       >
                         <Eye size={18} />
                       </button>
@@ -234,37 +223,42 @@ export default function AdminCultivationAreas() {
         </div>
         
         {/* Pagination */}
-        {!loading && pagination.totalPages > 0 && (
-          <div className="px-4 py-3 border-t border-slate-100 flex items-center justify-between">
+        {!loading && areas.length > 0 && (
+          <div className="px-4 py-3 border-t border-slate-100 flex flex-wrap gap-3 items-center justify-between">
             <div className="text-sm text-slate-500">
               Hiển thị <span className="font-medium">{(pagination.page - 1) * pagination.limit + 1}</span> đến <span className="font-medium">{Math.min(pagination.page * pagination.limit, pagination.total)}</span> trong tổng số <span className="font-medium">{pagination.total}</span> khu
             </div>
             <div className="flex gap-1">
               <button
                 onClick={() => handlePageChange(pagination.page - 1)}
+                aria-label="Trang trước"
                 disabled={pagination.page === 1}
                 className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <ChevronLeft size={18} />
               </button>
               
-              {[...Array(pagination.totalPages)].map((_, i) => (
-                <button
-                  key={i}
-                  onClick={() => handlePageChange(i + 1)}
-                  className={`w-8 h-8 rounded-lg text-sm font-medium transition-colors ${
-                    pagination.page === i + 1 
-                      ? 'bg-emerald-600 text-white' 
-                      : 'border border-slate-200 text-slate-600 hover:bg-slate-50'
-                  }`}
-                >
-                  {i + 1}
-                </button>
+              {visiblePages(pagination.page, pagination.totalPages).map((number, index, shown) => (
+                <Fragment key={number}>
+                  {index > 0 && number - shown[index - 1] > 1 && <span aria-hidden="true" className="w-4 leading-8 text-center text-slate-400">…</span>}
+                  <button
+                    onClick={() => handlePageChange(number)}
+                    aria-current={pagination.page === number ? 'page' : undefined}
+                    className={`min-w-8 h-8 px-1.5 rounded-lg text-sm font-medium transition-colors ${
+                      pagination.page === number
+                        ? 'bg-emerald-600 text-white'
+                        : 'border border-slate-200 text-slate-600 hover:bg-slate-50'
+                    }`}
+                  >
+                    {number}
+                  </button>
+                </Fragment>
               ))}
 
               <button
                 onClick={() => handlePageChange(pagination.page + 1)}
-                disabled={pagination.page === pagination.totalPages}
+                aria-label="Trang sau"
+                disabled={pagination.page >= pagination.totalPages}
                 className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <ChevronRight size={18} />
@@ -277,11 +271,12 @@ export default function AdminCultivationAreas() {
       {/* Details Modal */}
       {detailsModalOpen && (
         <div className="fixed inset-0 bg-slate-900/50 flex items-center justify-center z-50 p-4 backdrop-blur-sm">
-          <div className="bg-white rounded-2xl w-full max-w-3xl max-h-[90vh] flex flex-col shadow-xl">
+          <div ref={detailsRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Chi tiết khu canh tác" className="bg-white rounded-2xl w-full max-w-3xl max-h-[90vh] flex flex-col shadow-xl">
             <div className="flex items-center justify-between p-5 border-b border-slate-100 shrink-0">
               <h2 className="text-lg font-bold text-slate-800">Chi tiết khu canh tác</h2>
               <button 
                 onClick={closeDetails}
+                aria-label="Đóng chi tiết"
                 className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-lg transition-colors"
               >
                 <X size={20} />
@@ -293,7 +288,7 @@ export default function AdminCultivationAreas() {
                 <div className="flex justify-center items-center h-40">
                   <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-emerald-500"></div>
                 </div>
-              ) : detailsError ? (<div role="alert">{detailsError}<button type="button" onClick={() => openDetails(selectedArea)}>Thử lại</button></div>) : areaDetailsData ? (
+              ) : detailsError ? (<div role="alert">{detailsError}<button type="button" onClick={() => openDetails(selectedArea)} className="ml-3 shrink-0 px-3 min-h-[44px] rounded-lg border border-current font-semibold hover:bg-white/60">Thử lại</button></div>) : areaDetailsData ? (
                 <div className="space-y-6">
                   {/* Basic Info */}
                   <div className="bg-slate-50 rounded-xl p-5 border border-slate-100">
@@ -310,11 +305,11 @@ export default function AdminCultivationAreas() {
                       </div>
                       <div>
                         <p className="text-xs text-slate-500 mb-1">Loại cây trồng</p>
-                        <p className="font-medium text-slate-800">{CROP_TYPE_LABELS[areaDetailsData.cropType] || areaDetailsData.cropType}</p>
+                        <p className="font-medium text-slate-800">{cropCodeToLabel(areaDetailsData.cropType)}</p>
                       </div>
                       <div>
                         <p className="text-xs text-slate-500 mb-1">Diện tích</p>
-                        <p className="font-medium text-slate-800">{areaDetailsData.areaSize} {areaDetailsData.areaUnit} ({areaDetailsData.areaSizeM2} m²)</p>
+                        <p className="font-medium text-slate-800">{formatArea(areaDetailsData.areaSize, areaDetailsData.areaUnit)}{areaDetailsData.areaUnit === 'ha' && ` (${formatArea(areaDetailsData.areaSizeM2)})`}</p>
                       </div>
                       <div className="md:col-span-2">
                         <p className="text-xs text-slate-500 mb-1">Vị trí</p>
@@ -333,7 +328,7 @@ export default function AdminCultivationAreas() {
                               ? 'bg-amber-50 text-amber-700 border-amber-200'
                               : 'bg-slate-100 text-slate-700 border-slate-200'
                         }`}>
-                          {STATUS_LABELS[areaDetailsData.status] || areaDetailsData.status}
+                          {AREA_STATUS_LABELS[areaDetailsData.status] || areaDetailsData.status}
                         </span>
                       </div>
                       {areaDetailsData.description && (
@@ -352,15 +347,15 @@ export default function AdminCultivationAreas() {
                       <div className="space-y-3">
                         <div>
                           <p className="text-xs text-slate-500">Nguồn nước</p>
-                          <p className="font-medium text-slate-800">{areaDetailsData.waterSource || 'Chưa cung cấp'}</p>
+                          <p className="font-medium text-slate-800">{WATER_SOURCE_LABELS[areaDetailsData.waterSource] || areaDetailsData.waterSource || 'Chưa cung cấp'}</p>
                         </div>
                         <div>
                           <p className="text-xs text-slate-500">Phương pháp canh tác</p>
-                          <p className="font-medium text-slate-800">{areaDetailsData.farmingMethod || 'Chưa cung cấp'}</p>
+                          <p className="font-medium text-slate-800">{FARMING_METHOD_LABELS[areaDetailsData.farmingMethod] || areaDetailsData.farmingMethod || 'Chưa cung cấp'}</p>
                         </div>
                         <div>
                           <p className="text-xs text-slate-500">Số lượng cây</p>
-                          <p className="font-medium text-slate-800">{areaDetailsData.plantCount ? `${areaDetailsData.plantCount} cây` : 'Chưa cung cấp'}</p>
+                          <p className="font-medium text-slate-800">{areaDetailsData.plantCount ? `${vnNumber(areaDetailsData.plantCount)} cây` : 'Chưa cung cấp'}</p>
                         </div>
                       </div>
                     </div>
@@ -403,11 +398,11 @@ export default function AdminCultivationAreas() {
                         </div>
                         <div className="bg-purple-50 rounded-lg p-3 text-center border border-purple-100">
                           <p className="text-xs text-purple-600 font-medium mb-1">Tổng doanh thu</p>
-                          <p className="text-xl font-bold text-purple-700">{new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(areaDetailsData.stats.totalRevenue)}</p>
+                          <p className={`${longNumberClass(formatMoney(areaDetailsData.stats.totalRevenue), 'text-lg')} font-bold text-purple-700 [overflow-wrap:anywhere]`}>{formatMoney(areaDetailsData.stats.totalRevenue)}</p>
                         </div>
                         <div className="bg-red-50 rounded-lg p-3 text-center border border-red-100">
                           <p className="text-xs text-red-600 font-medium mb-1">Tổng chi phí ({areaDetailsData.stats.totalExpenseCount})</p>
-                          <p className="text-xl font-bold text-red-700">{new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(areaDetailsData.stats.totalExpenseAmount)}</p>
+                          <p className={`${longNumberClass(formatMoney(areaDetailsData.stats.totalExpenseAmount), 'text-lg')} font-bold text-red-700 [overflow-wrap:anywhere]`}>{formatMoney(areaDetailsData.stats.totalExpenseAmount)}</p>
                         </div>
                       </div>
 
@@ -417,7 +412,7 @@ export default function AdminCultivationAreas() {
                           <div className="flex flex-wrap gap-2">
                             {areaDetailsData.stats.yieldsByUnit.map((y, idx) => (
                               <span key={idx} className="px-3 py-1 bg-slate-100 text-slate-700 rounded-full text-sm font-semibold">
-                                {y.total} {y.unit}
+                                {vnNumber(y.total)} {HARVEST_UNIT_LABELS[y.unit] || y.unit}
                               </span>
                             ))}
                           </div>

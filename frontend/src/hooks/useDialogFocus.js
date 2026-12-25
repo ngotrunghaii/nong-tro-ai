@@ -1,7 +1,16 @@
 import { useEffect, useRef } from 'react';
 
-export default function useDialogFocus(isOpen) {
+/** Keeps the keyboard inside an open dialog. `onEscape`, when given, is called for the Escape key. */
+export default function useDialogFocus(isOpen, onEscape) {
   const dialogRef = useRef(null);
+  const escapeRef = useRef(onEscape);
+  useEffect(() => { escapeRef.current = onEscape; });
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKey = event => { if (event.key === 'Escape') escapeRef.current?.(); };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [isOpen]);
   useEffect(() => {
     if (!isOpen || !dialogRef.current) return;
     const dialog = dialogRef.current;

@@ -1,5 +1,5 @@
 'use strict';
-const s=require('../independent-codex/session.cjs'),h=require('./ledger-browser.cjs').helpers,{expect}=s.qr('@playwright/test'),crypto=require('node:crypto'),{request}=require('./draft-idempotency.cjs');
+const s=require('../independent-codex/session.cjs'),h=require('./ledger-browser.cjs').helpers,{expect}=s.qr('@playwright/test'),crypto=require('node:crypto'),{request,capTimeout}=require('./draft-idempotency.cjs');
 async function imageBody(flow){
  if(flow!=='farming-logs')return {...s.ledgerBodies[flow]};
  const bytes=await s.br('sharp')({create:{width:2,height:2,channels:3,background:'#227722'}}).png().toBuffer(),fd=new FormData();
@@ -96,7 +96,7 @@ module.exports=async({page,records,finish,types,id,titleInput,run})=>{
   const f=await s.ledgerFixture(),ag=s.latch(),as=s.latch(),bg=s.latch(),bs=s.latch(),cg=s.latch(),cs=s.latch(),p=await page(f,flow,{plans:[{gate:ag,seen:as},{gate:bg,seen:bs},{gate:cg,seen:cs}]}),uploadStart=s.cloudinaryUploadCalls.length;
   try{const d=await h.fill(p,f,flow,'AREA-ABA-DRAFT');
    if(flow==='farming-logs'){const bytes=await s.br('sharp')({create:{width:2,height:2,channels:3,background:'#227722'}}).png().toBuffer();await p.page.locator('#farminglog-images').setInputFiles({name:'area-aba.png',mimeType:'image/png',buffer:bytes});}
-   await p.page.locator(d.button).click();await s.waitGate(as);
+   await capTimeout(p,10000);await p.page.locator(d.button).click();await s.waitGate(as);
    await p.page.locator(d.form+' select').first().selectOption(String(f.areaB._id));await expect(p.page.locator(d.button)).toBeEnabled();await p.page.locator(d.button).click();await s.waitGate(bs);
    s.assert.equal(p.ledger.filter(x=>x.method==='POST').at(-1).status,201);
    await p.page.locator(d.form+' select').first().selectOption(String(f.area._id));await expect(p.page.locator(d.button)).toBeEnabled();await p.page.locator(d.button).click();await s.waitGate(cs);

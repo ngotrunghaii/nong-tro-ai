@@ -95,7 +95,7 @@ class IntegrationNetworkManager {
         return route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify({ success: true, data: { summary: {}, activities: [] } }),
+          body: JSON.stringify({ success: true, data: { stats: { totalAreas: 0, totalCost: 0, totalHarvest: 0, totalHarvestQuantity: 0, harvestQuantities: [], estimatedProfit: 0 }, summary: {}, activities: [] } }),
         });
       }
 

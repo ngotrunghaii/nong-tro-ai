@@ -2,8 +2,10 @@ import express from 'express';
 import { registerUser, loginUser, getUserProfile, updateUserProfile, changePassword, forgotPassword, resetPassword, forgotPasswordPhone, resetPasswordPhone } from '../controllers/authController.js';
 import { googleLogin, linkGoogleAccount } from '../controllers/googleAuthController.js';
 import { protect } from '../middleware/authMiddleware.js';
+import { googleLinkLimits, loginLimits, registerLimits } from '../middleware/authLimits.js';
 import rateLimit from 'express-rate-limit';
 import multer from 'multer';
+import { limitImageUploads } from '../middlewares/imageUploadLimit.js';
 import { MAX_AVATAR_BYTES, AVATAR_SIZE_MESSAGE } from '../utils/profileAvatar.js';
 
 const router = express.Router();
@@ -15,7 +17,7 @@ const profileUpload = multer({
   limits: {
   fieldNameSize: 100, fieldNestingDepth: 8, fieldArrayIndexLimit: 1000,
     fileSize: MAX_AVATAR_BYTES + 1, // Multer flags the stream at >= limit; allow the inclusive 5 MiB boundary.
-    files: 1,
+    files: 1, fields: 10, fieldSize: 16 * 1024,
   },
   fileFilter: (req, file, cb) => {
     if (!allowedMimes.includes(file.mimetype)) {
@@ -67,24 +69,18 @@ const authLimiter = rateLimit({
   message: { success: false, message: 'Bạn đã thực hiện quá nhiều yêu cầu, vui lòng thử lại sau.' },
 });
 
-const loginLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 10, // Limit each IP to 10 requests per windowMs
-  message: { success: false, message: 'Bạn đã thử đăng nhập quá nhiều lần, vui lòng thử lại sau.' },
-});
-
 const googleLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
   max: 30, // Rural households often share one public IP
   message: { success: false, message: 'Bạn đã thử đăng nhập Google quá nhiều lần, vui lòng thử lại sau.' },
 });
 
-router.post('/register', registerUser);
-router.post('/login', loginLimiter, loginUser);
+router.post('/register', registerLimits, registerUser);
+router.post('/login', loginLimits, loginUser);
 router.post('/google', googleLimiter, googleLogin);
-router.post('/google/link', loginLimiter, linkGoogleAccount); // shares the password-attempt limit
+router.post('/google/link', googleLinkLimits, linkGoogleAccount); // shares the password-attempt limits
 router.get('/me', protect, getUserProfile);
-router.patch('/profile', protect, handleProfileUpload, updateUserProfile);
+router.patch('/profile', protect, limitImageUploads(1), handleProfileUpload, updateUserProfile);
 router.patch('/change-password', protect, authLimiter, changePassword);
 router.post('/forgot-password', authLimiter, forgotPassword);
 router.post('/reset-password/:token', authLimiter, resetPassword);

@@ -15,7 +15,7 @@ const finish=h.finish;h.finish=async p=>{
 // Unsupported features are NOT RUN even when absence observations execute successfully.
 // Contract: docs/qa/codex/registration-fix/KET_QUA_SUA_DANG_KY.md:104.
 // Observation failures remain FAIL/BLOCKED; never turn an environmental or assertion failure into NOT RUN.
-const featureAbsent=new Set(['API-CONFIRM-UNSUPPORTED','API-RATE-OBSERVE']);
+const featureAbsent=new Set(['API-CONFIRM-UNSUPPORTED']);
 const originalCaseRun=s.caseRun;
 s.caseRun=async(id,...args)=>{
  await originalCaseRun(id,...args);

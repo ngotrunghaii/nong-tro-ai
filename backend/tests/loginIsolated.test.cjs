@@ -26,7 +26,12 @@ const safeProcess = {
 // --------------------------------------------------------------------------
 // SUITE 1: BUG-LOGIN-01 Verification — Rate Limiting on Actual authRoutes.js
 // --------------------------------------------------------------------------
-function loadActualAuthRoutes(mocks) {
+// The real limits with empty counters: each query string gives a new module instance.
+let limitsInstance = 0;
+const freshLimits = () => import(`../src/middleware/authLimits.js?isolated=${++limitsInstance}`);
+const rejectPassword = (res) => res.status(401).json({ success: false });
+
+async function loadActualAuthRoutes(mocks) {
   // Strip import statements and export default, keeping router logic intact
   const isolated = authRoutesSource
     .replace(/^import\b[\s\S]*?;\r?\n/gm, '')
@@ -41,25 +46,27 @@ function loadActualAuthRoutes(mocks) {
     multer: mockMulter,
     MAX_AVATAR_BYTES: 5 * 1024 * 1024,
     AVATAR_SIZE_MESSAGE: 'Avatar too large',
+    limitImageUploads: () => (req, res, next) => next(),
     googleLogin: (req, res) => res.json({}),
     linkGoogleAccount: (req, res) => res.json({}),
+    ...(await freshLimits()),
     ...mocks,
     console: { log() {}, warn() {}, error() {} },
     process: safeProcess,
   };
 
-  const script = `${isolated}\n;({ router, loginLimiter, authLimiter });`;
+  const script = `${isolated}\n;({ router, authLimiter });`;
   return vm.runInNewContext(script, context);
 }
 
-test('BUG-LOGIN-01: Requests trong hạn mức (1-10) đi tới controller đăng nhập', async () => {
+test('BUG-11: 20 lần đăng nhập đúng liên tiếp đều đi tới controller', async () => {
   let loginCalls = 0;
   const mockLoginUser = (req, res) => {
     loginCalls++;
     res.status(200).json({ success: true });
   };
 
-  const { router } = loadActualAuthRoutes({
+  const { router } = await loadActualAuthRoutes({
     registerUser: (req, res) => res.json({}),
     loginUser: mockLoginUser,
     getUserProfile: (req, res) => res.json({}),
@@ -80,7 +87,7 @@ test('BUG-LOGIN-01: Requests trong hạn mức (1-10) đi tới controller đăn
   const port = server.address().port;
 
   try {
-    for (let i = 1; i <= 10; i++) {
+    for (let i = 1; i <= 20; i++) {
       const res = await fetch(`http://127.0.0.1:${port}/api/auth/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -88,20 +95,20 @@ test('BUG-LOGIN-01: Requests trong hạn mức (1-10) đi tới controller đăn
       });
       assert.equal(res.status, 200, `Request ${i} should be allowed (status 200)`);
     }
-    assert.equal(loginCalls, 10, 'Controller loginUser must have been called exactly 10 times');
+    assert.equal(loginCalls, 20, 'Controller loginUser must be called for every successful login');
   } finally {
     server.close();
   }
 });
 
-test('BUG-LOGIN-01: Request vượt hạn mức (thứ 11) bị chặn với HTTP 429 và controller KHÔNG được gọi', async () => {
+test('BUG-LOGIN-01: Lần sai mật khẩu thứ 11 bị chặn với HTTP 429 và controller KHÔNG được gọi', async () => {
   let loginCalls = 0;
   const mockLoginUser = (req, res) => {
     loginCalls++;
-    res.status(200).json({ success: true });
+    rejectPassword(res);
   };
 
-  const { router } = loadActualAuthRoutes({
+  const { router } = await loadActualAuthRoutes({
     registerUser: (req, res) => res.json({}),
     loginUser: mockLoginUser,
     getUserProfile: (req, res) => res.json({}),
@@ -141,7 +148,8 @@ test('BUG-LOGIN-01: Request vượt hạn mức (thứ 11) bị chặn với HTT
     const data = await res11.json();
     assert.equal(res11.status, 429, 'Request 11 must return HTTP 429 Too Many Requests');
     assert.equal(data.success, false);
-    assert.equal(data.message, 'Bạn đã thử đăng nhập quá nhiều lần, vui lòng thử lại sau.');
+    assert.equal(data.message, 'Bạn đã thử đăng nhập quá nhiều lần, vui lòng thử lại sau 15 phút.');
+    assert.ok(Number(res11.headers.get('retry-after')) > 0);
     assert.equal(loginCalls, 10, 'loginUser must NOT be called on blocked request 11');
   } finally {
     server.close();
@@ -150,9 +158,9 @@ test('BUG-LOGIN-01: Request vượt hạn mức (thứ 11) bị chặn với HTT
 
 test('BUG-LOGIN-01: Limiter của đăng nhập độc lập với route forgot-password (hạn mức riêng)', async () => {
   let forgotCalls = 0;
-  const { router } = loadActualAuthRoutes({
+  const { router } = await loadActualAuthRoutes({
     registerUser: (req, res) => res.json({}),
-    loginUser: (req, res) => res.status(200).json({ success: true }),
+    loginUser: (req, res) => rejectPassword(res),
     getUserProfile: (req, res) => res.json({}),
     updateUserProfile: (req, res) => res.json({}),
     changePassword: (req, res) => res.json({}),
@@ -203,9 +211,9 @@ test('BUG-LOGIN-01: Limiter của đăng nhập độc lập với route forgot-
 
 test('BUG-LOGIN-01: Cửa sổ hạn mức đăng nhập được reset an toàn không cần chờ 15 phút', async () => {
   let loginCalls = 0;
-  const { router, loginLimiter } = loadActualAuthRoutes({
+  const { router } = await loadActualAuthRoutes({
     registerUser: (req, res) => res.json({}),
-    loginUser: (req, res) => { loginCalls++; res.status(200).json({ success: true }); },
+    loginUser: (req, res) => { loginCalls++; if (loginCalls <= 10) return rejectPassword(res); res.status(200).json({ success: true }); },
     getUserProfile: (req, res) => res.json({}),
     updateUserProfile: (req, res) => res.json({}),
     changePassword: (req, res) => res.json({}),
@@ -222,6 +230,7 @@ test('BUG-LOGIN-01: Cửa sổ hạn mức đăng nhập được reset an toàn
 
   const server = app.listen(0);
   const port = server.address().port;
+  const realNow = Date.now;
 
   try {
     // 10 requests allowed
@@ -241,12 +250,8 @@ test('BUG-LOGIN-01: Cửa sổ hạn mức đăng nhập được reset an toàn
     });
     assert.equal(resBlocked.status, 429);
 
-    // Safely reset the rate limit key without waiting 15 minutes
-    if (typeof loginLimiter.resetKey === 'function') {
-      loginLimiter.resetKey('127.0.0.1');
-      loginLimiter.resetKey('::ffff:127.0.0.1');
-      loginLimiter.resetKey('::1');
-    }
+    // Move the clock past the window without waiting 15 minutes
+    Date.now = () => realNow() + 15 * 60 * 1000 + 1000;
 
     // After reset, immediate request must succeed with 200
     const resAfterReset = await fetch(`http://127.0.0.1:${port}/api/auth/login`, {
@@ -254,8 +259,9 @@ test('BUG-LOGIN-01: Cửa sổ hạn mức đăng nhập được reset an toàn
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email: 'test@example.com', password: '123' })
     });
-    assert.equal(resAfterReset.status, 200, 'Request after resetKey must succeed immediately without waiting 15 minutes');
+    assert.equal(resAfterReset.status, 200, 'Request after the window must succeed');
   } finally {
+    Date.now = realNow;
     server.close();
   }
 });
@@ -454,8 +460,10 @@ test('Hồi quy: Sai mật khẩu (HTTP 401)', async () => {
 });
 
 test('Hồi quy: Email không tồn tại (HTTP 401)', async () => {
+  let comparisons = 0;
+  class User { static async findOne() { return null; } async matchPassword() { comparisons++; return false; } }
   const loginUser = loadLoginUser({
-    User: { findOne: async () => null },
+    User,
     generateToken: () => 'tok',
     successResponse: (res, msg, data) => res.status(200).json({ success: true, message: msg, data }),
     errorResponse: (res, msg, errors = [], code = 400) => res.status(code).json({ success: false, message: msg, errors })
@@ -464,6 +472,8 @@ test('Hồi quy: Email không tồn tại (HTTP 401)', async () => {
   const res = createMockRes();
   await loginUser({ body: { email: 'nonexistent@example.com', password: '123' } }, res, () => {});
   assert.equal(res.statusCode, 401);
+  assert.equal(res.body.message, LOGIN_REJECTED);
+  assert.equal(comparisons, 1, 'Phải so mật khẩu như tài khoản có thật để không lộ email qua thời gian phản hồi');
 });
 
 test('Hồi quy: Thiếu trường email/mật khẩu (HTTP 400)', async () => {
@@ -481,12 +491,13 @@ test('Hồi quy: Thiếu trường email/mật khẩu (HTTP 400)', async () => {
 
 // APP-04: a locked account gets the same public response as a wrong password (docs/qa/codex/APP04_DANG_NHAP.md).
 test('Hồi quy: Tài khoản bị khóa isActive = false (HTTP 401 thống nhất)', async () => {
+  let comparisons = 0;
   const mockUser = {
     _id: 'user_locked',
     email: 'locked@example.com',
     role: 'farmer',
     isActive: false,
-    matchPassword: async () => true
+    matchPassword: async () => { comparisons++; return true; }
   };
 
   const loginUser = loadLoginUser({
@@ -500,6 +511,7 @@ test('Hồi quy: Tài khoản bị khóa isActive = false (HTTP 401 thống nh�
   await loginUser({ body: { email: 'locked@example.com', password: '123' } }, res, () => {});
   assert.equal(res.statusCode, 401);
   assert.equal(res.body.message, LOGIN_REJECTED);
+  assert.equal(comparisons, 1);
 });
 
 test('Hồi quy: Lỗi 500 hoặc mất mạng trong authService', async () => {

@@ -1,12 +1,18 @@
 import DraftSubmissionStatus from '../ui/DraftSubmissionStatus';
 import { useLedgerRequestScope } from '../../hooks/useLedgerRequestScope';
+import { useAreaSeasons } from '../../hooks/useAreaSeasons';
+import { seasonOptions } from '../../utils/seasonOptions';
+import SearchSelect from '../ui/SearchSelect';
 import DateInput from '../ui/DateInput';
 import { todayDateOnly } from '../../utils/dateInput';
 import { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
 import useDialogFocus from '../../hooks/useDialogFocus';
 import { X, Wheat, AlertCircle, Loader2, WifiOff, Save, RefreshCw } from 'lucide-react';
 import apiClient from '../../services/apiClient';
+import useScrollToMessage from '../../hooks/useScrollToMessage';
 import { useNetworkStatus } from '../../hooks/useNetworkStatus';
+import RecordConflictNotice from '../ui/RecordConflictNotice';
+import { isRecordConflict, isUnconfirmedSave, reconcileSave, reloadErrorMessage, UNCONFIRMED_CREATE_MESSAGE } from '../../utils/recordConflict';
 import { useDraft } from '../../hooks/useDraft';
 import MoneyInput from '../ui/MoneyInput';
 import { parseMoneyInput } from '../../utils/moneyInputValidation';
@@ -61,6 +67,21 @@ const fmtVND = (n) => {
   return num.toLocaleString('vi-VN') + ' đ';
 };
 
+const harvestToForm = (harvest, defaultAreaId) => ({
+  cultivationAreaId: String(harvest.cultivationArea || defaultAreaId || ''),
+  seasonId: harvest.season?._id || harvest.season?.id || (typeof harvest.season === 'string' ? harvest.season : ''),
+  title: harvest.title || '',
+  harvestDate: harvest.harvestDate ? harvest.harvestDate.substring(0, 10) : todayStr(),
+  quantity: harvest.quantity ?? '',
+  unit: harvest.unit || 'kg',
+  unitPrice: harvest.unitPrice !== undefined ? harvest.unitPrice : '',
+  buyer: harvest.buyer || '',
+  quality: harvest.quality || 'good',
+  paymentStatus: harvest.paymentStatus || 'paid',
+  note: harvest.note || '',
+  version: harvest.version ?? 0,
+});
+
 // ─── Component ────────────────────────────────────────────────────────────────
 
 /**
@@ -76,17 +97,19 @@ const fmtVND = (n) => {
 export default function HarvestFormModal({ isOpen, onClose, areas, defaultAreaId, onSuccess, editingHarvest }) {
   const dialogRef = useDialogFocus(isOpen);
   const [form, setForm] = useState({ ...INITIAL_FORM, cultivationAreaId: defaultAreaId || '' });
-  const [seasons, setSeasons] = useState([]);
   const [errors, setErrors] = useState({});
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState(null);
+  const errorRef = useScrollToMessage(saveError);
   const [submissionRecovery, setSubmissionRecovery] = useState(null);
+  const [conflict, setConflict] = useState(null);
   const [successMsg, setSuccessMsg] = useState('');
   const isOnline = useNetworkStatus();
   const scope = useLedgerRequestScope([isOpen, defaultAreaId, editingHarvest?.id || editingHarvest?._id || 'new', form.cultivationAreaId].join('|'));
   const [submitScope, setSubmitScope] = useState(scope.key);
   if (submitScope !== scope.key) {
     setSubmitScope(scope.key);
+    setConflict(null);
     setSubmissionRecovery(null);
     setIsSaving(false);
     setSaveError(null);
@@ -94,27 +117,9 @@ export default function HarvestFormModal({ isOpen, onClose, areas, defaultAreaId
   }
 
 
-  // Fetch seasons for current area
-  useEffect(() => {
-    let active = true;
-    const request = scope.begin('seasons');
-    const fetchAreaSeasons = async () => {
-      if (!form.cultivationAreaId) {
-        if (active && scope.current(request)) setSeasons([]);
-        return;
-      }
-      try {
-        const res = await apiClient.get(`/cultivation-areas/${form.cultivationAreaId}/seasons`);
-        if (active && scope.current(request)) setSeasons(res.data?.data?.items || []);
-      } catch {
-        if (active && scope.current(request)) setSeasons([]);
-      }
-    };
-    if (isOpen) {
-      fetchAreaSeasons();
-    }
-    return () => { active = false; };
-  }, [form.cultivationAreaId, isOpen, scope]);
+  // Every season of the current area, plus the one already saved with the record
+  const { status: seasonStatus, seasons, reload: reloadSeasons } = useAreaSeasons(form.cultivationAreaId, isOpen);
+  const seasonChoices = seasonOptions(seasons, form.seasonId, editingHarvest?.season, seasonStatus === 'ready');
 
   // Draft integration
   const { draftStatus, hasUnsyncedDraft, draftData, canAutosave, retryLoadDraft, markDraftDirty, getSubmissionKey, saveDraft, saveDraftDebounced, flushDraft, deleteDraft, isDraftReady } = useDraft('HARVEST', 'HARVEST_FORM');
@@ -147,27 +152,13 @@ export default function HarvestFormModal({ isOpen, onClose, areas, defaultAreaId
     if (!isOpen) { hasUserEditedRef.current = false; return; }
     {
       if (editingHarvest) {
-
-        let price = editingHarvest.unitPrice !== undefined ? editingHarvest.unitPrice : '';
-
-        setForm({
-          cultivationAreaId: String(editingHarvest.cultivationArea || defaultAreaId || ''),
-          seasonId: editingHarvest.season?._id || editingHarvest.season?.id || (typeof editingHarvest.season === 'string' ? editingHarvest.season : ''),
-          title: editingHarvest.title || '',
-          harvestDate: editingHarvest.harvestDate ? editingHarvest.harvestDate.substring(0, 10) : todayStr(),
-          quantity: editingHarvest.quantity ?? '',
-          unit: editingHarvest.unit || 'kg',
-          unitPrice: price,
-          buyer: editingHarvest.buyer || '',
-          quality: editingHarvest.quality || 'good',
-          paymentStatus: editingHarvest.paymentStatus || 'paid',
-          note: editingHarvest.note || '',
-        });
+        setForm(harvestToForm(editingHarvest, defaultAreaId));
       } else if (!hasUserEditedRef.current) {
         setForm({ ...INITIAL_FORM, cultivationAreaId: defaultAreaId || '' });
       }
       setErrors({});
       setSaveError(null);
+      setConflict(null);
       setSuccessMsg('');
 
     }
@@ -227,13 +218,11 @@ export default function HarvestFormModal({ isOpen, onClose, areas, defaultAreaId
     setShowDraftPrompt(false);
   };
 
+  // The form never holds draft content before "Khôi phục", so whatever is in it was typed by the user.
+  // Hide the prompt at once: autosave then covers new input while the old draft is being deleted.
   const handleDiscardDraft = async () => {
-    const ticket = scope.begin('discard');
-    const removed = await deleteDraft();
-    if (!removed || !scope.current(ticket)) return;
     setDraftPromptDismissed(true); setShowDraftPrompt(false);
-    hasUserEditedRef.current = false;
-    setForm({ ...INITIAL_FORM, cultivationAreaId: defaultAreaId || '' });
+    if (!await deleteDraft()) setDraftPromptDismissed(false);
   };
 
   // ── Validate ─────────────────────────────────────────────────────────────
@@ -258,9 +247,11 @@ export default function HarvestFormModal({ isOpen, onClose, areas, defaultAreaId
     if (!attempt) return;
     const isCurrent = () => scope.current(attempt);
     let sentSubmission = null;
+    let saved;
     setSubmissionRecovery(null);
     let succeeded = false;
     setSaveError(null);
+    setConflict(null);
 
     const errs = validate();
     if (Object.keys(errs).length > 0) { setErrors(errs); scope.release(attempt); return; }
@@ -276,7 +267,7 @@ export default function HarvestFormModal({ isOpen, onClose, areas, defaultAreaId
 
     if (!isOnline && isEditMode) {
       setSaveError('Không thể cập nhật thu hoạch khi ngoại tuyến.');
-      return;
+      scope.release(attempt); return;
     }
 
     setIsSaving(true);
@@ -301,11 +292,12 @@ export default function HarvestFormModal({ isOpen, onClose, areas, defaultAreaId
 
       if (editingHarvest) {
         const harvestId = editingHarvest.id || editingHarvest._id;
-        await apiClient.put(
+        const response = await apiClient.put(
           `/cultivation-areas/${form.cultivationAreaId}/harvests/${harvestId}`,
-          body
+          { ...body, version: form.version }
         );
         if (!isCurrent()) return;
+        saved = response.data?.data;
         setSuccessMsg('Cập nhật thu hoạch thành công.');
       } else {
         await apiClient.post(
@@ -324,17 +316,47 @@ export default function HarvestFormModal({ isOpen, onClose, areas, defaultAreaId
         if (!isCurrent()) return;
         setSuccessMsg('');
         onClose();
-        onSuccess();
+        onSuccess(saved);
       }, 700);
     } catch (err) {
       if (!isCurrent()) return;
       if (sentSubmission) setSubmissionRecovery(sentSubmission);
+      const unconfirmed = isUnconfirmedSave(err);
+      if (isEditMode && (unconfirmed || isRecordConflict(err))) { setConflict({ state: 'conflict', unconfirmed }); return; }
       console.error('Lỗi khi lưu thu hoạch:', err);
       setSaveError(
-        err.response?.data?.message || 'Lưu thu hoạch thất bại. Vui lòng thử lại.'
+        unconfirmed ? UNCONFIRMED_CREATE_MESSAGE : err.response?.data?.message || 'Lưu thu hoạch thất bại. Vui lòng thử lại.'
       );
     } finally {
       if (isCurrent() && !succeeded) { scope.release(attempt); setIsSaving(false); }
+    }
+  };
+
+  // Replace the edited content with the server copy, only when the user asks for it.
+  const handleReloadLatest = async () => {
+    const ticket = scope.claim('submit');
+    if (!ticket) return;
+    const unconfirmed = Boolean(conflict?.unconfirmed);
+    setConflict({ state: 'reloading', unconfirmed });
+    try {
+      const id = editingHarvest.id || editingHarvest._id;
+      const response = await apiClient.get(`/cultivation-areas/${editingHarvest.cultivationArea || defaultAreaId}/harvests/${id}`);
+      if (!scope.current(ticket)) return;
+      const latest = response.data?.data;
+      if (!latest || String(latest.id) !== String(id)) throw new Error('Invalid harvests response');
+      const latestForm = harvestToForm(latest, defaultAreaId);
+      if (unconfirmed) {
+        const result = reconcileSave({ ...form, quantity: parsedQuantity.value, unitPrice: dbUnitPrice }, latestForm);
+        if (result === 'saved') { onClose(); onSuccess(latest); } else setConflict({ state: result });
+        return;
+      }
+      setForm(latestForm);
+      setErrors({});
+      setConflict({ state: 'reloaded' });
+    } catch (err) {
+      if (scope.current(ticket)) setConflict({ state: 'conflict', unconfirmed, error: reloadErrorMessage(err) });
+    } finally {
+      scope.release(ticket);
     }
   };
 
@@ -385,8 +407,10 @@ export default function HarvestFormModal({ isOpen, onClose, areas, defaultAreaId
           {/* Error banner */}
           {submissionRecovery && <DraftSubmissionStatus key={scope.key + submissionRecovery.submissionKey} {...submissionRecovery} flow='harvests' />}
 
+          <RecordConflictNotice conflict={conflict} onReload={handleReloadLatest} />
+
           {saveError && (
-            <div className="flex items-start gap-2 bg-red-50 text-red-600 border border-red-200 rounded-xl px-4 py-3 text-sm">
+            <div ref={errorRef} role="alert" className="flex items-start gap-2 bg-red-50 text-red-600 border border-red-200 rounded-xl px-4 py-3 text-sm">
               <AlertCircle size={16} className="mt-0.5 shrink-0" />
               <span>{saveError}</span>
             </div>
@@ -468,24 +492,23 @@ export default function HarvestFormModal({ isOpen, onClose, areas, defaultAreaId
           </div>
 
           {/* ── Mùa vụ canh tác ─────────────────────────────────────────── */}
-          {form.cultivationAreaId && seasons.length > 0 && (
+          {form.cultivationAreaId && (seasonStatus !== 'ready' || seasonChoices.length > 0) && (
             <div>
               <label className="block text-sm font-bold text-slate-700 mb-1.5">
                 Mùa vụ canh tác <span className="text-xs font-normal text-slate-500">(Tùy chọn)</span>
               </label>
-              <select
+              <SearchSelect
+                key={form.cultivationAreaId}
                 value={form.seasonId || ''}
                 onChange={set('seasonId')}
+                options={seasonChoices}
+                emptyLabel="-- Thu hoạch chung / Không theo mùa vụ --"
+                noun="mùa vụ"
+                status={seasonStatus}
+                onRetry={reloadSeasons}
                 className={fieldCls()}
                 disabled={isSaving}
-              >
-                <option value="">-- Thu hoạch chung / Không theo mùa vụ --</option>
-                {seasons.map((s) => (
-                  <option key={s.id || s._id} value={s.id || s._id}>
-                    {s.name} ({s.status === 'active' ? 'Đang thực hiện' : s.status === 'planned' ? 'Kế hoạch' : 'Hoàn thành'})
-                  </option>
-                ))}
-              </select>
+              />
             </div>
           )}
 
@@ -688,7 +711,7 @@ export default function HarvestFormModal({ isOpen, onClose, areas, defaultAreaId
           <button
             type="submit"
             form="harvest-form"
-            disabled={isSaving || !isOnline}
+            disabled={isSaving || conflict?.state === 'reloading' || !isOnline}
             className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition-colors disabled:opacity-60 shadow-sm"
           >
             {isSaving ? (

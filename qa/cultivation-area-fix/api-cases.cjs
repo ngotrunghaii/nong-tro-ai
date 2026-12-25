@@ -12,6 +12,8 @@ const form = (fields, withImage = false) => {
   if (withImage) f.append('image', PNG(), 'qa.png');
   return f;
 };
+// The edit page sends back the version it loaded.
+const versionOf = async id => (await s.CultivationArea.findById(id).lean()).__v;
 const count = user => s.CultivationArea.countDocuments({ user: user._id });
 const snap = async id => {
   const d = await s.CultivationArea.findById(id).lean();
@@ -96,7 +98,7 @@ module.exports = async () => {
   });
   await s.caseRun('API-OWNERSHIP-PUT-OTHER', H, 'B sửa khu của A', 'PUT /:id bởi B', 'HTTP 404, DB không đổi', async () => {
     const before = await snap(aAreaId);
-    const r = await s.request('PUT', '/api/cultivation-areas/' + aAreaId, { name: 'Bị sửa', latitude: 10, longitude: 106 }, B.token);
+    const r = await s.request('PUT', '/api/cultivation-areas/' + aAreaId, { name: 'Bị sửa', latitude: 10, longitude: 106, version: await versionOf(aAreaId) }, B.token);
     s.assert.equal(r.status, 404);
     s.assert.equal(await snap(aAreaId), before);
     return { status: r.status, unchanged: true };
@@ -134,7 +136,7 @@ module.exports = async () => {
     return { ok: true };
   });
   await s.caseRun('API-CRUD-UPDATE-FIELDS', H, 'Sửa tên/số cây/ghi chú', 'PUT /:id', 'HTTP 200, cập nhật đúng; tọa độ giữ nguyên', async () => {
-    const r = await s.request('PUT', '/api/cultivation-areas/' + crudId, { name: 'Rẫy mì - đã cập nhật', plantCount: 32000, note: 'Bón lót' }, B.token);
+    const r = await s.request('PUT', '/api/cultivation-areas/' + crudId, { name: 'Rẫy mì - đã cập nhật', plantCount: 32000, note: 'Bón lót', version: await versionOf(crudId) }, B.token);
     s.assert.equal(r.status, 200);
     s.assert.equal(r.data.data.plantCount, 32000);
     s.assert.deepEqual(r.data.data.coordinates, { lat: 11.58, lng: 105.95 });
@@ -162,7 +164,7 @@ module.exports = async () => {
     'stageHistory +1 với stage/note/updatedBy', async () => {
       const c = await s.request('POST', '/api/cultivation-areas', base({ cropType: 'pepper', currentStage: 'seedling' }), B.token);
       stageId = c.data.data.id;
-      const r = await s.request('PUT', '/api/cultivation-areas/' + stageId, { currentStage: 'growing', stageNote: 'Bén rễ' }, B.token);
+      const r = await s.request('PUT', '/api/cultivation-areas/' + stageId, { currentStage: 'growing', stageNote: 'Bén rễ', version: c.data.data.version }, B.token);
       s.assert.equal(r.status, 200);
       s.assert.equal(r.data.data.stageHistory.length, 1);
       s.assert.equal(r.data.data.stageHistory[0].note, 'Bén rễ');
@@ -170,7 +172,7 @@ module.exports = async () => {
       return { history: 1 };
     });
   await s.caseRun('API-STAGE-HISTORY-NO-OP-ON-SAME-STAGE', H, 'Giữ giai đoạn', 'PUT currentStage giống cũ', 'stageHistory không tăng', async () => {
-    const r = await s.request('PUT', '/api/cultivation-areas/' + stageId, { currentStage: 'growing', note: 'x' }, B.token);
+    const r = await s.request('PUT', '/api/cultivation-areas/' + stageId, { currentStage: 'growing', note: 'x', version: await versionOf(stageId) }, B.token);
     s.assert.equal(r.data.data.stageHistory.length, 1);
     return { history: 1 };
   });
@@ -448,9 +450,11 @@ module.exports = async () => {
 
   // ═══════════════ MỚI: TỌA ĐỘ — SỬA ═══════════════
   const cid = (await s.request('POST', '/api/cultivation-areas', base({ name: 'Khu sửa tọa độ', latitude: 10.1, longitude: 106.1 }), C.token)).data.data.id;
-  const put = (body, raw) => raw
-    ? s.request('PUT', '/api/cultivation-areas/' + cid, body, C.token, true)
-    : s.request('PUT', '/api/cultivation-areas/' + cid, body, C.token);
+  const put = async (body, raw) => {
+    const version = await versionOf(cid);
+    if (raw) body.append('version', String(version));
+    return s.request('PUT', '/api/cultivation-areas/' + cid, raw ? body : { ...body, version }, C.token, raw);
+  };
   const dbPair = async () => { const d = await s.CultivationArea.findById(cid).lean(); return [d.latitude, d.longitude, d.coordinates]; };
 
   await s.caseRun('API-COORD-UPDATE-OMITTED-KEEPS', T, 'PUT không có trường tọa độ', 'PUT {name}', 'HTTP 200, tọa độ giữ nguyên 10.1/106.1', async () => {
@@ -535,7 +539,7 @@ module.exports = async () => {
     const c = await s.request('POST', '/api/cultivation-areas', form(base({ name: 'Khu ảnh sửa' }), true), C.token, true);
     imgId = c.data.data.id; const firstId = c.data.data.image.publicId;
     const d0 = s.cloudinaryDeleteCalls.length;
-    const r = await s.request('PUT', '/api/cultivation-areas/' + imgId, form({ name: 'Khu ảnh sửa 2' }, true), C.token, true);
+    const r = await s.request('PUT', '/api/cultivation-areas/' + imgId, form({ name: 'Khu ảnh sửa 2', version: c.data.data.version }, true), C.token, true);
     s.assert.equal(r.status, 200);
     oldPublicId = r.data.data.image.publicId;
     s.assert.notEqual(oldPublicId, firstId);
@@ -545,8 +549,9 @@ module.exports = async () => {
   await s.caseRun('API-IMAGE-UPDATE-DB-FAIL-ROLLBACK', I, 'Ảnh mới upload xong, Mongo update lỗi', 'failCommand update + PUT ảnh mới',
     'HTTP 500; ảnh mới bị destroy; ảnh cũ giữ nguyên trong DB và không bị destroy', async () => {
       const before = await snap(imgId), d0 = s.cloudinaryDeleteCalls.length, u0 = s.cloudinaryUploadCalls.length;
+      const version = await versionOf(imgId);
       await s.enableFailCommand('update');
-      const r = await s.request('PUT', '/api/cultivation-areas/' + imgId, form({ name: 'Khu ảnh lỗi DB' }, true), C.token, true);
+      const r = await s.request('PUT', '/api/cultivation-areas/' + imgId, form({ name: 'Khu ảnh lỗi DB', version }, true), C.token, true);
       await s.disableFailCommand();
       const deleted = s.cloudinaryDeleteCalls.slice(d0).map(x => x.publicId);
       s.observe({ status: r.status, uploads: s.cloudinaryUploadCalls.length - u0, deleted });
@@ -554,6 +559,12 @@ module.exports = async () => {
       s.assert.equal(deleted.length, 1);
       s.assert.notEqual(deleted[0], oldPublicId);
       s.assert.equal(await snap(imgId), before);
+      // Gỡ ảnh: chỉ xóa ảnh cũ sau khi lưu thành công.
+      const d1 = s.cloudinaryDeleteCalls.length;
+      const removed = await s.request('PUT', '/api/cultivation-areas/' + imgId, form({ version, removeImage: 'true' }), C.token, true);
+      s.assert.equal(removed.status, 200);
+      s.assert.equal(removed.data.data.image?.publicId ?? null, null);
+      s.assert.deepEqual(s.cloudinaryDeleteCalls.slice(d1).map(x => x.publicId), [oldPublicId]);
       return { deleted };
     });
 };

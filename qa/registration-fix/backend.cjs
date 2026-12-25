@@ -23,12 +23,13 @@ module.exports=async()=>{
  s.server=await new Promise(r=>{const server=app.listen(0,'127.0.0.1',()=>r(server));});
  s.backendPort=s.server.address().port;s.assert.notEqual(s.backendPort,5000);s.ports.add(s.backendPort);
  s.audit.environment={mongoHost:'127.0.0.1',mongoPort:port,dbName:s.mongoose.connection.name,backendHost:'127.0.0.1',backendPort:s.backendPort,downloadDisabled:true,applicationImportedAfterChecks:true,originalAuthRouter:true,originalUserModel:true,productionErrorMiddleware:true,bodyLimit:'100kb',fullAppImported:false,indexes:s.indexes,mongoFailpointEnabledForOneShotInsertFault:true};
- s.request=async(method,route,body,token,raw=false)=>{
+ s.request=async(method,route,body,token,raw=false,ip)=>{
   s.assert.ok(s.allowedEndpoints.includes(method+' '+route),'QA endpoint denied');
-  const r=await fetch('http://127.0.0.1:'+s.backendPort+route,{method,headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:body===undefined?undefined:raw?body:JSON.stringify(body),redirect:'error'});
-  const data=await r.json();s.apiEvidence.push({case:s.current?.id,method,route,status:r.status,body:s.redact(data),retryAfter:r.headers.get('retry-after')});return {status:r.status,data};
+  const r=await fetch('http://127.0.0.1:'+s.backendPort+route,{method,headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{}),...(ip?{'X-Forwarded-For':ip}:{})},body:body===undefined?undefined:raw?body:JSON.stringify(body),redirect:'error'});
+  const data=await r.json();s.apiEvidence.push({case:s.current?.id,method,route,status:r.status,body:s.redact(data),retryAfter:r.headers.get('retry-after')});return {status:r.status,data,retryAfter:r.headers.get('retry-after')};
  };
- s.register=(body,raw=false)=>s.request('POST','/api/auth/register',body,undefined,raw);
+ // Each direct registration comes from its own synthetic address, so only the limiter case meets the limit (15.4).
+ let registrations=0;s.register=(body,raw=false,ip='203.0.'+(++registrations>>8)+'.'+(registrations&255))=>s.request('POST','/api/auth/register',body,undefined,raw,ip);
  s.accounts={};
  for(const kind of ['farmer','admin','locked'])s.accounts[kind]=await s.User.create({...s.user(kind==='admin'?'admin':'farmer'),email:kind+'@codex-qa.invalid',password:s.password,isActive:kind!=='locked'});
  await s.User.updateOne({_id:s.accounts.farmer._id},{$set:{resetPasswordState:'pending',resetPasswordToken:'qa-reset-hash',resetPasswordExpire:new Date(),resetOtpHash:'qa-otp-hash',resetOtpExpire:new Date(),resetOtpAttempts:2,resetOtpLastSentAt:new Date()}});

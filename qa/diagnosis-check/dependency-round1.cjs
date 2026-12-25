@@ -4,16 +4,17 @@ const s=require('../independent-codex/session.cjs'),{registerHooks}=require('nod
 s.work=s.path.join(__dirname,'runtime','dependency-round1-'+s.realNow());s.fs.mkdirSync(s.path.join(s.work,'runtime'),{recursive:true});
 s.br('dotenv').config=()=>{s.audit.dotenvCalls++;return {parsed:{}};};
 const sharp=s.br('sharp');let decoderCalls=0;
-globalThis.__qaSharp=(...args)=>{decoderCalls++;return sharp(...args);};
-registerHooks({resolve(spec,ctx,next){if(spec==='sharp'&&/\/utils\/(?:profileAvatar|diagnosisImage)\.js$/.test(ctx.parentURL||''))return {url:'qa:sharp-observer',shortCircuit:true};return next(spec,ctx);},load(url,ctx,next){if(url==='qa:sharp-observer')return {format:'module',shortCircuit:true,source:'export default globalThis.__qaSharp;'};return next(url,ctx);}});
+globalThis.__qaSharp=(...args)=>{decoderCalls++;return sharp(...args);};globalThis.__qaSharp.cache=(...args)=>sharp.cache(...args);
+registerHooks({resolve(spec,ctx,next){if(spec==='sharp'&&/\/utils\/imageValidation\.js$/.test(ctx.parentURL||''))return {url:'qa:sharp-observer',shortCircuit:true};return next(spec,ctx);},load(url,ctx,next){if(url==='qa:sharp-observer')return {format:'module',shortCircuit:true,source:'export default globalThis.__qaSharp;'};return next(url,ctx);}});
 const run=(id,expected,fn)=>s.caseRun('DEP-'+id,'Round 1 targeted production dependency updates; real helpers/middleware/services','Guarded isolated runtime; assert actual results',expected,fn);
 (async()=>{try{
 await s.selfCheck();
-const {isDecodableAvatar}=await s.importFile('backend/src/utils/profileAvatar.js'),{validateDiagnosisImage}=await s.importFile('backend/src/utils/diagnosisImage.js');
+// Profile and AI share one validator since task 15.3C.
+const {prepareImages}=await s.importFile('backend/src/utils/imageValidation.js');
 const input={create:{width:1,height:1,channels:4,background:{r:0,g:255,b:0,alpha:1}}};
-for(const [format,mime]of [['png','image/png'],['jpeg','image/jpeg'],['webp','image/webp']])await run('DECODE-'+format,'Supported real image decoded by both helpers',async()=>{const b=await sharp(input)[format]().toBuffer();decoderCalls=0;s.assert.equal(await isDecodableAvatar(b),true);s.assert.equal(await validateDiagnosisImage({buffer:b,mimetype:mime}),null);s.assert.equal(decoderCalls,2);return {bytes:b.length,decoderCalls};});
+for(const [format,mime]of [['png','image/png'],['jpeg','image/jpeg'],['webp','image/webp']])await run('DECODE-'+format,'Supported real image decoded by the shared validator (header, then pixels)',async()=>{const b=await sharp(input)[format]().toBuffer();decoderCalls=0;s.assert.equal((await prepareImages([{buffer:b,mimetype:mime}])).error,undefined);s.assert.equal(decoderCalls,2);return {bytes:b.length,decoderCalls};});
 const unsupported=[['SVG',Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"><rect width="1" height="1"/></svg>')],['GIF',await sharp(input).gif().toBuffer()],['TIFF',await sharp(input).tiff().toBuffer()],['AVIF',await sharp(input).avif().toBuffer()],['TEXT',Buffer.from('not an image')]];
-for(const[name,b]of unsupported)for(const target of ['PROFILE','AI'])await run('REJECT-BEFORE-DECODER-'+target+'-'+name,'Reject unsupported bytes before invoking Sharp, even when declared PNG',async()=>{decoderCalls=0;const r=target==='PROFILE'?await isDecodableAvatar(b):await validateDiagnosisImage({buffer:b,mimetype:'image/png'});s.assert.ok(target==='PROFILE'?r===false:typeof r==='string');s.assert.equal(decoderCalls,0);return {rejected:true,decoderCalls};});
+for(const[name,b]of unsupported)for(const target of ['PROFILE','AI'])await run('REJECT-BEFORE-DECODER-'+target+'-'+name,'Reject unsupported bytes before invoking Sharp, even when declared PNG',async()=>{decoderCalls=0;const r=(await prepareImages([{buffer:b,mimetype:'image/png'}])).error;s.assert.equal(typeof r,'string');s.assert.equal(decoderCalls,0);return {rejected:true,decoderCalls};});
 if(process.argv.includes('--decoder-only'))return;
 await require('./backend.cjs')();
 const u=await s.createTestUser(),token=s.createToken(u),url='http://127.0.0.1:'+s.backendPort+'/api/auth/profile';

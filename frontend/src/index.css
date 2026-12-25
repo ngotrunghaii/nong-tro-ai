@@ -58,8 +58,9 @@ html, body {
   background: linear-gradient(90deg, rgba(2,20,12,.94) 0%, rgba(4,40,22,.88) 45%, rgba(5,55,30,.60) 70%, rgba(5,55,30,.20) 100%);
 }
 .farmer-content {
-  padding-bottom: calc(5rem + env(safe-area-inset-bottom));
-  scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+  /* Leave room to scroll the last button clear of the bottom navigation and the floating chatbot launcher above it. */
+  padding-bottom: calc(8.25rem + env(safe-area-inset-bottom));
+  scroll-padding-bottom: calc(8.25rem + env(safe-area-inset-bottom));
   overscroll-behavior-y: contain;
 }
 .farmer-content:has(.farmer-modal),
@@ -107,6 +108,11 @@ html, body {
 }
 @media (max-width: 767px) {
   .farmer-layout { height: var(--visible-height, 100dvh); }
+  /* On phones the hint and launcher also sit above the bottom navigation. */
+  .farmer-layout:has([aria-describedby~="chatbot-first-hint"]) .farmer-content {
+    padding-bottom: calc(12.5rem + env(safe-area-inset-bottom));
+    scroll-padding-bottom: calc(12.5rem + env(safe-area-inset-bottom));
+  }
   .overview-hero-overlay {
     background: linear-gradient(90deg, rgba(2,20,12,.76) 0%, rgba(4,40,22,.5) 60%, rgba(5,55,30,.12) 100%);
   }

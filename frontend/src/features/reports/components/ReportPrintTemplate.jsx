@@ -81,7 +81,8 @@ const ReportPrintTemplate = ({ reportData, filters: directFilters }) => {
     fontSize: '9px',
     border: `1px solid ${colors.borderLight}`,
     color: colors.textMain,
-    lineHeight: '1.25'
+    lineHeight: '1.25',
+    overflowWrap: 'anywhere'
   };
 
   return (
@@ -630,7 +631,7 @@ const ReportPrintTemplate = ({ reportData, filters: directFilters }) => {
                 alignItems: 'center'
               }}
             >
-              <span>Nông Trợ AI — https://nongtroai.vn</span>
+              <span>Nông Trợ AI — https://www.nongtroai.id.vn</span>
               <span>Trang {page.pageNumber}/{page.totalPages}</span>
             </div>
           </div>

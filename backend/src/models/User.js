@@ -63,12 +63,16 @@ const userSchema = new mongoose.Schema(
   }
 );
 
+const HASH_ROUNDS = 10;
+// Compared when an account has no password, so that the answer takes as long as for a wrong password.
+const UNUSED_HASH = bcrypt.hashSync(crypto.randomBytes(32).toString('hex'), HASH_ROUNDS);
+
 // Hash password before saving
 userSchema.pre('save', async function () {
   if (!this.isModified('password')) {
     return;
   }
-  const salt = await bcrypt.genSalt(10);
+  const salt = await bcrypt.genSalt(HASH_ROUNDS);
   this.password = await bcrypt.hash(this.password, salt);
 });
 
@@ -104,7 +108,10 @@ userSchema.post('save', function () {
 
 // Method to compare password
 userSchema.methods.matchPassword = async function (enteredPassword) {
-  if (!this.password) return false;
+  if (!this.password) {
+    await bcrypt.compare(enteredPassword, UNUSED_HASH);
+    return false;
+  }
   return await bcrypt.compare(enteredPassword, this.password);
 };
 

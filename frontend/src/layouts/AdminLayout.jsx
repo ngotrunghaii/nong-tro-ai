@@ -31,6 +31,8 @@ export default function AdminLayout() {
           <div className="flex items-center">
             <button
               onClick={toggleSidebar}
+              aria-label="Mở menu quản trị"
+              aria-expanded={isSidebarOpen}
               className="md:hidden mr-4 p-2 -ml-2 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors"
             >
               <Menu size={24} />
@@ -40,7 +42,7 @@ export default function AdminLayout() {
           
           <div className="flex items-center gap-3 bg-slate-100 px-3 py-1.5 rounded-full border border-slate-200">
             <UserCircle size={20} className="text-emerald-600" />
-            <span className="text-sm font-semibold text-slate-700">{user?.fullName || 'Admin'}</span>
+            <span className="text-sm font-semibold text-slate-700 truncate max-w-[45vw]">{user?.fullName || 'Quản trị viên'}</span>
           </div>
         </header>
         

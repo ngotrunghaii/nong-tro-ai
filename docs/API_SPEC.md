@@ -35,6 +35,7 @@ Hệ thống sử dụng cấu trúc JSON trả về thống nhất cho mọi AP
 - `POST /api/auth/login`: Xác thực và lấy JWT Token.
 - `POST /api/auth/google`: Đăng nhập hoặc đăng ký bằng Google. Body `{ credential }` là ID token do Google Identity Services trả về; các trường khác bị bỏ qua. Trả `{ user, token }` như đăng nhập thường: 201 nếu tạo tài khoản mới (role `farmer`), 200 nếu đã liên kết.
 - `POST /api/auth/google/link`: Liên kết Google với tài khoản mật khẩu có cùng email. Body `{ credential, password }`, `password` là mật khẩu hiện tại.
+- Giới hạn đăng nhập (15 phút, dùng chung cho `/login` và `/google/link`): 10 lần sai theo IP + tài khoản, 30 lần sai theo IP, 50 lần sai theo tài khoản từ mọi IP (IP đã đăng nhập đúng tài khoản đó trong 30 ngày không bị tính giới hạn này), 100 yêu cầu mỗi IP. Đăng nhập đúng không tính là lần sai. Đăng ký (60 phút, theo IP): 20 tài khoản tạo mới, 60 yêu cầu. Quá giới hạn trả 429 kèm `Retry-After` (giây). Bộ đếm nằm trong RAM của từng tiến trình.
   - Mã lỗi Google: 401 `GOOGLE_TOKEN_INVALID`; 403 `GOOGLE_EMAIL_UNVERIFIED`; 403 `ACCOUNT_LOCKED`; 409 `GOOGLE_LINK_REQUIRED` (email đã có tài khoản mật khẩu, cần gọi `/google/link`); 409 `GOOGLE_ACCOUNT_CONFLICT` (đã liên kết với tài khoản khác); 401 `CURRENT_PASSWORD_INVALID`; 503 `GOOGLE_UNAVAILABLE` (thiếu `GOOGLE_CLIENT_ID` hoặc không tải được khóa công khai của Google).
   - Tài khoản chưa có mật khẩu có thêm `user.hasPassword: false`. Đổi mật khẩu trả 400 `PASSWORD_NOT_SET`; người dùng tạo mật khẩu qua luồng quên mật khẩu bằng email.
 - `GET /api/auth/me`: Lấy thông tin user hiện tại (Dùng token).
@@ -68,15 +69,18 @@ Hệ thống sử dụng cấu trúc JSON trả về thống nhất cho mọi AP
 - OTP legacy thiếu `resetOtpState` không hợp lệ: yêu cầu mã mới (chờ cooldown nếu còn), không tự gán active hay di trú DB thật. UI guard mounted/sequence/phiên cho success/catch/finally; không có countdown hoặc timer điều hướng trễ. QA dùng cờ tổng hợp và Twilio boundary mock, không kiểm chứng giao SMS thật.
 
 ### 3.2. Dashboard & Overview APIs
-- `GET /api/dashboard/overview`: Lấy thống kê tổng hợp (KPI, cảnh báo, hoạt động gần đây) cho trang chủ Tổng quan.
+- `GET /api/dashboard/overview`: Lấy thống kê tổng hợp (KPI, cảnh báo, hoạt động gần đây) cho trang chủ Tổng quan. Mỗi `recentActivities` loại `expense` và `harvest` có thêm `amount` (số tiền chi hoặc doanh thu, số VND).
 
 ### 3.3. Cultivation Area APIs (Khu canh tác)
 - `GET /api/cultivation-areas/stats`: Thống kê tất cả khu của user có `status != archived`, gồm cả `active` và `paused`; không chỉ khu đang chọn. Trả `totalAreas`, `totalAreaM2`, `totalAreaHa` (m² / 10000, làm tròn 2 chữ số thập phân), `uniqueCropTypes`. Độc lập với phân trang và bộ lọc danh sách; chưa có khu trả 0. Route đặt trước `/:id`.
-- `GET /api/cultivation-areas`: Lấy danh sách khu canh tác có phân trang của user (tối đa 50 bản ghi/trang; hỗ trợ lọc `cropType`, `status`, `currentStage`, tìm kiếm `search` và sắp xếp `sort`).
-- `POST /api/cultivation-areas`: Tạo khu canh tác mới (yêu cầu mã enum `cropType` hợp lệ; kiểm tra cặp tọa độ vĩ độ/kinh độ hợp lệ trước khi upload ảnh lên Cloudinary).
+- `GET /api/cultivation-areas`: Lấy danh sách khu canh tác có phân trang của user (tối đa 50 bản ghi/trang; hỗ trợ lọc `cropType`, `status`, `currentStage`, tìm kiếm `search` và sắp xếp `sort`). Bộ lọc không phải chuỗi trả 400.
+- Mọi tham số tìm kiếm danh sách (`search`, `keyword`, `q`) là văn bản literal tối đa 100 ký tự, không phân biệt hoa/thường, dấu tiếng Việt, `đ`/`d` và khoảng trắng thừa; tìm trên toàn bộ dữ liệu trước khi phân trang. Chuỗi rỗng hoặc chỉ có khoảng trắng nghĩa là không lọc. Chi phí và thu hoạch sắp xếp theo ngày, `createdAt` rồi `_id` để ổn định qua trang.
+- `POST /api/cultivation-areas`: Tạo khu canh tác mới (yêu cầu mã enum `cropType` hợp lệ; kiểm tra cặp tọa độ vĩ độ/kinh độ hợp lệ trước khi upload ảnh lên Cloudinary). Tạo và cập nhật trả 400 khi diện tích quy đổi ra m² vượt `Number.MAX_SAFE_INTEGER` vì không còn tính chính xác.
 - `GET /api/cultivation-areas/:id`: Lấy chi tiết một khu canh tác.
 - `PUT /api/cultivation-areas/:id`: Cập nhật thông tin khu (giữ nguyên tọa độ nếu bỏ qua, cho phép xóa cả cặp về null, từ chối cập nhật lẻ 1 bên nếu cặp kết quả không hoàn chỉnh; kiểm tra kiểu và miền giá trị tọa độ trước khi upload ảnh; dọn dẹp ảnh cũ khi thay ảnh thành công và rollback ảnh mới nếu cập nhật cơ sở dữ liệu thất bại).
 - `PATCH /api/cultivation-areas/:id/archive`: Lưu trữ (xóa mềm) khu canh tác.
+- Chống xóa từ danh sách cũ: các `PATCH .../archive` của khu, mùa vụ, chi phí, thu hoạch và nhật ký nhận `version` tùy chọn trong body. `version` khác bản hiện tại trả 409 và không xóa; sai định dạng trả 400; không gửi `version` thì giữ hành vi cũ. Giao diện luôn gửi `version` của dòng đang hiển thị và tải lại danh sách khi nhận 409.
+- Chống tạo trùng: `POST /api/cultivation-areas` và `POST /api/cultivation-areas/:cultivationAreaId/seasons` nhận header tùy chọn `Idempotency-Key` (UUID v4), dùng chung cơ chế `draftsubmissions` với ba form có nháp. Cùng mã và cùng nội dung trả 201 kèm bản ghi đã tạo; cùng mã nhưng khác nội dung trả 409 `DRAFT_SUBMISSION_CONFLICT`; lượt trước chưa xong trả 409 `DRAFT_SUBMISSION_PENDING`. Mỗi lần lưu mới có mã mới nên hai bản ghi giống nội dung vẫn tạo được. Hai kind này không có endpoint đối soát riêng.
 
 ### 3.4. Season APIs (Mùa vụ canh tác)
 *Được thiết kế dưới dạng Sub-resource của Cultivation Area.*
@@ -100,7 +104,7 @@ Hệ thống sử dụng cấu trúc JSON trả về thống nhất cho mọi AP
 - GET danh sách/chi tiết trả version của Season. PUT phải gửi version số nguyên an toàn, không âm, lấy từ bản người dùng đã mở. Không gửi __v thay thế.
 - Thiếu/sai kiểu version trả400 và không ghi. Version khác hiện tại trả409, giữ bản đã lưu. Optimistic concurrency của model vẫn chặn hai request cùng vượt kiểm tra trước khi ghi.
 - Khi409, form giữ nội dung đang sửa. Chỉ nút Tải lại bản mới thay nội dung bằng dữ liệu server, với thông báo trước. Tải lỗi giữ bản đang sửa và cho retry; tải thành công thì lần lưu dùng version mới.
-- Không tự retry ghi đè hoặc tự ghép hai bản. Giữ guard phiên/request, kiểm chủ sở hữu, validation, trạng thái và chống gửi lặp. POST tạo và archive/DELETE không đổi trong lượt này.
+- Không tự retry ghi đè hoặc tự ghép hai bản. Giữ guard phiên/request, kiểm chủ sở hữu, validation, trạng thái và chống gửi lặp. POST tạo dùng `Idempotency-Key`, archive kiểm tra `version` như mô tả ở mục khu canh tác.
 - Client PUT cũ thiếu version cần GET lại và gửi đúng version. Không di trú database thật; dữ liệu production/legacy chưa được kiểm chứng bằng vòng QA này.
 
 ### 3.5. Expense & Harvest APIs (Chi phí và Thu hoạch)
@@ -152,8 +156,8 @@ Hệ thống sử dụng cấu trúc JSON trả về thống nhất cho mọi AP
 - Sai lệch tài liệu cần QA/product chốt riêng: PRD mô tả độ ẩm kèm mưa nhiều/nắng nóng kéo dài, còn source hiện đánh giá ngưỡng hiện tại; vòng sửa tính nhất quán không thêm các điều kiện nghiệp vụ này.
 
 ### 3.8. AI Diagnosis APIs (Chẩn đoán sâu bệnh)
-- `GET /api/ai-diagnosis` (alias: `GET /api/diagnoses`): Lấy lịch sử chẩn đoán của user.
-- `POST /api/ai-diagnosis` (alias: `POST /api/diagnoses`): Gửi tối đa 3 ảnh và mô tả triệu chứng. Áp dụng Rate Limiter (tối đa 10 request/giờ/user). Backend gọi Cloudinary lưu ảnh và gọi Gemini AI phân tích bệnh. Trả về kết quả chẩn đoán, tỉ lệ tin cậy và gợi ý xử lý.
+- `GET /api/ai-diagnosis` (alias: `GET /api/diagnoses`): Lấy lịch sử chẩn đoán của user, có phân trang `page`/`limit` (mặc định 20, tối đa 100), mới nhất trước và ổn định khi trùng thời điểm tạo.
+- `POST /api/ai-diagnosis` (alias: `POST /api/diagnoses`): Gửi tối đa 3 ảnh, `cropType` (mã loại cây chuẩn; tên tiếng Việt vẫn được nhận) và mô tả triệu chứng. Lịch sử lưu tên tiếng Việt của loại cây. Áp dụng Rate Limiter (tối đa 10 request/giờ/user). Backend gọi Cloudinary lưu ảnh và gọi Gemini AI phân tích bệnh. Trả về kết quả chẩn đoán, tỉ lệ tin cậy và gợi ý xử lý.
 - `GET /api/ai-diagnosis/health`: Endpoint kiểm tra trạng thái khả dụng của Gemini AI.
 - `PATCH /api/ai-diagnosis/:id/archive` (alias: `PATCH /api/diagnoses/:id/archive`): Xóa mềm lịch sử chẩn đoán.
 

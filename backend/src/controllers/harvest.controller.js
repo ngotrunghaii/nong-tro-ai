@@ -1,9 +1,11 @@
+import { searchFilter } from '../utils/searchPattern.js';
 import { withDraftCreation } from '../utils/draftSubmission.js';
-import { validateLedgerBody, validateLedgerQuery, escapeLedgerSearch, ledgerDateEnd } from '../utils/ledgerValidation.js';
+import { validateLedgerBody, validateLedgerQuery, ledgerDateEnd } from '../utils/ledgerValidation.js';
 import mongoose from 'mongoose';
 import Harvest from '../models/Harvest.js';
 import CultivationArea from '../models/CultivationArea.js';
 import { validateSeasonRelation } from '../utils/seasonRelation.js';
+import { checkArchiveVersion, checkRecordVersion, isRecordConflict, RECORD_CONFLICT_MESSAGE } from '../utils/recordVersion.js';
 import { parseMoneyValue } from '../utils/moneyValidation.js';
 import { calculateHarvestRevenue, parseHarvestQuantityValue } from '../utils/harvestValidation.js';
 import { HARVEST_UNIT_KG_FACTORS, buildQuantityInKgExpression } from '../utils/harvestUnits.js';
@@ -191,13 +193,7 @@ export const getHarvests = async (req, res, next) => {
       if (toDate) query.harvestDate.$lte = ledgerDateEnd(toDate);
     }
 
-    if (q) {
-      query.$or = [
-        { title: { $regex: escapeLedgerSearch(q), $options: 'i' } },
-        { buyer: { $regex: escapeLedgerSearch(q), $options: 'i' } },
-        { note: { $regex: escapeLedgerSearch(q), $options: 'i' } },
-      ];
-    }
+    Object.assign(query, searchFilter(q, ['title', 'buyer', 'note']));
 
     // 3. Execute query with pagination
     const pageNumber = Math.max(parseInt(page, 10) || 1, 1);
@@ -206,7 +202,7 @@ export const getHarvests = async (req, res, next) => {
 
     const [items, totalItems] = await Promise.all([
       Harvest.find(query)
-        .sort({ harvestDate: -1, createdAt: -1 })
+        .sort({ harvestDate: -1, createdAt: -1, _id: -1 }) // the ID keeps equal dates in one order across pages
         .skip(skip)
         .limit(limitNumber)
         .populate('season', 'name seasonCode cropType status'),
@@ -271,6 +267,34 @@ export const getHarvests = async (req, res, next) => {
 };
 
 /**
+ * @desc    Get one harvest (reload the latest data while editing)
+ * @route   GET /api/cultivation-areas/:cultivationAreaId/harvests/:harvestId
+ * @access  Private
+ */
+export const getHarvestById = async (req, res, next) => {
+  try {
+    if (Object.values(req.params).some(value => !/^[a-f0-9]{24}$/i.test(value))) return res.status(400).json({ success: false, message: 'Invalid resource ID.' });
+    const { cultivationAreaId, harvestId } = req.params;
+    const userId = req.user._id;
+
+    const cultivationArea = await CultivationArea.findById(cultivationAreaId);
+    if (!cultivationArea || cultivationArea.user.toString() !== userId.toString()) {
+      return res.status(404).json({ success: false, message: 'Khu canh tác không tồn tại.' });
+    }
+    if (cultivationArea.status === 'archived' || cultivationArea.archivedAt) {
+      return res.status(400).json({ success: false, message: 'Khu canh tác đã lưu trữ.' });
+    }
+
+    const harvest = await Harvest.findOne({ _id: harvestId, cultivationArea: cultivationAreaId, user: userId, archivedAt: null });
+    if (!harvest) return res.status(404).json({ success: false, message: 'Thu hoạch không tồn tại.' });
+
+    return res.status(200).json({ success: true, message: 'Lấy thu hoạch thành công.', data: harvest.toJSON() });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
  * @desc    Update a harvest
  * @route   PUT /api/cultivation-areas/:cultivationAreaId/harvests/:harvestId
  * @access  Private
@@ -301,6 +325,9 @@ export const updateHarvest = async (req, res, next) => {
     if (harvest.archivedAt) {
       return res.status(400).json({ success: false, message: 'Không thể sửa thu hoạch đã bị xóa.' });
     }
+
+    const versionError = checkRecordVersion(harvest, req.body.version);
+    if (versionError) return res.status(versionError.statusCode).json({ success: false, message: versionError.message });
 
     const {
       title,
@@ -377,6 +404,7 @@ export const updateHarvest = async (req, res, next) => {
     });
 
   } catch (error) {
+    if (isRecordConflict(error)) return res.status(409).json({ success: false, message: RECORD_CONFLICT_MESSAGE });
     if (error.name === 'ValidationError') {
       const messages = Object.values(error.errors).map((val) => val.message);
       return res.status(400).json({
@@ -413,6 +441,9 @@ export const archiveHarvest = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Thu hoạch không tồn tại.' });
     }
 
+    const versionError = checkArchiveVersion(harvest, req.body);
+    if (versionError) return res.status(versionError.statusCode).json({ success: false, message: versionError.message });
+
     harvest.archivedAt = new Date();
     await harvest.save();
 
@@ -423,6 +454,7 @@ export const archiveHarvest = async (req, res, next) => {
     });
 
   } catch (error) {
+    if (isRecordConflict(error)) return res.status(409).json({ success: false, message: RECORD_CONFLICT_MESSAGE });
     next(error);
   }
 };

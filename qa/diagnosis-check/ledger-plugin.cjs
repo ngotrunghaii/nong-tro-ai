@@ -1,9 +1,9 @@
 ﻿'use strict';
 const {createRequire}=require('node:module'),path=require('node:path'),fr=createRequire(path.resolve(__dirname,'../../frontend/package.json')),parser=fr('@babel/parser'),traverse=fr('@babel/traverse').default,generate=fr('@babel/generator').default,t=fr('@babel/types');
-const names=['CostsHarvestsPage','ExpenseFormModal','HarvestFormModal','FarmingLogsPage','FarmingLogForm','ReportsPage','OverviewPage','useDraft'];
+const names=['CostsHarvestsPage','ExpenseFormModal','HarvestFormModal','FarmingLogsPage','FarmingLogForm','ReportsPage','OverviewPage','useAreaSeasons','useDraft'];
 const promiseHandlers=new Set(['loadAllData','fetchLogs','fetchData','loadReport']);
 module.exports=()=>({name:'qa-ledger-observe',enforce:'pre',transform(code,id){
- const file=id.split('?')[0].replaceAll('\\','/'),name=path.basename(file,'.jsx');if(!names.includes(name))return;
+ const file=id.split('?')[0].replaceAll('\\','/').replace('/useAreaSeasons.js','/useAreaSeasons.jsx'),name=path.basename(file,'.jsx');if(!names.includes(name))return;
  const ast=parser.parse(code,{sourceType:'module',plugins:['jsx']});let component;const setters=new Set();
  // __qaInstance/__qaRecord exist only inside the named component; leave sibling components in the file alone.
  const inside=p=>!!p.findParent(q=>q.isFunctionDeclaration()&&q.node.id?.name===name);

@@ -3,6 +3,7 @@ import html2canvas from 'html2canvas';
 import { createRoot } from 'react-dom/client';
 import React from 'react';
 import ReportPrintTemplate from '../components/ReportPrintTemplate';
+import { todayDateOnly } from '../../../utils/dateInput';
 
 /**
  * exportReportToPdf
@@ -105,7 +106,7 @@ export const exportReportToPdf = (reportData, { isCurrent = () => true } = {}) =
           }
 
           // Tên file theo ngày
-          const dateString = new Date().toISOString().split('T')[0];
+          const dateString = todayDateOnly();
           const fileName = `bao-cao-canh-tac-nong-tro-ai-${dateString}.pdf`;
           if (!isCurrent()) { root.unmount(); container.remove(); resolve(false); return; }
           pdf.save(fileName);

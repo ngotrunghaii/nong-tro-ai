@@ -2,17 +2,21 @@ import { useState, useEffect, useRef } from 'react';
 import { LogOut, Bell, Search, X, User, KeyRound, Shield } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
+import { foldText } from '../../utils/searchText';
 
 const SEARCH_OPTIONS = [
   { keywords: ['tổng quan', 'dashboard', 'overview'], path: '/overview', label: 'Tổng quan' },
-  { keywords: ['khu', 'khu canh tác', 'vườn', 'ruộng', 'rẫy', 'cultivation'], path: '/cultivation-areas', label: 'Khu canh tác' },
+  { keywords: ['khu', 'khu canh tác', 'vườn', 'ruộng', 'rẫy', 'mùa vụ', 'cultivation'], path: '/cultivation-areas', label: 'Khu canh tác' },
   { keywords: ['chi phí', 'thu hoạch', 'tiền', 'doanh thu', 'cost', 'harvest'], path: '/costs-harvests', label: 'Chi phí & Thu hoạch' },
   { keywords: ['nhật ký', 'chăm sóc', 'tưới', 'bón phân', 'làm cỏ', 'log', 'farming'], path: '/farming-logs', label: 'Nhật ký canh tác' },
   { keywords: ['thời tiết', 'mưa', 'nhiệt độ', 'độ ẩm', 'weather'], path: '/weather', label: 'Thời tiết' },
   { keywords: ['chẩn đoán', 'ai', 'bệnh cây', 'ảnh', 'diagnosis'], path: '/diagnosis', label: 'Chẩn đoán AI' },
-  { keywords: ['báo cáo', 'lợi nhuận', 'pdf', 'report'], path: '/reports', label: 'Báo cáo' },
+  { keywords: ['báo cáo', 'lợi nhuận', 'pdf', 'excel', 'report'], path: '/reports', label: 'Báo cáo' },
+  { keywords: ['bản nháp', 'nháp', 'chưa lưu', 'draft'], path: '/drafts', label: 'Bản nháp' },
   { keywords: ['hồ sơ', 'tài khoản', 'profile'], path: '/profile', label: 'Hồ sơ cá nhân' },
+  { keywords: ['đổi mật khẩu', 'mật khẩu', 'password'], path: '/change-password', label: 'Đổi mật khẩu' },
   { keywords: ['hướng dẫn', 'trợ giúp', 'help', 'guide'], path: '/help', label: 'Hướng dẫn sử dụng' },
+  { keywords: ['phản hồi', 'góp ý', 'báo lỗi', 'hỗ trợ', 'feedback'], path: '/help#feedback', label: 'Gửi phản hồi' },
 ];
 
 export default function Topbar() {
@@ -20,6 +24,7 @@ export default function Topbar() {
   const navigate = useNavigate();
 
   const [searchTerm, setSearchTerm] = useState('');
+  const [activeIndex, setActiveIndex] = useState(0);
   const [showDropdown, setShowDropdown] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
   const [showAccount, setShowAccount] = useState(false);
@@ -85,9 +90,10 @@ export default function Topbar() {
     if (showAccount) accountRef.current?.querySelector('a')?.focus();
   }, [showAccount]);
 
-  const filteredOptions = SEARCH_OPTIONS.filter(opt =>
-    opt.keywords.some(k => k.includes(searchTerm.toLowerCase()))
-  );
+  const typed = foldText(searchTerm);
+  const filteredOptions = typed
+    ? SEARCH_OPTIONS.filter(opt => opt.keywords.some(k => foldText(k).includes(typed)))
+    : [];
 
   const handleSelectOption = (path) => {
     navigate(path);
@@ -96,8 +102,13 @@ export default function Topbar() {
   };
 
   const handleKeyDown = (e) => {
-    if (e.key === 'Enter' && filteredOptions.length > 0) {
-      handleSelectOption(filteredOptions[0].path);
+    if (!showDropdown || !filteredOptions.length) return;
+    const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+    if (step) {
+      e.preventDefault();
+      setActiveIndex((activeIndex + step + filteredOptions.length) % filteredOptions.length);
+    } else if (e.key === 'Enter') {
+      handleSelectOption(filteredOptions[activeIndex].path);
     }
   };
 
@@ -126,10 +137,16 @@ export default function Topbar() {
             type="text"
             placeholder="Tìm kiếm chức năng nhanh..."
             aria-label="Tìm kiếm chức năng"
+            role="combobox"
+            aria-autocomplete="list"
+            aria-controls="function-search-list"
+            aria-expanded={Boolean(showDropdown && typed)}
+            aria-activedescendant={showDropdown && filteredOptions.length ? `function-search-${activeIndex}` : undefined}
             className="bg-transparent border-none outline-none text-sm w-full text-slate-700 placeholder-slate-400 font-medium"
             value={searchTerm}
             onChange={(e) => {
               setSearchTerm(e.target.value);
+              setActiveIndex(0);
               setShowDropdown(true);
             }}
             onFocus={() => setShowDropdown(true)}
@@ -151,14 +168,18 @@ export default function Topbar() {
         </div>
 
         {/* Dropdown Suggestions */}
-        {showDropdown && searchTerm.length > 0 && (
+        {showDropdown && typed && (
           <div className="absolute top-full left-0 w-full mt-1.5 bg-white border border-slate-200 rounded-2xl shadow-xl overflow-hidden z-50 animate-in fade-in-50 duration-150">
             {filteredOptions.length > 0 ? (
-              <ul className="py-1.5">
+              <ul id="function-search-list" role="listbox" aria-label="Chức năng tìm thấy" className="py-1.5 max-h-[60vh] overflow-y-auto">
                 {filteredOptions.map((opt, idx) => (
                   <li
-                    key={idx}
-                    className="px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-emerald-50 hover:text-emerald-700 cursor-pointer transition-colors"
+                    key={opt.path}
+                    id={`function-search-${idx}`}
+                    role="option"
+                    aria-selected={idx === activeIndex}
+                    className={`px-4 py-2.5 text-sm font-medium cursor-pointer transition-colors ${idx === activeIndex ? 'bg-emerald-50 text-emerald-700' : 'text-slate-700'}`}
+                    onMouseEnter={() => setActiveIndex(idx)}
                     onClick={() => handleSelectOption(opt.path)}
                   >
                     {opt.label}

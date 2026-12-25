@@ -6,59 +6,19 @@ import {
 } from 'lucide-react';
 import apiClient from '../services/apiClient';
 import useDialogFocus from '../hooks/useDialogFocus';
+import RecordConflictNotice from '../components/ui/RecordConflictNotice';
+import { isRecordConflict, reloadErrorMessage, RECORD_GONE_MESSAGE } from '../utils/recordConflict';
 import { usePlantedDays } from '../utils/cultivationDateUtils';
 import SeasonListSection from '../components/seasons/SeasonListSection';
+import { CROP_LABELS } from '../utils/cropTypes';
+import { STAGE_LABELS, AREA_STATUS_LABELS, WATER_SOURCE_LABELS, FARMING_METHOD_LABELS } from '../utils/labels';
+import { formatArea, longNumberClass } from '../utils/formatUtils';
 import FarmingLogListSection from '../components/farming-logs/FarmingLogListSection';
 
 // Local fallback images
 import durianImg   from '../assets/images/cultivation/durian-field.webp';
 import riceImg     from '../assets/images/cultivation/rice-field.webp';
 import cassavaImg  from '../assets/images/cultivation/cassava-field.webp';
-
-const CROP_LABELS = {
-  durian: "Sầu riêng",
-  rice: "Lúa",
-  cassava: "Mì / sắn",
-  corn: "Bắp",
-  vegetable: "Rau màu",
-  fruit: "Cây ăn trái",
-  coffee: "Cà phê",
-  pepper: "Hồ tiêu",
-  other: "Khác",
-};
-
-const STAGE_LABELS = {
-  planning: "Chuẩn bị",
-  seedling: "Ươm giống",
-  growing: "Sinh trưởng",
-  flowering: "Ra hoa",
-  harvesting: "Thu hoạch",
-  completed: "Kết thúc vụ",
-};
-
-const WATER_SOURCE_LABELS = {
-  rain: "Nước mưa",
-  well: "Giếng khoan",
-  canal: "Kênh / mương",
-  river: "Sông",
-  tap: "Nước máy",
-  other: "Khác",
-};
-
-const FARMING_METHOD_LABELS = {
-  traditional: "Truyền thống",
-  organic: "Hữu cơ",
-  vietgap: "VietGAP",
-  hydroponic: "Thủy canh",
-  greenhouse: "Nhà kính",
-  other: "Khác",
-};
-
-const STATUS_LABELS = {
-  active: "Hoạt động",
-  paused: "Tạm dừng",
-  archived: "Đã lưu trữ",
-};
 
 const STATUS_COLORS = {
   active: "bg-emerald-100 text-emerald-700",
@@ -81,16 +41,22 @@ export default function CultivationAreaDetailPage() {
   const [apiError, setApiError] = useState(null);
   
   const [showStageModal, setShowStageModal] = useState(false);
-  const stageDialogRef = useDialogFocus(showStageModal);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [selectedStage, setSelectedStage] = useState('');
   const [stageNote, setStageNote] = useState('');
   const [isUpdatingStage, setIsUpdatingStage] = useState(false);
+  const [stageConflict, setStageConflict] = useState(null);
+  const stageDialogRef = useDialogFocus(showStageModal, () => {
+    if (isUpdatingStage || (stageNote.trim() && !window.confirm('Đóng và bỏ ghi chú chưa lưu?'))) return;
+    setShowStageModal(false);
+  });
 
   const plantedInfo = usePlantedDays(area?.startDate);
 
   const handleOpenStageModal = () => {
     setSelectedStage(area.currentStage);
     setStageNote('');
+    setStageConflict(null);
     setShowStageModal(true);
   };
 
@@ -100,11 +66,13 @@ export default function CultivationAreaDetailPage() {
       return;
     }
     setIsUpdatingStage(true);
+    setStageConflict(null);
     try {
       const formData = new FormData();
       formData.append('currentStage', selectedStage);
       formData.append('stageNote', stageNote);
-      await apiClient.put(`/cultivation-areas/${id}`, formData);
+      formData.append('version', area.version ?? 0);
+      const response = await apiClient.put(`/cultivation-areas/${id}`, formData);
       
       // Update local state by appending to stageHistory
       const newHistoryRecord = {
@@ -116,14 +84,37 @@ export default function CultivationAreaDetailPage() {
       setArea({ 
         ...area, 
         currentStage: selectedStage,
+        version: response.data?.data?.version,
         stageHistory: [...(area.stageHistory || []), newHistoryRecord]
       });
       setShowStageModal(false);
     } catch (error) {
+      if (isRecordConflict(error)) {
+        setStageConflict({ state: 'conflict' });
+        return;
+      }
       console.error(error);
       alert('Không thể cập nhật giai đoạn. Vui lòng thử lại.');
     } finally {
       setIsUpdatingStage(false);
+    }
+  };
+
+  // Loads the latest area behind the dialog; the chosen stage and the note stay as typed.
+  const handleReloadStage = async () => {
+    setStageConflict({ state: 'reloading' });
+    try {
+      const response = await apiClient.get(`/cultivation-areas/${id}`);
+      const latest = response.data?.data;
+      if (!latest || String(latest.id) !== String(id)) throw new Error('Invalid area response');
+      if (latest.status === 'archived' || latest.archivedAt) {
+        setStageConflict({ state: 'conflict', error: RECORD_GONE_MESSAGE });
+        return;
+      }
+      setArea(latest);
+      setStageConflict({ state: 'reloaded' });
+    } catch (error) {
+      setStageConflict({ state: 'conflict', error: reloadErrorMessage(error) });
     }
   };
 
@@ -150,7 +141,7 @@ export default function CultivationAreaDetailPage() {
     };
     
     fetchAreaDetail();
-  }, [id]);
+  }, [id, loadAttempt]);
 
   if (isLoading) {
     return (
@@ -172,9 +163,16 @@ export default function CultivationAreaDetailPage() {
         <div className="bg-red-50 text-red-600 p-6 rounded-2xl border border-red-100 flex flex-col items-center justify-center text-center gap-3">
           <AlertCircle size={32} />
           <span className="font-medium text-lg">{apiError}</span>
+          <button
+            type="button"
+            onClick={() => setLoadAttempt(value => value + 1)}
+            className="mt-4 px-6 py-2 min-h-[44px] bg-red-600 text-white hover:bg-red-700 rounded-xl text-sm font-bold transition-colors"
+          >
+            Thử lại
+          </button>
           <button 
             onClick={() => navigate('/cultivation-areas')}
-            className="mt-4 px-6 py-2 bg-white text-red-600 border border-red-200 hover:bg-red-50 rounded-xl text-sm font-bold transition-colors"
+            className=" px-6 py-2 bg-white text-red-600 border border-red-200 hover:bg-red-50 rounded-xl text-sm font-bold transition-colors"
           >
             Về danh sách khu canh tác
           </button>
@@ -186,7 +184,7 @@ export default function CultivationAreaDetailPage() {
   if (!area) return null;
 
   const imageUrl = area.image?.secureUrl || getFallbackImage(area.cropType);
-  const statusLabel = STATUS_LABELS[area.status] || area.status;
+  const statusLabel = AREA_STATUS_LABELS[area.status] || area.status;
   const statusColor = STATUS_COLORS[area.status] || STATUS_COLORS.active;
 
   return (
@@ -260,8 +258,8 @@ export default function CultivationAreaDetailPage() {
             </div>
             <div>
               <p className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-slate-400 mb-0.5 flex items-center gap-1"><Ruler size={13}/> Diện tích</p>
-              <p className="text-sm sm:text-base font-extrabold text-slate-800">
-                {area.areaSize ? `${Number(area.areaSize).toLocaleString('vi-VN')} ${area.areaUnit || 'ha'}` : '---'}
+              <p className={`${longNumberClass(area.areaSize, 'text-sm sm:text-base')} font-extrabold text-slate-800 [overflow-wrap:anywhere]`}>
+                {formatArea(area.areaSize, area.areaUnit || 'ha')}
               </p>
             </div>
             <div className="col-span-2 sm:col-span-1">
@@ -284,7 +282,7 @@ export default function CultivationAreaDetailPage() {
           <div className="space-y-4">
             <div className="flex justify-between items-center py-3 border-b border-slate-100 last:border-0">
               <span className="text-slate-500 font-medium">Số lượng cây</span>
-              <span className="text-slate-800 font-bold">{area.plantCount ? `${area.plantCount} cây` : '---'}</span>
+              <span className="text-slate-800 font-bold">{area.plantCount ? `${Number(area.plantCount).toLocaleString('vi-VN')} cây` : '---'}</span>
             </div>
             <div className="flex justify-between items-center py-3 border-b border-slate-100 last:border-0">
               <span className="text-slate-500 font-medium flex items-center gap-1.5"><Droplets size={16} className="text-blue-400"/> Nguồn nước</span>
@@ -428,6 +426,16 @@ export default function CultivationAreaDetailPage() {
             </div>
             
             <div className="p-4 sm:p-6 min-h-0 overflow-y-auto overscroll-contain">
+              {stageConflict && (
+                <div className="mb-4">
+                  <RecordConflictNotice
+                    conflict={stageConflict}
+                    onReload={handleReloadStage}
+                    hint="Giai đoạn và ghi chú bạn vừa chọn được giữ lại sau khi tải."
+                    reloadedText={`Đã tải dữ liệu mới nhất. Giai đoạn hiện tại là "${STAGE_LABELS[area.currentStage] || area.currentStage}". Hãy kiểm tra lại lựa chọn trước khi lưu.`}
+                  />
+                </div>
+              )}
               <p className="text-sm text-slate-600 mb-4">
                 Chọn giai đoạn phát triển hiện tại của khu canh tác:
               </p>
@@ -478,7 +486,7 @@ export default function CultivationAreaDetailPage() {
               </button>
               <button 
                 onClick={handleUpdateStage}
-                disabled={isUpdatingStage}
+                disabled={isUpdatingStage || stageConflict?.state === 'reloading'}
                 className="px-5 py-2 text-sm font-bold text-white bg-emerald-600 rounded-xl hover:bg-emerald-700 disabled:opacity-50 transition-colors flex items-center gap-2"
               >
                 {isUpdatingStage ? 'Đang lưu...' : 'Lưu thay đổi'}

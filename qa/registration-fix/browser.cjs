@@ -137,7 +137,12 @@ module.exports=async()=>{
  await ui('UI-ACCESSIBLE-LABELS','Visible labels are programmatically associated with each input',async p=>{
   await p.page.goto(front()+'/register');await expect(p.page.locator('input[name=fullName]')).toBeVisible();const labels=await p.page.locator('input').evaluateAll(es=>es.map(e=>({name:e.name,labels:e.labels?.length||0,ariaLabel:e.getAttribute('aria-label')})));s.observe(labels);s.assert.ok(labels.every(x=>x.labels>0||x.ariaLabel));
  });
- s.results.push({id:'UI-429',status:'NOT RUN',condition:'No registration limiter exists',steps:'Static route audit + API-RATE-OBSERVE',expected:'Only test real 429 when supported',actual:'Registration produced no 429; not fabricating registration API responses.'});
+ await ui('UI-429','Real registration limit: Vietnamese message, all fields kept, button usable, no account; retry succeeds after the window',async p=>{
+  s.offset+=61*60000;for(let i=0;i<20;i++)s.assert.equal((await s.register({fullName:'QA',email:'ui-limit-'+i+'@codex-qa.invalid',password:s.password},false,'127.0.0.1')).status,201);
+  const email='ui-429@codex-qa.invalid',button=p.page.locator('button[type=submit]');await p.page.goto(front()+'/register');await fill(p,email);const values=()=>p.page.locator('form input').evaluateAll(es=>es.map(e=>e.value)),typed=await values();await button.click();
+  await expect(p.page.locator('.bg-red-50')).toContainText(/quá nhiều yêu cầu đăng ký, vui lòng thử lại sau \d+ phút/);await expect(button).toBeEnabled();s.assert.deepEqual(await values(),typed);s.assert.equal(await s.User.countDocuments({email}),0);
+  s.offset+=61*60000;await button.click();await expect(p.page).toHaveURL(front()+'/login');s.assert.equal(await s.User.countDocuments({email}),1);s.observe({message:'shown',fieldsKept:typed.length,createdAfterWindow:1});
+ });
  s.results.push({id:'UI-CONFIRM-MISMATCH',status:'NOT RUN',condition:'No confirm-password field or validation at registration',steps:'Source + UI inspection; API-CONFIRM-UNSUPPORTED',actual:'UI_DESIGN says optional if needed; no new mandatory product rule inferred.'});
 };
 

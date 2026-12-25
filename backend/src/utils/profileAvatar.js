@@ -1,26 +1,10 @@
-import { supportedImageMime } from './supportedImageMime.js';
-﻿import sharp from 'sharp';
 import User from '../models/User.js';
 import { deleteImageByPublicId } from '../services/cloudinaryService.js';
+import { MAX_IMAGE_BYTES } from './imageValidation.js';
 
-export const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
+export const MAX_AVATAR_BYTES = MAX_IMAGE_BYTES;
 export const AVATAR_SIZE_MESSAGE = 'Kích thước ảnh không được vượt quá 5 MiB (5.242.880 byte).';
 const escapeRegExp = value => [...value].map(char => (char.charCodeAt(0) === 92 || '.^$*+?()[]{}|'.includes(char)) ? String.fromCharCode(92) + char : char).join('');
-
-export const isDecodableAvatar = async buffer => {
-  if (!Buffer.isBuffer(buffer) || !buffer.length || buffer.length > MAX_AVATAR_BYTES) return false;
-  if (!supportedImageMime(buffer)) return false;
-  try {
-    const image = sharp(buffer, { failOn: 'warning' });
-    const metadata = await image.metadata();
-    if (!['jpeg', 'png', 'webp'].includes(metadata.format)) return false;
-    // stats() reads decoded pixels, unlike header-only metadata().
-    await image.stats();
-    return true;
-  } catch {
-    return false;
-  }
-};
 
 // Only accept a stored ID together with its verified Cloudinary source; never infer an ID from a filename.
 export const managedAvatar = user => {

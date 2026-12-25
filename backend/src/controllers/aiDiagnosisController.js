@@ -5,7 +5,8 @@ import { uploadImageBuffer } from '../services/cloudinaryService.js';
 import { successResponse, errorResponse } from '../utils/apiResponse.js';
 import mongoose from 'mongoose';
 import cloudinary from '../config/cloudinary.js';
-import { validateDiagnosisImage } from '../utils/diagnosisImage.js';
+import { prepareImages } from '../utils/imageValidation.js';
+import { cropLabel } from '../utils/cropLabels.js';
 
 // Never log provider messages, supplied fields, URLs, credentials or raw AI text.
 const logFailure = (operation, error) => console.error('[aiDiagnosis]', {
@@ -71,7 +72,9 @@ export const createDiagnosis = async (req, res) => {
       return errorResponse(res, 'Loại cây phải là chuỗi không rỗng, tối đa 100 ký tự.', [], 400);
     }
 
-    // UI uses display labels (including Other), not the area's internal crop enum.
+    // The form sends a crop code. The prompt and the history use its Vietnamese label,
+    // as they did when the form sent labels, which are still accepted.
+    const crop = cropLabel(cropType.trim());
     // Bound free-text labels to 100 characters; symptoms follow the existing 300-character form.
     if (symptomDescription !== undefined && (typeof symptomDescription !== 'string' || symptomDescription.trim().length > 300)) {
       return errorResponse(res, 'symptomDescription: maximum 300 characters.', [], 400, 'INVALID_INPUT');
@@ -103,9 +106,9 @@ export const createDiagnosis = async (req, res) => {
       if (!ALLOWED_MIME_TYPES.includes(f.mimetype)) {
         return errorResponse(res, 'Định dạng ảnh không hợp lệ. Vui lòng dùng JPG, PNG hoặc WEBP.', [], 400);
       }
-      const imageError = await validateDiagnosisImage(f);
-      if (imageError) return errorResponse(res, imageError, [], 400, 'INVALID_IMAGE');
     }
+    const prepared = await prepareImages(files);
+    if (prepared.error) return errorResponse(res, prepared.error, [], prepared.status, prepared.code);
 
     // Verify cultivation area ownership if provided
     if (cultivationAreaId) {
@@ -119,8 +122,8 @@ export const createDiagnosis = async (req, res) => {
     try {
       // Upload tất cả ảnh lên Cloudinary
       uploadedImages = await Promise.all(
-        files.map(async (f) => {
-          const uploadResult = await uploadImageBuffer(f.buffer, {
+        files.map(async (f, index) => {
+          const uploadResult = await uploadImageBuffer(prepared.buffers[index], {
             folder: `${process.env.CLOUDINARY_FOLDER || 'nongtro-ai'}/ai-diagnosis`,
           });
           const asset = {
@@ -139,11 +142,16 @@ export const createDiagnosis = async (req, res) => {
       return errorResponse(res, 'Không thể tải ảnh lên hệ thống lưu trữ. Vui lòng thử lại.', [], 500);
     }
 
+    // The AI step can take 30 seconds and reads the stored images, so free the uploaded bytes now.
+    prepared.buffers.length = 0;
+    files.forEach(f => { f.buffer = null; });
+    req.releaseImageUpload?.();
+
     // Gọi Gemini Vision (tự fallback nếu lỗi)
     const { result, source, aiModel, rawAiResponse } =
       await analyzePlantDiseaseWithGemini({
         imageUrls: uploadedImages.map(img => img.url),
-        cropType: cropType.trim(),
+        cropType: crop,
         symptomDescription,
       });
 
@@ -151,7 +159,7 @@ export const createDiagnosis = async (req, res) => {
     const diagnosis = await AiDiagnosis.create({
       user: userId,
       cultivationArea: cultivationAreaId || undefined,
-      cropType: cropType.trim(),
+      cropType: crop,
       symptomDescription,
       image: uploadedImages[0], // backward compatibility
       images: uploadedImages,
@@ -231,7 +239,7 @@ export const getDiagnoses = async (req, res) => {
 
     const [diagnoses, total] = await Promise.all([
       AiDiagnosis.find(filter)
-        .sort({ createdAt: -1 })
+        .sort({ createdAt: -1, _id: -1 })
         .skip(skip)
         .limit(limit)
         .populate('cultivationArea', 'name location')

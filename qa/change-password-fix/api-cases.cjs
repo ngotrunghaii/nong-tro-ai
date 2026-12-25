@@ -103,7 +103,7 @@ module.exports=async()=>{
   const login=await s.request('POST','/api/auth/login',{email:f.email,password:f.password}),me=await s.request('GET','/api/auth/me',undefined,f.token);s.observe({statuses,controllerDelta:s.changeControllerCalls-before,loginAfterExhaustion:login.status,meAfterExhaustion:me.status});s.assert.equal(login.status,200);s.assert.equal(me.status,200);
  });
  await run('RATE-LOGIN-INDEPENDENCE','Exhausting loginLimiter does not consume change-password quota',async()=>{
-  const f=await fixture(),statuses=[];for(let i=0;i<10;i++)statuses.push((await s.request('POST','/api/auth/login',{email:'none@codex-qa.invalid',password:'bad'})).status);
+  const f=await fixture(),statuses=[];for(let i=0;i<11;i++)statuses.push((await s.request('POST','/api/auth/login',{email:'none@codex-qa.invalid',password:'bad'})).status);
   const r=await s.change(body(f,{confirmPassword:'mismatch'}),f.token);s.observe({loginStatuses:statuses,changeStatus:r.status});s.assert.equal(statuses.at(-1),429);s.assert.equal(r.status,400);
  });
 };

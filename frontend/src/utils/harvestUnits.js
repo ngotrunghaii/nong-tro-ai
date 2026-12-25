@@ -84,7 +84,11 @@ export function summarizeHarvestQuantities(harvests = []) {
     }
   });
 
-  const otherUnits = Object.entries(otherTotals).map(([unit, quantity]) => ({ unit, quantity }));
+  // Always in the order of the unit list, whatever the order of the records.
+  const order = Object.keys(HARVEST_UNIT_LABELS);
+  const rank = unit => (order.includes(unit) ? order.indexOf(unit) : order.length);
+  const otherUnits = Object.entries(otherTotals).map(([unit, quantity]) => ({ unit, quantity }))
+    .sort((a, b) => rank(a.unit) - rank(b.unit) || a.unit.localeCompare(b.unit));
   return { totalKg, hasKgUnits, otherUnits };
 }
 

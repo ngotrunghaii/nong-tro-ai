@@ -21,5 +21,4 @@ export function validateLedgerQuery(query,{from='fromDate',to='toDate',search='q
  if(query[from]&&query[to]&&new Date(query[from])>new Date(query[to]))return 'Invalid date range.';
  return null;
 }
-export const escapeLedgerSearch = value => value.replace(/[.*+?^$\x7b\x7d()|[\]\\]/g,'\\$&');
 export function ledgerDateEnd(value) { const d=parseLedgerDate(value);if(d&&value.length===10)d.setUTCHours(23,59,59,999);return d; }

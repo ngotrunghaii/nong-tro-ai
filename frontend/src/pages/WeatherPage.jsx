@@ -50,6 +50,7 @@ import { getWeatherForecast, getPopularLocations, searchLocationSuggestions } fr
 import apiClient from '../services/apiClient';
 import { loadWeatherAreas } from '../services/weatherAreas';
 import { useNetworkStatus } from '../hooks/useNetworkStatus';
+import { cropCodeToLabel } from '../utils/cropTypes';
 
 const STORAGE_KEY = 'nongtro_weather_last_target';
 
@@ -563,7 +564,7 @@ function WeatherView() {
                         const hasGPS = !!((a.latitude != null && a.longitude != null) || (a.coordinates?.lat != null && a.coordinates?.lng != null));
                         return (
                           <option key={a.id || a._id} value={a.id || a._id}>
-                            {a.name} ({a.cropType ? `${a.cropType}` : 'Cây trồng'}) {a.location ? `- ${a.location}` : ''} {hasGPS ? '✓ [Đã có GPS]' : ''}
+                            {a.name} ({cropCodeToLabel(a.cropType) || 'Cây trồng'}) {a.location ? `- ${a.location}` : ''} {hasGPS ? '✓ [Đã có GPS]' : ''}
                           </option>
                         );
                       })}
@@ -815,7 +816,7 @@ function WeatherView() {
                       <span>Khu: {currentSelectedArea.name}</span>
                       {currentSelectedArea.cropType && (
                         <span className="text-xs font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
-                          {currentSelectedArea.cropType}
+                          {cropCodeToLabel(currentSelectedArea.cropType)}
                         </span>
                       )}
                       {currentSelectedArea.location && (

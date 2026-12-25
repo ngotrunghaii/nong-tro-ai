@@ -18,6 +18,7 @@ import {
   formatHarvestQuantitySummary,
 } from '../utils/harvestUnits';
 import { readLedgerSummary } from '../utils/ledgerSummary';
+import { applySavedRecord, deleteErrorMessage, isStaleDelete } from '../utils/recordConflict';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -103,6 +104,16 @@ export default function CostsHarvestsPageRoute() {
  return <CostsHarvestsPage key={sessionRevision + '|' + location.key} resumeType={resumeType} />;
 }
 
+// Says why a list has no rows: still loading, failed, nothing matches, or nothing recorded yet.
+function LedgerListNotice({ loading, error, onRetry, filtered, noMatch, none }) {
+  if (error) return (
+    <div role="alert" className="p-4 sm:p-6 text-center text-sm text-red-600">
+      {error}{onRetry && <button type="button" onClick={onRetry} disabled={loading} className="ml-2 min-h-[36px] font-bold underline disabled:opacity-50">Thử lại</button>}
+    </div>
+  );
+  return <div className="p-8 text-center text-slate-400 text-sm">{loading ? 'Đang tải...' : filtered ? noMatch : none}</div>;
+}
+
 const emptyExpenses={items:[],summary:{totalAmount:0,totalItems:0}};
 const emptyHarvests={items:[],summary:{totalQuantity:0,totalRevenue:0,totalItems:0,quantities:[]}};
 
@@ -115,42 +126,69 @@ function CostsHarvestsPage({ resumeType }) {
  const [expensePage,setExpensePage]=useState(1),[harvestPage,setHarvestPage]=useState(1);
  const expensePageRef=useRef(1),harvestPageRef=useRef(1),viewRef=useRef('');
  useLayoutEffect(() => { viewRef.current=selectedAreaId+'|'+search; }, [selectedAreaId, search]);
- const [isLoading,setIsLoading]=useState(true),[apiError,setApiError]=useState(null);
+ const [isLoading,setIsLoading]=useState(true);
+ const [areasError,setAreasError]=useState(null),[expensesError,setExpensesError]=useState(null),[harvestsError,setHarvestsError]=useState(null);
  const [isExpenseModalOpen,setIsExpenseModalOpen]=useState(resumeType === 'EXPENSE'),[isHarvestModalOpen,setIsHarvestModalOpen]=useState(resumeType === 'HARVEST');
  const [editingExpense,setEditingExpense]=useState(null),[editingHarvest,setEditingHarvest]=useState(null),[successToast,setSuccessToast]=useState('');
  const reloadAreas=useCallback((reset=false)=>{
   const ticket=scope.begin('areas');
   const readAreas=async()=>{const items=[];let page=1;while(true){const r=await apiClient.get('/cultivation-areas',{params:{page,limit:50}});if(!scope.current(ticket))return null;const data=r.data?.data;items.push(...(data?.items||[]));if(!data?.pagination?.hasNextPage&&!(page<data?.pagination?.totalPages))return items;page++;}};
-  return readAreas().then(items=>{if(!items||!scope.current(ticket))return;setAreas(items);if(reset)setSelectedAreaId(items[0]?.id||items[0]?._id||'');if(!items.length)setIsLoading(false);}).catch(()=>{if(scope.current(ticket)){setApiError('Kh?ng th? t?i khu canh t?c. Vui l?ng th? l?i.');setIsLoading(false);}});
+  return readAreas().then(items=>{if(!items||!scope.current(ticket))return;setAreas(items);setAreasError(null);if(reset)setSelectedAreaId(items[0]?.id||items[0]?._id||'');if(!items.length)setIsLoading(false);}).catch(()=>{if(scope.current(ticket)){setAreasError('Không thể tải khu canh tác. Vui lòng thử lại.');setIsLoading(false);}});
  }, [scope]);
  useEffect(()=>{reloadAreas(true);},[reloadAreas]);
  const reloadExpenses=useCallback(async(areaId,page=expensePageRef.current)=>{
   if(!areaId)return;const ticket=scope.begin('expenses'),resource=viewRef.current;
-  try{const r=await apiClient.get('/cultivation-areas/'+areaId+'/expenses',{params:{page,limit:10,q:search||undefined}});if(scope.current(ticket)&&resource===viewRef.current)setExpenses(r.data?.data||emptyExpenses);}
-  catch{if(scope.current(ticket)&&resource===viewRef.current)setApiError('Kh\u00f4ng th\u1ec3 t\u1ea3i chi ph\u00ed. Vui l\u00f2ng th\u1eed l\u1ea1i.');}
+  const current=()=>scope.current(ticket)&&resource===viewRef.current;
+  try{
+   while(true){
+    const r=await apiClient.get('/cultivation-areas/'+areaId+'/expenses',{params:{page,limit:10,q:search||undefined}});if(!current())return;
+    const data=r.data?.data||{...emptyExpenses},last=Math.max(1,data.pagination?.totalPages??page);
+    if(page<=last){setExpenses(data);setExpensesError(null);return;}
+    page=last;setExpensePage(page);expensePageRef.current=page; // the records of this page are gone
+   }
+  }catch{if(current())setExpensesError('Kh\u00f4ng th\u1ec3 t\u1ea3i chi ph\u00ed. Vui l\u00f2ng th\u1eed l\u1ea1i.');}
  }, [scope, search]);
  const reloadHarvests=useCallback(async(areaId,page=harvestPageRef.current)=>{
   if(!areaId)return;const ticket=scope.begin('harvests'),resource=viewRef.current;
-  try{const r=await apiClient.get('/cultivation-areas/'+areaId+'/harvests',{params:{page,limit:10,q:search||undefined}});if(scope.current(ticket)&&resource===viewRef.current)setHarvests(r.data?.data||emptyHarvests);}
-  catch{if(scope.current(ticket)&&resource===viewRef.current)setApiError('Kh\u00f4ng th\u1ec3 t\u1ea3i thu ho\u1ea1ch. Vui l\u00f2ng th\u1eed l\u1ea1i.');}
+  const current=()=>scope.current(ticket)&&resource===viewRef.current;
+  try{
+   while(true){
+    const r=await apiClient.get('/cultivation-areas/'+areaId+'/harvests',{params:{page,limit:10,q:search||undefined}});if(!current())return;
+    const data=r.data?.data||{...emptyHarvests},last=Math.max(1,data.pagination?.totalPages??page);
+    if(page<=last){setHarvests(data);setHarvestsError(null);return;}
+    page=last;setHarvestPage(page);harvestPageRef.current=page; // the records of this page are gone
+   }
+  }catch{if(current())setHarvestsError('Kh\u00f4ng th\u1ec3 t\u1ea3i thu ho\u1ea1ch. Vui l\u00f2ng th\u1eed l\u1ea1i.');}
  }, [scope, search]);
  const loadAllData=useCallback(async(areaId)=>{const ticket=scope.begin('load'),resource=viewRef.current;await Promise.all([reloadExpenses(areaId,1),reloadHarvests(areaId,1)]);if(scope.current(ticket)&&resource===viewRef.current)setIsLoading(false);}, [scope, reloadExpenses, reloadHarvests]);
  const resourceKey=selectedAreaId+'|'+search;
  const [loadedResource,setLoadedResource]=useState(resourceKey);
  if(loadedResource!==resourceKey){
-  setLoadedResource(resourceKey);setIsLoading(true);setApiError(null);setSuccessToast('');setExpensePage(1);setHarvestPage(1);setExpenses(emptyExpenses);setHarvests(emptyHarvests);
+  setLoadedResource(resourceKey);setIsLoading(true);setExpensesError(null);setHarvestsError(null);setSuccessToast('');setExpensePage(1);setHarvestPage(1);setExpenses(emptyExpenses);setHarvests(emptyHarvests);
  }
  useLayoutEffect(()=>{expensePageRef.current=1;harvestPageRef.current=1;},[resourceKey]);
  useEffect(()=>{if(selectedAreaId)loadAllData(selectedAreaId);},[selectedAreaId,loadAllData]);
+ // A delete can finish after the search or area changed; the list on screen then is the one to reload.
+ const reloadRef=useRef(null);
+ useLayoutEffect(()=>{reloadRef.current={expenses:()=>reloadExpenses(selectedAreaId),harvests:()=>reloadHarvests(selectedAreaId)};},[selectedAreaId,reloadExpenses,reloadHarvests]);
+ const retryAreas=()=>{setAreasError(null);if(!areas.length)setIsLoading(true);reloadAreas(!selectedAreaId);};
+ const retryLists=async()=>{
+  const ticket=scope.begin('load');setIsLoading(true);refreshInsights();
+  await Promise.all([expensesError&&reloadExpenses(selectedAreaId),harvestsError&&reloadHarvests(selectedAreaId)]);
+  if(scope.current(ticket))setIsLoading(false);
+ };
  const showToast=message=>{const ticket=scope.begin('toast');setSuccessToast(message);scope.delay(ticket,()=>setSuccessToast(''),3000);};
- const handleExpenseSaved=()=>{refreshInsights();setExpensePage(1);expensePageRef.current=1;reloadExpenses(selectedAreaId,1);showToast(editingExpense?'\u0110\u00e3 c\u1eadp nh\u1eadt chi ph\u00ed.':'\u0110\u00e3 ghi chi ph\u00ed m\u1edbi.');};
- const handleHarvestSaved=()=>{refreshInsights();setHarvestPage(1);harvestPageRef.current=1;reloadHarvests(selectedAreaId,1);showToast(editingHarvest?'\u0110\u00e3 c\u1eadp nh\u1eadt thu ho\u1ea1ch.':'\u0110\u00e3 ghi thu ho\u1ea1ch m\u1edbi.');};
+ const handleExpenseSaved=saved=>{setExpenses(list=>({...list,items:applySavedRecord(list.items||[],saved)}));refreshInsights();setExpensePage(1);expensePageRef.current=1;reloadExpenses(selectedAreaId,1);showToast(editingExpense?'\u0110\u00e3 c\u1eadp nh\u1eadt chi ph\u00ed.':'\u0110\u00e3 ghi chi ph\u00ed m\u1edbi.');};
+ const handleHarvestSaved=saved=>{setHarvests(list=>({...list,items:applySavedRecord(list.items||[],saved)}));refreshInsights();setHarvestPage(1);harvestPageRef.current=1;reloadHarvests(selectedAreaId,1);showToast(editingHarvest?'\u0110\u00e3 c\u1eadp nh\u1eadt thu ho\u1ea1ch.':'\u0110\u00e3 ghi thu ho\u1ea1ch m\u1edbi.');};
  const handleEditExpense=expense=>{setEditingExpense(expense);setIsExpenseModalOpen(true);};
  const handleEditHarvest=harvest=>{setEditingHarvest(harvest);setIsHarvestModalOpen(true);};
  const archive=async(record,flow)=>{
   if(!window.confirm('X\u00e1c nh\u1eadn x\u00f3a b\u1ea3n ghi?'))return;const ticket=scope.claim('archive-'+flow+'-'+(record.id||record._id)),resource=viewRef.current;if(!ticket)return;
-  try{await apiClient.patch('/cultivation-areas/'+selectedAreaId+'/'+flow+'/'+(record.id||record._id)+'/archive');if(!scope.current(ticket))return;refreshInsights();if(resource!==viewRef.current)return;showToast('\u0110\u00e3 x\u00f3a b\u1ea3n ghi.');if(flow==='expenses'){const page=expenses.items?.length===1&&expensePage>1?expensePage-1:expensePage;setExpensePage(page);expensePageRef.current=page;await reloadExpenses(selectedAreaId,page);}else{const page=harvests.items?.length===1&&harvestPage>1?harvestPage-1:harvestPage;setHarvestPage(page);harvestPageRef.current=page;await reloadHarvests(selectedAreaId,page);}}
-  catch(err){if(scope.current(ticket)&&resource===viewRef.current)window.alert(err.response?.data?.message||'X\u00f3a th\u1ea5t b\u1ea1i. Vui l\u00f2ng th\u1eed l\u1ea1i.');}
+  try{await apiClient.patch('/cultivation-areas/'+selectedAreaId+'/'+flow+'/'+(record.id||record._id)+'/archive',{version:record.version});if(!scope.current(ticket))return;refreshInsights();if(resource!==viewRef.current){await reloadRef.current[flow]();return;}showToast('\u0110\u00e3 x\u00f3a b\u1ea3n ghi.');if(flow==='expenses'){const page=expenses.items?.length===1&&expensePage>1?expensePage-1:expensePage;setExpensePage(page);expensePageRef.current=page;await reloadExpenses(selectedAreaId,page);}else{const page=harvests.items?.length===1&&harvestPage>1?harvestPage-1:harvestPage;setHarvestPage(page);harvestPageRef.current=page;await reloadHarvests(selectedAreaId,page);}}
+  catch(err){
+   if(scope.current(ticket)&&isStaleDelete(err)){refreshInsights();await reloadRef.current[flow]();}
+   if(scope.current(ticket)&&resource===viewRef.current)window.alert(deleteErrorMessage(err,'X\u00f3a th\u1ea5t b\u1ea1i. Vui l\u00f2ng th\u1eed l\u1ea1i.'));
+  }
   finally{scope.release(ticket);}
  };
  const handleDeleteExpense=expense=>archive(expense,'expenses'),handleDeleteHarvest=harvest=>archive(harvest,'harvests');
@@ -161,6 +199,11 @@ function CostsHarvestsPage({ resumeType }) {
  const totalExpense=expenses?.summary?.totalAmount||0,totalRevenue=harvests?.summary?.totalRevenue||0,profit=totalRevenue-totalExpense;
  const harvestSummary=summarizeHarvestQuantities(harvests?.summary?.quantities||[{unit:'kg',quantity:harvests?.summary?.totalQuantity||0}]);
  const totalHarvestQuantityLabel=formatHarvestQuantitySummary(harvestSummary);
+ // A total that could not be loaded is unknown, not zero.
+ const expensesUnknown=!!areasError&&!areas.length||!!expensesError&&expenses===emptyExpenses,harvestsUnknown=!!areasError&&!areas.length||!!harvestsError&&harvests===emptyHarvests;
+ const hasKeyword=!!search.trim();
+ const expenseNotice=expensesError||filteredExpenses.length===0?<LedgerListNotice loading={isLoading} error={expensesError||(areas.length?null:areasError)} onRetry={expensesError?retryLists:null} filtered={hasKeyword} noMatch="Không tìm thấy khoản chi phí phù hợp" none="Chưa có khoản chi phí nào" />:null;
+ const harvestNotice=harvestsError||filteredHarvests.length===0?<LedgerListNotice loading={isLoading} error={harvestsError||(areas.length?null:areasError)} onRetry={harvestsError?retryLists:null} filtered={hasKeyword} noMatch="Không tìm thấy đợt thu hoạch phù hợp" none="Chưa có dữ liệu thu hoạch" />:null;
 
   return (
     <div className="w-full px-6 py-6 space-y-6">
@@ -190,7 +233,7 @@ function CostsHarvestsPage({ resumeType }) {
                 <CalendarDays size={13} className="text-slate-400" /> Cập nhật mới nhất
               </span>
               <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 bg-white border border-slate-200 px-3 py-1.5 rounded-full shadow-sm">
-                <MapPin size={13} className="text-slate-400" /> {areas.length} khu canh tác
+                <MapPin size={13} className="text-slate-400" /> {areas.length || (!isLoading && !areasError) ? areas.length : '—'} khu canh tác
               </span>
               <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-600 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-full shadow-sm">
                 <Database size={13} className="text-emerald-500" /> Dữ liệu thực
@@ -222,20 +265,21 @@ function CostsHarvestsPage({ resumeType }) {
         </div>
       )}
 
-      {apiError && (
-        <div className="bg-red-50 text-red-600 p-4 rounded-xl border border-red-100 flex items-center gap-2">
-          <AlertCircle size={20} />
-          <span>{apiError}</span>
+      {areasError && (
+        <div role="alert" className="bg-red-50 text-red-600 p-4 rounded-xl border border-red-100 flex items-center gap-2">
+          <AlertCircle size={20} className="shrink-0" />
+          <span>{areasError}</span>
+          <button type="button" onClick={retryAreas} className="ml-auto shrink-0 px-2 min-h-[36px] font-bold underline">Thử lại</button>
         </div>
       )}
 
       {/* ── Stats ────────────────────────────────────────────────────────── */}
       <p className="text-xs text-slate-500">Phạm vi: {areas.find(a => (a.id || a._id) === selectedAreaId)?.name || 'Chưa chọn khu'}; tổng theo toàn bộ bộ lọc. {LEDGER_ROUNDING_NOTE}</p>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
-        <StatCard icon={Wallet} iconBg="bg-red-100 text-red-600" label="Chi phí khu vực" value={fmt(totalExpense)} />
-        <StatCard icon={Wheat} iconBg="bg-amber-100 text-amber-600" label="Sản lượng khu vực" value={totalHarvestQuantityLabel} />
-        <StatCard icon={DollarSign} iconBg="bg-blue-100 text-blue-600" label="Doanh thu khu vực" value={fmt(totalRevenue)} />
-        <StatCard icon={TrendingUp} iconBg="bg-emerald-100 text-emerald-600" label="Lợi nhuận dự kiến" value={fmt(profit)} />
+        <StatCard icon={Wallet} iconBg="bg-red-100 text-red-600" label="Chi phí khu vực" value={expensesUnknown ? '—' : fmt(totalExpense)} />
+        <StatCard icon={Wheat} iconBg="bg-amber-100 text-amber-600" label="Sản lượng khu vực" value={harvestsUnknown ? '—' : totalHarvestQuantityLabel} />
+        <StatCard icon={DollarSign} iconBg="bg-blue-100 text-blue-600" label="Doanh thu khu vực" value={harvestsUnknown ? '—' : fmt(totalRevenue)} />
+        <StatCard icon={TrendingUp} iconBg="bg-emerald-100 text-emerald-600" label="Lợi nhuận dự kiến" value={expensesUnknown || harvestsUnknown ? '—' : fmt(profit)} />
       </div>
 
       {/* ── Filter Bar ───────────────────────────────────────────────────── */}
@@ -254,9 +298,9 @@ function CostsHarvestsPage({ resumeType }) {
           <select
             value={selectedAreaId}
             onChange={(e) => setSelectedAreaId(e.target.value)}
-            className="w-full sm:w-auto px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-base sm:text-sm font-semibold text-slate-700 focus:outline-none focus:border-emerald-500 min-h-[44px] cursor-pointer"
+            className="w-full sm:w-auto sm:max-w-[50%] px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-base sm:text-sm font-semibold text-slate-700 focus:outline-none focus:border-emerald-500 min-h-[44px] cursor-pointer"
           >
-            {areas.length === 0 && <option value="">Không có khu canh tác</option>}
+            {areas.length === 0 && <option value="">{areasError ? 'Chưa tải được khu canh tác' : isLoading ? 'Đang tải khu canh tác...' : 'Không có khu canh tác'}</option>}
             {areas.map(a => (
               <option key={a.id || a._id} value={a.id || a._id}>{a.name}</option>
             ))}
@@ -276,11 +320,8 @@ function CostsHarvestsPage({ resumeType }) {
 
           {/* Desktop Table View */}
           <div className="hidden md:block overflow-x-auto flex-1">
-            {!isLoading && filteredExpenses.length === 0 ? (
-              <div className="p-8 text-center text-slate-400 text-sm flex items-center justify-center h-full">
-                Chưa có khoản chi phí nào
-              </div>
-            ) : (
+            {expenseNotice}
+            {filteredExpenses.length > 0 && (
               <table className="w-full text-sm">
                 <thead>
                   <tr className="bg-slate-50 text-slate-500 text-xs font-bold uppercase tracking-wide border-b border-slate-100">
@@ -337,57 +378,52 @@ function CostsHarvestsPage({ resumeType }) {
 
           {/* Mobile Card View (md:hidden) */}
           <div className="md:hidden divide-y divide-slate-100 flex-1 p-2">
-            {!isLoading && filteredExpenses.length === 0 ? (
-              <div className="p-8 text-center text-slate-400 text-sm">
-                Chưa có khoản chi phí nào
-              </div>
-            ) : (
-              filteredExpenses.map((c) => (
-                <div key={c.id || c._id} className="p-3 bg-slate-50/50 rounded-xl mb-2 border border-slate-100 flex flex-col gap-2">
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <p className="font-extrabold text-slate-800 text-sm">{c.title}</p>
-                      <p className="text-xs text-slate-400 mt-0.5">{formatDate(c.expenseDate)} • {selectedAreaName}</p>
-                    </div>
-                    <p className="font-black text-red-600 text-sm whitespace-nowrap">{fmt(c.amount)}</p>
+            {expenseNotice}
+            {filteredExpenses.map((c) => (
+              <div key={c.id || c._id} className="p-3 bg-slate-50/50 rounded-xl mb-2 border border-slate-100 flex flex-col gap-2">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="font-extrabold text-slate-800 text-sm">{c.title}</p>
+                    <p className="text-xs text-slate-400 mt-0.5">{formatDate(c.expenseDate)} • {selectedAreaName}</p>
                   </div>
-                  <div className="flex items-center justify-between pt-1 border-t border-slate-100 mt-1">
-                    <div>
-                      {c.paymentStatus === 'paid' ? (
-                        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">
-                          <CheckCircle2 size={12} /> Đã thanh toán
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full">
-                          <Clock size={12} /> Chưa thanh toán
-                        </span>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-1">
-                      <button
-                        onClick={() => handleEditExpense(c)}
-                        className="p-2 rounded-lg bg-emerald-50 text-emerald-700 min-w-[36px] min-h-[36px] flex items-center justify-center"
-                        title="Sửa chi phí"
-                      >
-                        <Pencil size={14} />
-                      </button>
-                      <button
-                        onClick={() => handleDeleteExpense(c)}
-                        className="p-2 rounded-lg bg-rose-50 text-rose-600 min-w-[36px] min-h-[36px] flex items-center justify-center"
-                        title="Xóa chi phí"
-                      >
-                        <Trash2 size={14} />
-                      </button>
-                    </div>
+                  <p className="font-black text-red-600 text-sm whitespace-nowrap">{fmt(c.amount)}</p>
+                </div>
+                <div className="flex items-center justify-between pt-1 border-t border-slate-100 mt-1">
+                  <div>
+                    {c.paymentStatus === 'paid' ? (
+                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">
+                        <CheckCircle2 size={12} /> Đã thanh toán
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full">
+                        <Clock size={12} /> Chưa thanh toán
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <button
+                      onClick={() => handleEditExpense(c)}
+                      className="p-2 rounded-lg bg-emerald-50 text-emerald-700 min-w-[36px] min-h-[36px] flex items-center justify-center"
+                      title="Sửa chi phí"
+                    >
+                      <Pencil size={14} />
+                    </button>
+                    <button
+                      onClick={() => handleDeleteExpense(c)}
+                      className="p-2 rounded-lg bg-rose-50 text-rose-600 min-w-[36px] min-h-[36px] flex items-center justify-center"
+                      title="Xóa chi phí"
+                    >
+                      <Trash2 size={14} />
+                    </button>
                   </div>
                 </div>
-              ))
-            )}
+              </div>
+            ))}
           </div>
 
           <PaginationControls pagination={expenses?.pagination} onPageChange={handleExpensePageChange} />
           <div className="px-4 sm:px-6 py-3 bg-red-50/50 border-t border-red-100 text-xs sm:text-sm font-bold text-red-700 flex justify-end items-center">
-            <span>Tổng chi phí: <span className="text-sm sm:text-base ml-1.5">{fmt(totalExpense)}</span></span>
+            <span>Tổng chi phí: <span className="text-sm sm:text-base ml-1.5">{expensesUnknown ? '—' : fmt(totalExpense)}</span></span>
           </div>
         </div>
 
@@ -400,11 +436,8 @@ function CostsHarvestsPage({ resumeType }) {
 
           {/* Desktop Table View */}
           <div className="hidden md:block overflow-x-auto flex-1">
-            {!isLoading && filteredHarvests.length === 0 ? (
-              <div className="p-8 text-center text-slate-400 text-sm flex items-center justify-center h-full">
-                Chưa có dữ liệu thu hoạch
-              </div>
-            ) : (
+            {harvestNotice}
+            {filteredHarvests.length > 0 && (
               <table className="w-full text-sm">
                 <thead>
                   <tr className="bg-slate-50 text-slate-500 text-xs font-bold uppercase tracking-wide border-b border-slate-100">
@@ -453,49 +486,44 @@ function CostsHarvestsPage({ resumeType }) {
 
           {/* Mobile Card View (md:hidden) */}
           <div className="md:hidden divide-y divide-slate-100 flex-1 p-2">
-            {!isLoading && filteredHarvests.length === 0 ? (
-              <div className="p-8 text-center text-slate-400 text-sm">
-                Chưa có dữ liệu thu hoạch
-              </div>
-            ) : (
-              filteredHarvests.map((h) => (
-                <div key={h.id || h._id} className="p-3 bg-slate-50/50 rounded-xl mb-2 border border-slate-100 flex flex-col gap-2">
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <p className="font-extrabold text-slate-800 text-sm">{h.title}</p>
-                      <p className="text-xs text-slate-400 mt-0.5">{formatDate(h.harvestDate)} • {selectedAreaName}</p>
-                    </div>
-                    <p className="font-black text-emerald-700 text-sm whitespace-nowrap">{fmt(h.totalRevenue)}</p>
+            {harvestNotice}
+            {filteredHarvests.map((h) => (
+              <div key={h.id || h._id} className="p-3 bg-slate-50/50 rounded-xl mb-2 border border-slate-100 flex flex-col gap-2">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="font-extrabold text-slate-800 text-sm">{h.title}</p>
+                    <p className="text-xs text-slate-400 mt-0.5">{formatDate(h.harvestDate)} • {selectedAreaName}</p>
                   </div>
-                  <div className="flex items-center justify-between pt-1 border-t border-slate-100 mt-1">
-                    <div className="text-xs text-slate-600">
-                      <span className="font-bold">{formatHarvestQuantity(h.quantity, h.unit)}</span> • Đơn giá: {formatHarvestUnitPrice(h.unitPrice, h.unit)}
-                    </div>
-                    <div className="flex items-center gap-1">
-                      <button
-                        onClick={() => handleEditHarvest(h)}
-                        className="p-2 rounded-lg bg-emerald-50 text-emerald-700 min-w-[36px] min-h-[36px] flex items-center justify-center"
-                        title="Sửa thu hoạch"
-                      >
-                        <Pencil size={14} />
-                      </button>
-                      <button
-                        onClick={() => handleDeleteHarvest(h)}
-                        className="p-2 rounded-lg bg-rose-50 text-rose-600 min-w-[36px] min-h-[36px] flex items-center justify-center"
-                        title="Xóa thu hoạch"
-                      >
-                        <Trash2 size={14} />
-                      </button>
-                    </div>
+                  <p className="font-black text-emerald-700 text-sm whitespace-nowrap">{fmt(h.totalRevenue)}</p>
+                </div>
+                <div className="flex items-center justify-between pt-1 border-t border-slate-100 mt-1">
+                  <div className="text-xs text-slate-600">
+                    <span className="font-bold">{formatHarvestQuantity(h.quantity, h.unit)}</span> • Đơn giá: {formatHarvestUnitPrice(h.unitPrice, h.unit)}
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <button
+                      onClick={() => handleEditHarvest(h)}
+                      className="p-2 rounded-lg bg-emerald-50 text-emerald-700 min-w-[36px] min-h-[36px] flex items-center justify-center"
+                      title="Sửa thu hoạch"
+                    >
+                      <Pencil size={14} />
+                    </button>
+                    <button
+                      onClick={() => handleDeleteHarvest(h)}
+                      className="p-2 rounded-lg bg-rose-50 text-rose-600 min-w-[36px] min-h-[36px] flex items-center justify-center"
+                      title="Xóa thu hoạch"
+                    >
+                      <Trash2 size={14} />
+                    </button>
                   </div>
                 </div>
-              ))
-            )}
+              </div>
+            ))}
           </div>
 
           <PaginationControls pagination={harvests?.pagination} onPageChange={handleHarvestPageChange} />
           <div className="px-4 sm:px-6 py-3 bg-emerald-50/50 border-t border-emerald-100 text-xs sm:text-sm font-bold text-emerald-700 flex justify-end items-center">
-            <span>Tổng doanh thu: <span className="text-sm sm:text-base ml-1.5">{fmt(totalRevenue)}</span></span>
+            <span>Tổng doanh thu: <span className="text-sm sm:text-base ml-1.5">{harvestsUnknown ? '—' : fmt(totalRevenue)}</span></span>
           </div>
         </div>
       </div>
@@ -506,8 +534,8 @@ function CostsHarvestsPage({ resumeType }) {
         selectedAreaId={selectedAreaId}
         search={search}
         loading={isLoading}
-        areaError={apiError}
-        refresh={areas.length ? refreshInsights : () => reloadAreas(true)}
+        areaError={areasError}
+        refresh={areas.length ? refreshInsights : retryAreas}
       />
       {/* ── Expense Form Modal ────────────────────────────────────────────── */}
       {isExpenseModalOpen && (

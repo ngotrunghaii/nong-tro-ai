@@ -1,22 +1,12 @@
 import { Leaf, ArrowRight, Image as ImageIcon } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { displayDiagnosis } from '../../utils/diagnosisResult';
+import { cropCodeToLabel } from '../../utils/cropTypes';
 
 export default function OverviewRecentDiagnosis({ diagnoses }) {
   if (!Array.isArray(diagnoses) || diagnoses.length === 0) {
     return null;
   }
-
-  const translateCropType = (type) => {
-    if (typeof type !== 'string' || !type) return 'Cây trồng';
-    const t = type.toLowerCase();
-    if (t.includes('rice') || t.includes('lúa')) return 'Lúa';
-    if (t.includes('cassava') || t.includes('mì') || t.includes('sắn')) return 'Mì / Sắn';
-    if (t.includes('corn') || t.includes('maize') || t.includes('bắp')) return 'Bắp';
-    if (t.includes('vegetable') || t.includes('rau')) return 'Rau màu';
-    if (t.includes('fruit') || t.includes('trái')) return 'Cây ăn trái';
-    return type;
-  };
 
   return (
     <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden h-full flex flex-col">
@@ -35,14 +25,14 @@ export default function OverviewRecentDiagnosis({ diagnoses }) {
           const secureUrl = record?.images?.[0]?.secureUrl;
           const image = typeof secureUrl === 'string' && secureUrl.startsWith('https://')
             ? secureUrl : diag.images[0]?.url || diag.image?.url;
-          const cropName = translateCropType(diag.cropType || record?.areaName);
+          const cropName = (typeof diag.cropType === 'string' && cropCodeToLabel(diag.cropType)) || 'Cây trồng';
           const isUnavailable = diag.source === 'ai-unavailable';
           
           return (
             <div key={diag._id || idx} className="border border-slate-100 rounded-xl overflow-hidden hover:shadow-md transition-shadow flex flex-col">
               <div className="h-32 bg-slate-50 relative shrink-0">
                 {image ? (
-                  <img src={image} alt="Diagnosis" className="w-full h-full object-cover" onError={(e) => { e.target.style.display='none'; e.target.nextSibling.style.display='flex'; }} />
+                  <img src={image} alt="Ảnh chẩn đoán" className="w-full h-full object-cover" onError={(e) => { e.target.style.display='none'; e.target.nextSibling.style.display='flex'; }} />
                 ) : null}
                 <div className="absolute inset-0 flex-col items-center justify-center text-slate-400 bg-slate-50" style={{ display: image ? 'none' : 'flex' }}>
                   <ImageIcon size={28} className="mb-2 opacity-50" />

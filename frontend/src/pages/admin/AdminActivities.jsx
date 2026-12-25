@@ -2,8 +2,8 @@ import { useLedgerRequestScope } from '../../hooks/useLedgerRequestScope';
 import { useState, useEffect, useCallback } from 'react';
 import { adminService } from '../../services/adminService';
 
-// We can define the constants inline since it's only used here or create a separate file. 
-// Let's just define them here to keep it simple.
+import useDialogFocus from '../../hooks/useDialogFocus';
+
 const ACTIONS = {
   USER_LOCKED: 'USER_LOCKED',
   USER_UNLOCKED: 'USER_UNLOCKED',
@@ -18,6 +18,8 @@ const ACTION_COLORS_MAP = {
   [ACTIONS.USER_LOCKED]: 'bg-red-100 text-red-700 border-red-200',
   [ACTIONS.USER_UNLOCKED]: 'bg-green-100 text-green-700 border-green-200',
 };
+
+const TARGET_TYPE_LABELS = { User: 'Người dùng' };
 
 export default function AdminActivities() {
   const session = useLedgerRequestScope('admin-activities');
@@ -71,8 +73,10 @@ export default function AdminActivities() {
   const openDetails = id => { void fetchActivityDetails(id); };
   const closeDetails = () => { session.begin('detail'); setSelectedActivityId(null); setActivityDetails(null); setDetailsError('');  };
 
+  const detailsRef = useDialogFocus(Boolean(selectedActivityId), closeDetails);
+
   return (
-    <div className="p-6 max-w-7xl mx-auto">
+    <div className="sm:p-6 max-w-7xl mx-auto">
       <div className="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-800">Hoạt động hệ thống</h1>
@@ -97,7 +101,8 @@ export default function AdminActivities() {
           </svg>
           <input
             type="text"
-            placeholder="Tìm theo Admin, Đối tượng, Nội dung..."
+            placeholder="Tìm theo quản trị viên, đối tượng, nội dung..."
+            aria-label="Tìm hoạt động"
             className="w-full pl-10 pr-4 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500"
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
@@ -106,6 +111,7 @@ export default function AdminActivities() {
         
         <select
           className="px-4 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 bg-white min-w-[150px]"
+          aria-label="Lọc theo hành động"
           value={filters.action}
           onChange={(e) => handleFilterChange('action', e.target.value)}
         >
@@ -121,6 +127,7 @@ export default function AdminActivities() {
           value={filters.dateFrom}
           onChange={(e) => handleFilterChange('dateFrom', e.target.value)}
           title="Từ ngày"
+          aria-label="Từ ngày"
         />
         <span className="self-center text-slate-400">-</span>
         <input
@@ -129,6 +136,7 @@ export default function AdminActivities() {
           value={filters.dateTo}
           onChange={(e) => handleFilterChange('dateTo', e.target.value)}
           title="Đến ngày"
+          aria-label="Đến ngày"
         />
       </div>
 
@@ -158,7 +166,7 @@ export default function AdminActivities() {
                 </tr>
               ) : error ? (
                 <tr>
-                  <td colSpan="6" className="px-6 py-8 text-center text-red-500">{error}<button type="button" onClick={() => { setLoading(true); void fetchActivities(); }}>Thử lại</button></td>
+                  <td colSpan="6" className="px-6 py-8 text-center text-red-500">{error}<button type="button" onClick={() => { setLoading(true); void fetchActivities(); }} className="ml-3 shrink-0 px-3 min-h-[44px] rounded-lg border border-current font-semibold hover:bg-white/60">Thử lại</button></td>
                 </tr>
               ) : activities.length === 0 ? (
                 <tr>
@@ -183,7 +191,7 @@ export default function AdminActivities() {
                     </td>
                     <td className="px-6 py-4">
                       <div className="text-slate-800">{activity.targetName}</div>
-                      <div className="text-xs text-slate-500">{activity.targetType}</div>
+                      <div className="text-xs text-slate-500">{TARGET_TYPE_LABELS[activity.targetType] || activity.targetType}</div>
                     </td>
                     <td className="px-6 py-4 max-w-[200px] truncate" title={activity.description}>
                       {activity.description}
@@ -237,10 +245,10 @@ export default function AdminActivities() {
       {/* Details Modal */}
       {selectedActivityId && (
         <div className="fixed inset-0 bg-slate-900/50 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-xl shadow-xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh]">
+          <div ref={detailsRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Chi tiết hoạt động" className="bg-white rounded-xl shadow-xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh]">
             <div className="px-6 py-4 border-b border-slate-100 flex justify-between items-center bg-slate-50">
               <h2 className="text-lg font-bold text-slate-800">Chi tiết hoạt động</h2>
-              <button onClick={closeDetails} className="text-slate-400 hover:text-slate-600 transition-colors">
+              <button onClick={closeDetails} aria-label="Đóng chi tiết" className="min-w-[44px] min-h-[44px] flex items-center justify-center text-slate-400 hover:text-slate-600 transition-colors">
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
                 </svg>
@@ -253,18 +261,18 @@ export default function AdminActivities() {
                   <div className="w-8 h-8 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin"></div>
                 </div>
               ) : detailsError ? (
-                <div className="text-center py-8 text-red-500 bg-red-50 rounded-lg">{detailsError}<button type="button" onClick={() => fetchActivityDetails(selectedActivityId)}>Thử lại</button></div>
+                <div className="text-center py-8 text-red-500 bg-red-50 rounded-lg">{detailsError}<button type="button" onClick={() => fetchActivityDetails(selectedActivityId)} className="ml-3 shrink-0 px-3 min-h-[44px] rounded-lg border border-current font-semibold hover:bg-white/60">Thử lại</button></div>
               ) : activityDetails ? (
                 <div className="space-y-6">
                   {/* Action Info */}
-                  <div className="flex items-start justify-between">
+                  <div className="flex flex-col sm:flex-row items-start justify-between gap-3">
                     <div>
                       <span className={`px-3 py-1.5 text-sm font-semibold rounded-full border inline-block mb-3 ${ACTION_COLORS_MAP[activityDetails.action] || 'bg-slate-100 text-slate-700 border-slate-200'}`}>
                         {ACTION_LABELS_MAP[activityDetails.action] || activityDetails.action}
                       </span>
                       <p className="text-slate-600">{activityDetails.description}</p>
                     </div>
-                    <div className="text-right">
+                    <div className="sm:text-right">
                       <p className="text-xs text-slate-400 uppercase tracking-wider mb-1">Thời gian</p>
                       <p className="text-slate-800 font-medium">
                         {new Date(activityDetails.createdAt).toLocaleString('vi-VN')}
@@ -285,7 +293,7 @@ export default function AdminActivities() {
                         </div>
                         <div>
                           <p className="text-xs text-slate-400">Email</p>
-                          <p className="text-slate-600">{activityDetails.actorEmail}</p>
+                          <p className="text-slate-600 break-all">{activityDetails.actorEmail}</p>
                         </div>
                       </div>
                     </div>
@@ -296,7 +304,7 @@ export default function AdminActivities() {
                       <div className="space-y-2">
                         <div>
                           <p className="text-xs text-slate-400">Loại đối tượng</p>
-                          <p className="text-slate-600">{activityDetails.targetType}</p>
+                          <p className="text-slate-600">{TARGET_TYPE_LABELS[activityDetails.targetType] || activityDetails.targetType}</p>
                         </div>
                         <div>
                           <p className="text-xs text-slate-400">Tên/Thông tin</p>
@@ -312,14 +320,14 @@ export default function AdminActivities() {
 
                   {/* Context Info */}
                   <div className="space-y-3">
-                    <p className="text-xs text-slate-500 uppercase tracking-wider font-semibold">Thông tin môi trường</p>
+                    <p className="text-xs text-slate-500 uppercase tracking-wider font-semibold">Thông tin truy cập</p>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <div className="flex flex-col">
-                        <span className="text-xs text-slate-400 mb-1">IP Address</span>
+                        <span className="text-xs text-slate-400 mb-1">Địa chỉ IP</span>
                         <span className="text-sm text-slate-700 font-mono">{activityDetails.ipAddress || 'Không có'}</span>
                       </div>
                       <div className="flex flex-col">
-                        <span className="text-xs text-slate-400 mb-1">User Agent</span>
+                        <span className="text-xs text-slate-400 mb-1">Trình duyệt / thiết bị</span>
                         <span className="text-sm text-slate-700 break-all">{activityDetails.userAgent || 'Không có'}</span>
                       </div>
                     </div>
@@ -328,7 +336,7 @@ export default function AdminActivities() {
                   {/* Metadata */}
                   {activityDetails.metadata && Object.keys(activityDetails.metadata).length > 0 && (
                     <div className="space-y-3 pt-4 border-t border-slate-100">
-                      <p className="text-xs text-slate-500 uppercase tracking-wider font-semibold">Dữ liệu bổ sung (Metadata)</p>
+                      <p className="text-xs text-slate-500 uppercase tracking-wider font-semibold">Dữ liệu bổ sung</p>
                       <div className="bg-slate-800 rounded-lg p-4 overflow-x-auto">
                         <pre className="text-xs text-emerald-400 font-mono m-0">
                           {JSON.stringify(activityDetails.metadata, null, 2)}

@@ -5,7 +5,7 @@ import { usePlantedDays } from '../../utils/cultivationDateUtils';
 const CROP_ICON = {
   'Sầu riêng': { emoji: '🍈', bg: 'bg-emerald-100' },
   'Lúa':       { emoji: '🌾', bg: 'bg-blue-100'    },
-  'Mì / sắn':  { emoji: '🌿', bg: 'bg-amber-100'   },
+  'Mì / Sắn':  { emoji: '🌿', bg: 'bg-amber-100'   },
 };
 
 export default function CultivationAreaCard({ area, onView, onEdit, onDelete }) {
@@ -26,8 +26,8 @@ export default function CultivationAreaCard({ area, onView, onEdit, onDelete }) 
 
         {/* Status badge */}
         <div className="absolute top-2.5 left-2.5 sm:top-3 sm:left-3">
-          <span className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-bold px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full bg-white/95 backdrop-blur-xs shadow-xs text-emerald-700">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block"></span>
+          <span className={`inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-bold px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full bg-white/95 backdrop-blur-xs shadow-xs ${area.statusCode === 'paused' ? 'text-amber-700' : 'text-emerald-700'}`}>
+            <span className="w-1.5 h-1.5 rounded-full bg-current inline-block"></span>
             {area.status}
           </span>
         </div>
@@ -59,7 +59,7 @@ export default function CultivationAreaCard({ area, onView, onEdit, onDelete }) 
           <div className="grid grid-cols-3 gap-1.5 sm:gap-2 mt-3 pt-3 border-t border-slate-100 text-left">
             <div>
               <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-0.5 truncate">Diện tích</p>
-              <p className="text-xs sm:text-sm font-extrabold text-slate-800 truncate">{area.area || '---'}</p>
+              <p className="text-xs sm:text-sm font-extrabold text-slate-800 truncate" title={area.area}>{area.area || '---'}</p>
             </div>
             <div>
               <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-0.5 truncate">Cây trồng</p>

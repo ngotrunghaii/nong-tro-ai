@@ -40,7 +40,9 @@ test('ACCEPT-01: Hạn mức tự động hết hạn bằng virtual clock (khô
   let loginControllerCalls = 0;
   const mockLoginUser = (req, res) => {
     loginControllerCalls++;
-    res.status(200).json({ success: true, callNumber: loginControllerCalls });
+    // Only failed sign-ins count, so the first ten are wrong passwords.
+    const status = loginControllerCalls <= 10 ? 401 : 200;
+    res.status(status).json({ success: status === 200, callNumber: loginControllerCalls });
   };
 
   const context = {
@@ -49,8 +51,10 @@ test('ACCEPT-01: Hạn mức tự động hết hạn bằng virtual clock (khô
     multer: mockMulter,
     MAX_AVATAR_BYTES: 5 * 1024 * 1024,
     AVATAR_SIZE_MESSAGE: 'Avatar too large',
+    limitImageUploads: () => (req, res, next) => next(),
     googleLogin: (req, res) => res.json({}),
     linkGoogleAccount: (req, res) => res.json({}),
+    ...(await import('../src/middleware/authLimits.js?acceptance')),
     loginUser: mockLoginUser,
     registerUser: (req, res) => res.json({}),
     getUserProfile: (req, res) => res.json({}),
@@ -65,7 +69,7 @@ test('ACCEPT-01: Hạn mức tự động hết hạn bằng virtual clock (khô
     process: safeProcess,
   };
 
-  const { router } = vm.runInNewContext(`${isolated}\n;({ router, loginLimiter });`, context);
+  const { router } = vm.runInNewContext(`${isolated}\n;({ router });`, context);
 
   const app = express();
   app.use(express.json());
@@ -75,14 +79,14 @@ test('ACCEPT-01: Hạn mức tự động hết hạn bằng virtual clock (khô
   const port = server.address().port;
 
   try {
-    // 1. Gửi 10 request hợp lệ ban đầu (tất cả phải thành công 200)
+    // 1. Gửi 10 request sai mật khẩu (tất cả vẫn tới controller và nhận 401)
     for (let i = 1; i <= 10; i++) {
       const res = await fetch(`http://127.0.0.1:${port}/api/auth/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: 'farmer@example.com', password: '123' })
       });
-      assert.equal(res.status, 200, `Request ${i} phải được chấp thuận (200)`);
+      assert.equal(res.status, 401, `Request ${i} phải tới controller (401)`);
     }
     assert.equal(loginControllerCalls, 10, 'Controller đăng nhập được gọi đúng 10 lần');
 
@@ -167,6 +171,13 @@ test('ACCEPT-02: matchPassword thực thi thật bằng thư viện bcryptjs v�
   // 3. Kiểm tra mật khẩu rỗng -> trả về false
   const isMatchEmpty = await fakeUserInstance.matchPassword('');
   assert.equal(isMatchEmpty, false, 'matchPassword phải trả về false khi mật khẩu rỗng');
+
+  // 4. Tài khoản không có mật khẩu (Google) hoặc không tồn tại -> luôn false, nhưng vẫn so với hash cùng chi phí
+  const compared = [];
+  context.bcrypt = { ...bcrypt, compare: (...args) => { compared.push(args[1]); return Promise.resolve(true); } };
+  assert.equal(await new UserModel().matchPassword(syntheticPassword), false);
+  assert.equal(compared.length, 1);
+  assert.equal(bcrypt.getRounds(compared[0]), bcrypt.getRounds(realHashedPassword));
 });
 
 // --------------------------------------------------------------------------

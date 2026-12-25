@@ -1,3 +1,5 @@
+import { longNumberClass } from '../../utils/formatUtils';
+
 const ACCENT_CONFIG = {
   emerald: { icon: 'bg-emerald-50 text-emerald-600', color: '#10b981' },
   blue:    { icon: 'bg-blue-50 text-blue-600', color: '#3b82f6' },
@@ -24,7 +26,7 @@ export default function OverviewStatCard({ title, value, subtext, icon: Icon, ac
         </div>
 
         <div>
-          <p className="overview-stat-value text-lg md:text-xl font-extrabold text-slate-900 leading-snug tracking-tight tabular-nums [overflow-wrap:anywhere]" title={value}>
+          <p className={`overview-stat-value ${longNumberClass(value, 'text-lg md:text-xl')} font-extrabold text-slate-900 leading-snug tracking-tight tabular-nums [overflow-wrap:anywhere]`} title={value}>
             {value}
           </p>
           <p className="text-xs text-slate-500 mt-1 [overflow-wrap:anywhere]">

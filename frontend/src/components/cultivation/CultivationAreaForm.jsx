@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import DateInput from '../ui/DateInput';
 import { CROP_SUGGESTIONS, cropCodeToLabel } from '../../utils/cropTypes';
+import { foldText } from '../../utils/searchText';
 import {
   MapPin,
   LocateFixed,
@@ -83,9 +84,7 @@ function CropTypeCombobox({ id, value, onChange }) {
   const inputValue = isTyping ? search : (displayVal || '');
 
   const filterQuery = isTyping ? search : '';
-  const filtered = CROP_SUGGESTIONS.filter((s) =>
-    s.toLowerCase().includes(filterQuery.toLowerCase())
-  );
+  const filtered = CROP_SUGGESTIONS.filter((s) => foldText(s).includes(foldText(filterQuery)));
 
   const handleInputChange = (e) => {
     const val = e.target.value;

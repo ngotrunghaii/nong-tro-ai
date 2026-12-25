@@ -1,5 +1,6 @@
-import { adminQuery, adminIdValid, adminBodyValid, adminUserFields, publicAdminUser, publicAdminOwner, escapeAdminSearch, adminDay } from '../utils/adminValidation.js';
-import { feedbackBodyError, feedbackQuery, feedbackIdValid, publicFeedback, escapeFeedbackSearch } from '../utils/feedbackValidation.js';
+import { searchFilter } from '../utils/searchPattern.js';
+import { adminQuery, adminIdValid, adminBodyValid, adminUserFields, publicAdminUser, publicAdminOwner, adminDay } from '../utils/adminValidation.js';
+import { feedbackBodyError, feedbackQuery, feedbackIdValid, publicFeedback } from '../utils/feedbackValidation.js';
 import User from '../models/User.js';
 import CultivationArea from '../models/CultivationArea.js';
 import Expense from '../models/Expense.js';
@@ -64,13 +65,7 @@ export const getUsers = async (req, res, next) => {
     const skip = (page - 1) * limit;
     const query = {};
 
-    // Search by fullName or email
-    if (search) {
-      query.$or = [
-        { fullName: { $regex: escapeAdminSearch(search), $options: 'i' } },
-        { email: { $regex: escapeAdminSearch(search), $options: 'i' } }
-      ];
-    }
+    Object.assign(query, searchFilter(search, ['fullName', 'email']));
 
     // Filter by status
     if (status === 'active') {
@@ -218,20 +213,10 @@ export const getCultivationAreas = async (req, res, next) => {
     const skip = (page - 1) * limit;
     const query = {};
 
-    if (search) {
-      const matchingUsers = await User.find({
-        $or: [
-          { fullName: { $regex: escapeAdminSearch(search), $options: 'i' } },
-          { email: { $regex: escapeAdminSearch(search), $options: 'i' } }
-        ]
-      }).select('_id');
-      const userIds = matchingUsers.map(u => u._id);
-
-      query.$or = [
-        { name: { $regex: escapeAdminSearch(search), $options: 'i' } },
-        { location: { $regex: escapeAdminSearch(search), $options: 'i' } },
-        { user: { $in: userIds } }
-      ];
+    const matches = searchFilter(search, ['name', 'location']);
+    if (matches.$or) {
+      const matchingUsers = await User.find(searchFilter(search, ['fullName', 'email'])).select('_id');
+      query.$or = [...matches.$or, { user: { $in: matchingUsers.map(u => u._id) } }];
     }
 
     if (status) query.status = status;
@@ -343,14 +328,7 @@ export const getActivities = async (req, res, next) => {
     const skip = (page - 1) * limit;
     const query = {};
 
-    if (search) {
-      query.$or = [
-        { actorName: { $regex: escapeAdminSearch(search), $options: 'i' } },
-        { actorEmail: { $regex: escapeAdminSearch(search), $options: 'i' } },
-        { targetName: { $regex: escapeAdminSearch(search), $options: 'i' } },
-        { description: { $regex: escapeAdminSearch(search), $options: 'i' } }
-      ];
-    }
+    Object.assign(query, searchFilter(search, ['actorName', 'actorEmail', 'targetName', 'description']));
 
     if (action) query.action = action;
     if (actor) query.actor = actor;
@@ -402,10 +380,7 @@ export const getAllFeedback = async (req, res, next) => {
     if (parsed.error) return errorResponse(res, parsed.error, [], 400);
     const { page, limit, search, status, category, sort } = parsed;
     const query = {};
-    if (search) query.$or = [
-      { subject: { $regex: escapeFeedbackSearch(search), $options: 'i' } },
-      { contactEmail: { $regex: escapeFeedbackSearch(search), $options: 'i' } },
-    ];
+    Object.assign(query, searchFilter(search, ['subject', 'contactEmail']));
     if (status) query.status = status;
     if (category) query.category = category;
     const [feedbacks, total] = await Promise.all([

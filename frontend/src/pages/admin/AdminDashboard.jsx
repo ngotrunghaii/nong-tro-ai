@@ -33,7 +33,7 @@ export default function AdminDashboard() {
   if (error) {
     return (
       <div className="bg-red-50 border border-red-200 text-red-600 p-4 rounded-lg flex items-center">
-        <span className="font-semibold">{error}</span><button type="button" onClick={() => { setLoading(true); void fetchStats(); }}>Thử lại</button>
+        <span className="font-semibold">{error}</span><button type="button" onClick={() => { setLoading(true); void fetchStats(); }} className="ml-3 shrink-0 px-3 min-h-[44px] rounded-lg border border-current font-semibold hover:bg-white/60">Thử lại</button>
       </div>
     );
   }
@@ -46,8 +46,8 @@ export default function AdminDashboard() {
     { title: 'Bị khóa', value: stats.users.locked, icon: UserX, color: 'text-red-600', bg: 'bg-red-100' },
     { title: 'Khu canh tác', value: stats.cultivationAreas, icon: Map, color: 'text-orange-600', bg: 'bg-orange-100' },
     { title: 'Nhật ký canh tác', value: stats.farmingLogs, icon: Activity, color: 'text-purple-600', bg: 'bg-purple-100' },
-    { title: 'Tổng chi phí', value: stats.expenses, icon: Wallet, color: 'text-rose-600', bg: 'bg-rose-100' },
-    { title: 'Tổng thu hoạch', value: stats.harvests, icon: Tractor, color: 'text-amber-600', bg: 'bg-amber-100' }
+    { title: 'Khoản chi phí', value: stats.expenses, icon: Wallet, color: 'text-rose-600', bg: 'bg-rose-100' },
+    { title: 'Đợt thu hoạch', value: stats.harvests, icon: Tractor, color: 'text-amber-600', bg: 'bg-amber-100' }
   ];
 
   return (
@@ -67,7 +67,7 @@ export default function AdminDashboard() {
               </div>
               <div className="ml-4">
                 <p className="text-sm font-medium text-slate-500">{card.title}</p>
-                <h3 className="text-2xl font-bold text-slate-800">{card.value.toLocaleString()}</h3>
+                <h3 className="text-2xl font-bold text-slate-800">{card.value.toLocaleString('vi-VN')}</h3>
               </div>
             </div>
           );
@@ -96,7 +96,7 @@ export default function AdminDashboard() {
                   <td className="px-6 py-4 text-slate-500">{user.email}</td>
                   <td className="px-6 py-4">
                     <span className="px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-100 text-emerald-700">
-                      {user.role}
+                      {user.role === 'admin' ? 'Quản trị viên' : 'Nông dân'}
                     </span>
                   </td>
                   <td className="px-6 py-4">

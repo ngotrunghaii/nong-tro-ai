@@ -392,10 +392,10 @@ module.exports = async () => {
 
         s.observe({ totalAreaRendered });
 
-        s.assert.equal(
-          totalAreaRendered,
-          '1.1 ha',
-          `Expected total area of 1 ha + 1000 m2 to be standardized as "1.1 ha", but got "${totalAreaRendered}"`
+        // Both spellings are allowed by the expectation above; the site now writes decimals the Vietnamese way.
+        s.assert.ok(
+          ['1.1 ha', '1,1 ha'].includes(totalAreaRendered),
+          `Expected total area of 1 ha + 1000 m2 to be standardized as "1,1 ha", but got "${totalAreaRendered}"`
         );
 
         return {

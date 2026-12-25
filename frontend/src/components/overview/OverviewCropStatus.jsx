@@ -1,46 +1,33 @@
 import React from 'react';
 import { ArrowRight, MapPin } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { formatArea, getVietnameseName } from '../../utils/formatUtils';
+import { formatArea } from '../../utils/formatUtils';
+import { cropCodeToLabel, cropLabelToCode } from '../../utils/cropTypes';
+import { STAGE_LABELS } from '../../utils/labels';
 
 export default function OverviewCropStatus({ areas }) {
   let displayCrops = [];
-
-  const translateCropType = (type) => {
-    if (!type) return 'Chưa cập nhật';
-    const t = type.toLowerCase();
-    if (t.includes('rice') || t.includes('lúa')) return 'Lúa';
-    if (t.includes('cassava') || t.includes('mì') || t.includes('sắn')) return 'Mì / Sắn';
-    if (t.includes('corn') || t.includes('maize') || t.includes('bắp')) return 'Bắp';
-    if (t.includes('vegetable') || t.includes('rau')) return 'Rau màu';
-    if (t.includes('fruit') || t.includes('trái')) return 'Cây ăn trái';
-    return type;
-  };
 
   if (areas && areas.length > 0) {
     displayCrops = areas.map((area) => {
       let emoji = '🌱';
       let avatarGrad = 'from-emerald-500 to-emerald-400';
-      let barColor = '#10b981';
       let bgColor = '#d1fae5';
 
-      const typeStr = (area.cropType || '').toLowerCase();
-      if (typeStr.includes('sầu riêng')) {
+      const crop = cropLabelToCode(area.cropType);
+      if (crop === 'durian') {
         emoji = '🌳';
-      } else if (typeStr.includes('lúa') || typeStr.includes('rice')) {
+      } else if (crop === 'rice') {
         emoji = '🌾';
         avatarGrad = 'from-blue-500 to-cyan-400';
-        barColor = '#3b82f6';
         bgColor = '#dbeafe';
-      } else if (typeStr.includes('mì') || typeStr.includes('sắn') || typeStr.includes('cassava')) {
+      } else if (crop === 'cassava') {
         emoji = '🍠';
         avatarGrad = 'from-amber-500 to-yellow-400';
-        barColor = '#f59e0b';
         bgColor = '#fef3c7';
-      } else if (typeStr.includes('bắp') || typeStr.includes('corn')) {
+      } else if (crop === 'corn') {
         emoji = '🌽';
         avatarGrad = 'from-yellow-400 to-amber-500';
-        barColor = '#eab308';
         bgColor = '#fef08a';
       }
 
@@ -51,26 +38,12 @@ export default function OverviewCropStatus({ areas }) {
         areaText = `DT: ${area.area}`;
       }
 
-      let stageText;
-      let fakePct;
-      if (area.status === 'warning') {
-        stageText = 'Cần cập nhật nhật ký';
-        fakePct = 50;
-      } else if (area.status === 'completed') {
-        stageText = 'Đã thu hoạch';
-        fakePct = 100;
-      } else {
-        stageText = 'Phát triển ổn định';
-        fakePct = 75;
-      }
-
       return {
         id: area._id,
         name: area.name || 'Khu canh tác',
-        cropType: getVietnameseName(area.cropType) || translateCropType(area.cropType),
-        stage: stageText,
-        pct: fakePct,
-        barColor,
+        cropType: cropCodeToLabel(area.cropType) || 'Chưa cập nhật',
+        stage: STAGE_LABELS[area.currentStage] || 'Chưa cập nhật',
+        isPaused: area.status === 'paused',
         bgColor,
         avatarGrad,
         emoji,
@@ -97,7 +70,7 @@ export default function OverviewCropStatus({ areas }) {
                 {crop.emoji}
               </div>
 
-              {/* Info + progress */}
+              {/* Info + stage */}
               <div className="flex-1 min-w-0">
                 <div className="flex items-start justify-between mb-1">
                   <div>
@@ -121,14 +94,12 @@ export default function OverviewCropStatus({ areas }) {
                   </div>
                 )}
                 
-                <div className="flex items-center gap-2 mt-1.5">
-                  <div className="flex-1 h-1.5 rounded-full overflow-hidden" style={{ backgroundColor: crop.bgColor }}>
-                    <div
-                      className="h-full rounded-full transition-all duration-700 opacity-80"
-                      style={{ width: `${crop.pct}%`, backgroundColor: crop.barColor }}
-                    />
-                  </div>
-                  <span className="text-[10px] font-medium text-slate-500 shrink-0">{crop.stage}</span>
+                <div className="flex flex-wrap items-center gap-1.5 mt-1.5 text-[11px]">
+                  <span className="text-slate-500">Giai đoạn:</span>
+                  <span className="px-2 py-0.5 rounded-full font-bold text-slate-700" style={{ backgroundColor: crop.bgColor }}>{crop.stage}</span>
+                  {crop.isPaused && (
+                    <span className="px-2 py-0.5 rounded-full font-bold bg-amber-100 text-amber-700">Tạm dừng</span>
+                  )}
                 </div>
               </div>
             </div>

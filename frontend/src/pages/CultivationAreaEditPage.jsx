@@ -10,12 +10,16 @@ import {
 } from 'lucide-react';
 
 import CultivationAreaForm from '../components/cultivation/CultivationAreaForm';
+import { imageRequestConfig } from '../utils/imageRequest';
 import CultivationImageUpload from '../components/cultivation/CultivationImageUpload';
 import CultivationFormSummary from '../components/cultivation/CultivationFormSummary';
 import apiClient from '../services/apiClient';
 import { useAuth } from '../contexts/AuthContext';
 import { authStorage } from '../utils/authStorage';
 import { cropCodeToLabel, cropLabelToCode } from '../utils/cropTypes';
+import { isAreaSizeTooLarge, AREA_SIZE_TOO_LARGE } from '../utils/formatUtils';
+import RecordConflictNotice from '../components/ui/RecordConflictNotice';
+import { isRecordConflict, isUnconfirmedSave, reconcileSave, reloadErrorMessage, RECORD_GONE_MESSAGE } from '../utils/recordConflict';
 
 function validate(data) {
   const errs = {};
@@ -27,6 +31,7 @@ function validate(data) {
   }
 
   if (!data.areaSize || Number(data.areaSize) <= 0) errs.areaSize = 'Diện tích phải lớn hơn 0';
+  else if (isAreaSizeTooLarge(data.areaSize, data.areaUnit)) errs.areaSize = AREA_SIZE_TOO_LARGE;
   const hasGPS = data.latitude !== '' && data.latitude !== null && data.latitude !== undefined && 
                  data.longitude !== '' && data.longitude !== null && data.longitude !== undefined;
 
@@ -85,6 +90,36 @@ const TIPS = [
   'Lưu ý: Bạn có thể cập nhật lại thông tin bất cứ lúc nào',
 ];
 
+const areaToForm = (area) => {
+  let lat = '';
+  let lng = '';
+  if (area.latitude != null) lat = area.latitude;
+  else if (area.coordinates && area.coordinates.lat != null) lat = area.coordinates.lat;
+
+  if (area.longitude != null) lng = area.longitude;
+  else if (area.coordinates && area.coordinates.lng != null) lng = area.coordinates.lng;
+
+  return {
+    name: area.name || '',
+    cropType: cropCodeToLabel(area.cropType) || '',
+    areaSize: area.areaSize || '',
+    areaUnit: area.areaUnit || 'ha',
+    plantCount: area.plantCount || '',
+    location: area.location || '',
+    latitude: lat,
+    longitude: lng,
+    currentStage: area.currentStage || '',
+    startDate: area.startDate ? area.startDate.substring(0, 10) : '',
+    expectedHarvestDate: area.expectedHarvestDate ? area.expectedHarvestDate.substring(0, 10) : '',
+    waterSource: area.waterSource || '',
+    farmingMethod: area.farmingMethod || '',
+    note: area.note || '',
+    imageFile: null,
+    removeImage: false,
+    version: area.version ?? 0,
+  };
+};
+
 export default function CultivationAreaEditPage() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -109,7 +144,9 @@ export default function CultivationAreaEditPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [errors, setErrors] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [apiError, setApiError] = useState(null);
+  const [conflict, setConflict] = useState(null);
 
   // When session/user changes, invalidate pending requests and reset submitting lock
   useEffect(() => {
@@ -117,7 +154,17 @@ export default function CultivationAreaEditPage() {
     submittingRef.current = false;
     setIsSubmitting(false);
     setApiError(null);
+    setConflict(null);
   }, [sessionRevision, token, currentUserId]);
+
+  const fillForm = (area) => {
+    setFormData(areaToForm(area));
+    if (area.image?.secureUrl) {
+      setExistingImageUrl(area.image.secureUrl);
+    } else {
+      setExistingImageUrl(null);
+    }
+  };
 
   /* ── Fetch Data ── */
   useEffect(() => {
@@ -143,43 +190,14 @@ export default function CultivationAreaEditPage() {
     const fetchData = async () => {
       setIsLoading(true);
       setApiError(null);
+      setConflict(null);
       try {
         const response = await apiClient.get(`/cultivation-areas/${id}`);
         if (!isCurrentDetailFetch()) return;
         const area = response.data?.data;
         if (!area) return;
         
-        let lat = '';
-        let lng = '';
-        if (area.latitude != null) lat = area.latitude;
-        else if (area.coordinates && area.coordinates.lat != null) lat = area.coordinates.lat;
-        
-        if (area.longitude != null) lng = area.longitude;
-        else if (area.coordinates && area.coordinates.lng != null) lng = area.coordinates.lng;
-
-        setFormData({
-          name: area.name || '',
-          cropType: cropCodeToLabel(area.cropType) || '',
-          areaSize: area.areaSize || '',
-          areaUnit: area.areaUnit || 'ha',
-          plantCount: area.plantCount || '',
-          location: area.location || '',
-          latitude: lat,
-          longitude: lng,
-          currentStage: area.currentStage || '',
-          startDate: area.startDate ? area.startDate.substring(0, 10) : '',
-          expectedHarvestDate: area.expectedHarvestDate ? area.expectedHarvestDate.substring(0, 10) : '',
-          waterSource: area.waterSource || '',
-          farmingMethod: area.farmingMethod || '',
-          note: area.note || '',
-          imageFile: null,
-        });
-
-        if (area.image?.secureUrl) {
-          setExistingImageUrl(area.image.secureUrl);
-        } else {
-          setExistingImageUrl(null);
-        }
+        fillForm(area);
 
       } catch (error) {
         if (!isCurrentDetailFetch()) return;
@@ -197,7 +215,7 @@ export default function CultivationAreaEditPage() {
       }
     };
     fetchData();
-  }, [id, sessionRevision, token, currentUserId]);
+  }, [id, sessionRevision, token, currentUserId, loadAttempt]);
 
   /* ── Field change handler ── */
   const handleChange = (field, value) => {
@@ -209,11 +227,64 @@ export default function CultivationAreaEditPage() {
   };
 
   /* ── Submit ── */
+  const trackSubmit = () => {
+    const seq = ++submitSeqRef.current;
+    const reqToken = authStorage.getToken();
+    const reqRev = authStorage.getRevision();
+    const reqUser = authStorage.getUser();
+    const reqUserId = reqUser?._id || reqUser?.id;
+    return () => {
+      if (!isMountedRef.current || seq !== submitSeqRef.current) return false;
+      const currentUser = authStorage.getUser();
+      return authStorage.getToken() === reqToken
+        && authStorage.getRevision() === reqRev
+        && (currentUser?._id || currentUser?.id) === reqUserId;
+    };
+  };
+
+  // Replace the edited content with the server copy, only when the user asks for it.
+  const handleReloadLatest = async () => {
+    if (submittingRef.current) return;
+    submittingRef.current = true;
+    const isCurrentSubmit = trackSubmit();
+    const detailSeq = fetchDetailSeqRef.current;
+    const isCurrentReload = () => isCurrentSubmit() && detailSeq === fetchDetailSeqRef.current;
+    setApiError(null);
+    const unconfirmed = Boolean(conflict?.unconfirmed);
+    setConflict({ state: 'reloading', unconfirmed });
+    try {
+      const response = await apiClient.get(`/cultivation-areas/${id}`);
+      if (!isCurrentReload()) return;
+      const latest = response.data?.data;
+      if (!latest || String(latest.id) !== String(id)) throw new Error('Invalid area response');
+      if (latest.status === 'archived' || latest.archivedAt) {
+        setConflict({ state: 'conflict', error: RECORD_GONE_MESSAGE });
+        return;
+      }
+      if (unconfirmed) {
+        const result = reconcileSave(formData, areaToForm(latest));
+        if (result === 'saved') {
+          alert('Cập nhật khu canh tác thành công.');
+          navigate(`/cultivation-areas/${id}`);
+        } else setConflict({ state: result });
+        return;
+      }
+      fillForm(latest);
+      setErrors({});
+      setConflict({ state: 'reloaded' });
+    } catch (error) {
+      if (isCurrentReload()) setConflict({ state: 'conflict', unconfirmed, error: reloadErrorMessage(error) });
+    } finally {
+      if (isCurrentSubmit()) submittingRef.current = false;
+    }
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (submittingRef.current) return;
     if (!reportDateInputValidity(e.currentTarget)) return;
     setApiError(null);
+    setConflict(null);
     const errs = validate(formData);
     if (Object.keys(errs).length > 0) {
       setErrors(errs);
@@ -225,22 +296,12 @@ export default function CultivationAreaEditPage() {
 
     submittingRef.current = true;
     setIsSubmitting(true);
-    const seq = ++submitSeqRef.current;
-    const reqToken = authStorage.getToken();
-    const reqRev = authStorage.getRevision();
-    const reqUser = authStorage.getUser();
-    const reqUserId = reqUser?._id || reqUser?.id;
-    const isCurrentSubmit = () => {
-      if (!isMountedRef.current || seq !== submitSeqRef.current) return false;
-      const currentUser = authStorage.getUser();
-      return authStorage.getToken() === reqToken
-        && authStorage.getRevision() === reqRev
-        && (currentUser?._id || currentUser?.id) === reqUserId;
-    };
+    const isCurrentSubmit = trackSubmit();
 
     try {
       const formPayload = new FormData();
       formPayload.append('name', formData.name);
+      formPayload.append('version', formData.version);
       const cropCode = cropLabelToCode(formData.cropType) || formData.cropType.trim();
       formPayload.append('cropType', cropCode);
       formPayload.append('areaSize', formData.areaSize);
@@ -282,9 +343,11 @@ export default function CultivationAreaEditPage() {
       
       if (formData.imageFile) {
         formPayload.append('image', formData.imageFile);
+      } else if (formData.removeImage) {
+        formPayload.append('removeImage', 'true');
       }
 
-      await apiClient.put(`/cultivation-areas/${id}`, formPayload);
+      await apiClient.put(`/cultivation-areas/${id}`, formPayload, imageRequestConfig(formData.imageFile));
 
       if (!isCurrentSubmit()) return;
 
@@ -298,6 +361,11 @@ export default function CultivationAreaEditPage() {
 
       submittingRef.current = false;
       setIsSubmitting(false);
+      const unconfirmed = isUnconfirmedSave(error);
+      if (unconfirmed || isRecordConflict(error)) {
+        setConflict({ state: 'conflict', unconfirmed });
+        return;
+      }
       console.error(error);
       if (error.response?.status === 401) {
         setApiError('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
@@ -332,6 +400,13 @@ export default function CultivationAreaEditPage() {
         <div className="mb-6 bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-xl text-sm">
           {apiError}
         </div>
+        <button
+          type="button"
+          onClick={() => setLoadAttempt(value => value + 1)}
+          className="mr-3 px-5 py-2.5 bg-emerald-600 text-white text-sm font-semibold rounded-xl hover:bg-emerald-700 transition"
+        >
+          Thử lại
+        </button>
         <button
           type="button"
           onClick={() => navigate('/cultivation-areas')}
@@ -394,6 +469,11 @@ export default function CultivationAreaEditPage() {
 
       {/* ── Main 2-column layout ─────────────────────────────────── */}
       <form onSubmit={handleSubmit} noValidate>
+        {conflict && (
+          <div className="mb-6">
+            <RecordConflictNotice conflict={conflict} onReload={handleReloadLatest} />
+          </div>
+        )}
         {apiError && (
           <div className="mb-6 bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-xl text-sm">
             {apiError}
@@ -436,6 +516,8 @@ export default function CultivationAreaEditPage() {
                 value={formData.imageFile}
                 existingImageUrl={existingImageUrl}
                 onChange={(file) => handleChange('imageFile', file)}
+                removeExisting={formData.removeImage}
+                onRemoveExistingChange={(remove) => handleChange('removeImage', remove)}
               />
             </div>
 
@@ -458,7 +540,7 @@ export default function CultivationAreaEditPage() {
           </button>
           <button
             type="submit"
-            disabled={isSubmitting}
+            disabled={isSubmitting || conflict?.state === 'reloading'}
             className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-sm font-bold rounded-xl shadow-xs transition min-h-[44px]"
           >
             <Save size={16} />

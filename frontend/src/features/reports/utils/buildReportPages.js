@@ -7,6 +7,50 @@
  * - Dòng "TỔNG CỘNG" chỉ xuất hiện ở cuối bảng khi đã hiển thị hết dữ liệu.
  * - Khối chữ ký và ghi chú LUÔN gắn liền với phần kết luận của trang cuối (tránh cô lập một mình trên trang trắng).
  */
+const SINGLE_ROW_HEIGHT = 24;
+const LINE_HEIGHT = 12;
+const TABLE_WIDTH = 730;
+const CELL_PADDING = 14;
+
+// Width of the 9px table text; without a canvas (unit tests) a wide average character is assumed.
+let canvasContext;
+const textWidth = (text, weight) => {
+  if (typeof document === 'undefined') return text.length * 5.5;
+  canvasContext ??= document.createElement('canvas').getContext('2d');
+  canvasContext.font = `${weight} 9px "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif`;
+  return canvasContext.measureText(text).width;
+};
+
+const countLines = (text, columnShare, weight) => {
+  const available = TABLE_WIDTH * columnShare - CELL_PADDING;
+  let lines = 1;
+  let used = 0;
+  for (const word of String(text ?? '').split(/\s+/)) {
+    const width = textWidth(`${word} `, weight);
+    if (used > 0 && used + width > available) { lines++; used = 0; }
+    lines += Math.ceil(width / available) - 1;
+    used += width > available ? width % available : width;
+  }
+  return lines;
+};
+
+// Long names wrap inside the fixed A4 page, so the height of a row depends on its text.
+// The shares are the column widths of the two tables in ReportPrintTemplate.
+const rowHeight = (row, titleShare) => Math.max(
+  SINGLE_ROW_HEIGHT,
+  Math.max(countLines(row.title, titleShare, 600), countLines(row.areaName, 0.2, 400)) * LINE_HEIGHT + 10
+);
+export const expenseRowHeight = row => rowHeight(row, 0.32);
+export const harvestRowHeight = row => rowHeight(row, 0.3);
+
+const totalHeight = (rows, heightOf) => rows.reduce((sum, row) => sum + heightOf(row), 0);
+const countFitting = (rows, heightOf, available) => {
+  let used = 0;
+  let count = 0;
+  while (count < rows.length && used + heightOf(rows[count]) <= available) used += heightOf(rows[count++]);
+  return count;
+};
+
 export const buildReportPages = (data) => {
   const { metadata, summary, assessment, expenseCategories, areas, expenses, harvests } = data;
   const pages = [];
@@ -27,8 +71,6 @@ export const buildReportPages = (data) => {
   // Dung lượng chiều cao khả dụng trên các trang chi tiết
   // 1123px - 42px (Mini Header) - 24px (Footer) - 44px (Padding top/bottom) = 1013px
   const USABLE_HEIGHT = 980; // Ngưỡng an toàn 980px để tránh tràn
-  const EXPENSE_ROW_HEIGHT = 24;
-  const HARVEST_ROW_HEIGHT = 24;
   const TABLE_HEADER_OVERHEAD = 58; // Section Heading (28px) + thead (26px) + margin (4px)
   const TABLE_TOTAL_HEIGHT = 26;
   const SIGNATURE_BLOCK_HEIGHT = 145;
@@ -48,7 +90,7 @@ export const buildReportPages = (data) => {
     if (currentExpenses.length > 0) {
       const isFirstExpenseChunk = currentExpenses.length === expenses.length;
       const baseExpenseHeight = TABLE_HEADER_OVERHEAD;
-      const fullExpenseHeight = baseExpenseHeight + (currentExpenses.length * EXPENSE_ROW_HEIGHT) + TABLE_TOTAL_HEIGHT;
+      const fullExpenseHeight = baseExpenseHeight + totalHeight(currentExpenses, expenseRowHeight) + TABLE_TOTAL_HEIGHT;
 
       // Nếu không còn thu hoạch và trang này cần nhận chữ ký:
       const willNeedSignatureHere = currentHarvests.length === 0 && !signaturePlaced;
@@ -85,7 +127,7 @@ export const buildReportPages = (data) => {
       } else {
         // Cần cắt bớt chi phí sang trang tiếp
         const availableForRows = remainingHeight - baseExpenseHeight;
-        let countToTake = Math.max(1, Math.floor(availableForRows / EXPENSE_ROW_HEIGHT));
+        let countToTake = Math.max(1, countFitting(currentExpenses, expenseRowHeight, availableForRows));
 
         // Tránh orphan row: nếu lấy hết mà không đủ chỗ cho chữ ký, giữ lại 3 dòng sang trang sau
         if (countToTake >= currentExpenses.length && willNeedSignatureHere) {
@@ -123,10 +165,10 @@ export const buildReportPages = (data) => {
     }
 
     // 2. Phân bổ Bảng Thu hoạch (nếu còn chỗ)
-    if (currentHarvests.length > 0 && remainingHeight > (TABLE_HEADER_OVERHEAD + (2 * HARVEST_ROW_HEIGHT) + TABLE_TOTAL_HEIGHT)) {
+    if (currentHarvests.length > 0 && remainingHeight > (TABLE_HEADER_OVERHEAD + totalHeight(currentHarvests.slice(0, 2), harvestRowHeight) + TABLE_TOTAL_HEIGHT)) {
       const isFirstHarvestChunk = currentHarvests.length === harvests.length;
       const baseHarvestHeight = TABLE_HEADER_OVERHEAD;
-      const fullHarvestHeight = baseHarvestHeight + (currentHarvests.length * HARVEST_ROW_HEIGHT) + TABLE_TOTAL_HEIGHT;
+      const fullHarvestHeight = baseHarvestHeight + totalHeight(currentHarvests, harvestRowHeight) + TABLE_TOTAL_HEIGHT;
       const willNeedSignatureHere = !signaturePlaced;
       const requiredHeightWithSig = fullHarvestHeight + (willNeedSignatureHere ? (SIGNATURE_BLOCK_HEIGHT + SECTION_GAP) : 0);
 
@@ -164,7 +206,7 @@ export const buildReportPages = (data) => {
       } else {
         // Cần cắt bớt thu hoạch sang trang tiếp
         const availableForRows = remainingHeight - baseHarvestHeight;
-        let countToTake = Math.max(1, Math.floor(availableForRows / HARVEST_ROW_HEIGHT));
+        let countToTake = Math.max(1, countFitting(currentHarvests, harvestRowHeight, availableForRows));
         if (countToTake >= currentHarvests.length && currentHarvests.length > 2) {
           countToTake = currentHarvests.length - 2;
         }

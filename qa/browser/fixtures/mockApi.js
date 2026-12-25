@@ -120,6 +120,7 @@ class MockApiManager {
         body: JSON.stringify({
           success: true,
           data: {
+            stats: { totalAreas: 3, totalCost: 15000000, totalHarvest: 45000000, totalHarvestQuantity: 0, harvestQuantities: [], estimatedProfit: 30000000 },
             areasCount: 3,
             activeSeasonsCount: 2,
             totalExpenses: 15000000,

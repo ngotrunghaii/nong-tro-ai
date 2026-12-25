@@ -10,12 +10,16 @@ import {
 } from 'lucide-react';
 
 import CultivationAreaForm from '../components/cultivation/CultivationAreaForm';
+import { imageRequestConfig } from '../utils/imageRequest';
+import { isUnconfirmedSave, UNCONFIRMED_CREATE_MESSAGE } from '../utils/recordConflict';
 import CultivationImageUpload from '../components/cultivation/CultivationImageUpload';
 import CultivationFormSummary from '../components/cultivation/CultivationFormSummary';
 import apiClient from '../services/apiClient';
+import useScrollToMessage from '../hooks/useScrollToMessage';
 import { useAuth } from '../contexts/AuthContext';
 import { authStorage } from '../utils/authStorage';
 import { cropLabelToCode } from '../utils/cropTypes';
+import { isAreaSizeTooLarge, AREA_SIZE_TOO_LARGE } from '../utils/formatUtils';
 
 /* ── Initial state ── */
 const INITIAL_FORM = {
@@ -49,6 +53,8 @@ function validate(data) {
     errs.areaSize = 'Diện tích là bắt buộc';
   } else if (isNaN(Number(data.areaSize)) || Number(data.areaSize) <= 0) {
     errs.areaSize = 'Diện tích phải lớn hơn 0';
+  } else if (isAreaSizeTooLarge(data.areaSize, data.areaUnit)) {
+    errs.areaSize = AREA_SIZE_TOO_LARGE;
   }
 
   const hasGPS = data.latitude !== '' && data.latitude !== null && data.latitude !== undefined && 
@@ -114,6 +120,8 @@ export default function CultivationAreaCreatePage() {
   const currentUserId = user?._id || user?.id;
 
   const submittingRef = useRef(false);
+  // One key per new area: sending the same save again returns the area that already exists.
+  const creationKeyRef = useRef(null);
   const submitSeqRef = useRef(0);
   const isMountedRef = useRef(true);
 
@@ -128,6 +136,7 @@ export default function CultivationAreaCreatePage() {
   const [errors, setErrors] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [apiError, setApiError] = useState(null);
+  const errorRef = useScrollToMessage(apiError);
 
   // When session/user changes, invalidate in-flight requests and unlock submitting state
   useEffect(() => {
@@ -215,7 +224,11 @@ export default function CultivationAreaCreatePage() {
         formPayload.append('image', formData.imageFile);
       }
 
-      await apiClient.post('/cultivation-areas', formPayload);
+      const config = imageRequestConfig(formData.imageFile);
+      creationKeyRef.current ??= crypto.randomUUID();
+      await apiClient.post('/cultivation-areas', formPayload, {
+        ...config, headers: { ...config.headers, 'Idempotency-Key': creationKeyRef.current },
+      });
 
       if (!isCurrentSubmit()) return;
 
@@ -230,7 +243,11 @@ export default function CultivationAreaCreatePage() {
       submittingRef.current = false;
       setIsSubmitting(false);
       console.error(error);
-      if (error.response?.status === 401) {
+      // The user has been told about the earlier save; the next press starts a separate one.
+      if (error.response?.data?.code === 'DRAFT_SUBMISSION_CONFLICT') creationKeyRef.current = null;
+      if (isUnconfirmedSave(error)) {
+        setApiError(UNCONFIRMED_CREATE_MESSAGE);
+      } else if (error.response?.status === 401) {
         setApiError('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
       } else if (error.response?.status === 400) {
         setApiError(error.response.data?.message || 'Dữ liệu không hợp lệ.');
@@ -285,7 +302,7 @@ export default function CultivationAreaCreatePage() {
       {/* ── Main 2-column layout ─────────────────────────────────── */}
       <form onSubmit={handleSubmit} noValidate>
         {apiError && (
-          <div className="mb-6 bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-xl text-sm">
+          <div ref={errorRef} role="alert" className="mb-6 bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-xl text-sm">
             {apiError}
           </div>
         )}
@@ -341,7 +358,8 @@ export default function CultivationAreaCreatePage() {
           <button
             type="button"
             onClick={handleCancel}
-            className="w-full sm:w-auto px-5 py-3 border border-slate-200 bg-white text-slate-700 text-sm font-bold rounded-xl hover:bg-slate-50 transition min-h-[44px] flex items-center justify-center"
+            disabled={isSubmitting}
+            className="w-full sm:w-auto px-5 py-3 border border-slate-200 bg-white text-slate-700 text-sm font-bold rounded-xl hover:bg-slate-50 disabled:opacity-50 transition min-h-[44px] flex items-center justify-center"
           >
             Hủy
           </button>

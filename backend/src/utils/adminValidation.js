@@ -5,7 +5,6 @@ import { parseLedgerDate } from './ledgerValidation.js';
 export const adminUserFields = 'fullName email phone role isActive avatar createdAt updatedAt';
 export const adminIdValid = value => typeof value === 'string' && /^[a-f0-9]{24}$/i.test(value);
 export const adminBodyValid = body => body !== null && typeof body === 'object' && !Array.isArray(body);
-export const escapeAdminSearch = value => value.replace(/[.*+?^$()|[\]\\]/g, '\\$&');
 export function publicAdminOwner(value, detail = false) {
  if (!value) return null;
  const result = { _id: value._id, fullName: value.fullName, email: value.email };

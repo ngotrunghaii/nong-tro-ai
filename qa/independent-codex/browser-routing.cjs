@@ -5,7 +5,7 @@ const publicFiles=cp.execFileSync('rg',['--files','-g','*.png','-g','*.svg','-g'
 const allowedPublic=new Set(publicFiles.map(p=>'/'+p.replaceAll('\\','/').replace(/^frontend\/public\//,'')));
 const ancillary={
  '/api/admin/dashboard':{users:{total:3,active:2,locked:1},cultivationAreas:0,expenses:0,harvests:0,farmingLogs:0,diagnoses:0,recentUsers:[]},
- '/api/dashboard/overview':{recentActivities:[],areas:[],summary:{}},
+ '/api/dashboard/overview':{stats:{totalAreas:0,totalCost:0,totalHarvest:0,totalHarvestQuantity:0,harvestQuantities:[],estimatedProfit:0},recentActivities:[],areas:[],summary:{}},
  '/api/weather/overview':{areas:[],alerts:[]}
 };
 function frontendAsset(u){

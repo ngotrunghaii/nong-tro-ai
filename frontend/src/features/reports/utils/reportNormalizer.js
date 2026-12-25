@@ -1,52 +1,18 @@
 import {
   HARVEST_UNIT_KG_FACTORS,
+  HARVEST_UNIT_LABELS,
   summarizeHarvestQuantities,
   formatHarvestQuantitySummary,
 } from '../../../utils/harvestUnits';
+import { cropCodeToLabel } from '../../../utils/cropTypes';
+import { formatArea, formatMoney } from '../../../utils/formatUtils';
+import { EXPENSE_CATEGORY_LABELS, STAGE_LABELS } from '../../../utils/labels';
 
 /**
  * reportNormalizer.js
  * Chuẩn hóa toàn bộ dữ liệu báo cáo từ API summary / details để dùng chung cho cả PDF và Excel.
  * Đảm bảo: Lọc chính xác theo khu canh tác (cultivationAreaId) và thời gian, không để rò rỉ dữ liệu khu khác.
  */
-
-// Bảng dịch danh mục cây trồng
-export const CROP_TYPE_NAMES = {
-  durian: 'Sầu riêng',
-  rice: 'Lúa',
-  cassava: 'Sắn / Mì',
-  corn: 'Bắp / Ngô',
-  vegetable: 'Rau màu',
-  fruit: 'Cây ăn trái',
-  coffee: 'Cà phê',
-  pepper: 'Hồ tiêu',
-  other: 'Khác'
-};
-
-// Bảng dịch giai đoạn sinh trưởng
-export const STAGE_NAMES = {
-  planning: 'Kế hoạch',
-  seedling: 'Cây giống / Mạ',
-  growing: 'Đang sinh trưởng',
-  flowering: 'Ra hoa / Nuôi quả',
-  harvesting: 'Đang thu hoạch',
-  completed: 'Hoàn thành vụ'
-};
-
-// Bảng dịch danh mục chi phí
-export const EXPENSE_CATEGORY_NAMES = {
-  fertilizer: 'Phân bón',
-  pesticide: 'Thuốc BVTV',
-  seed: 'Giống cây',
-  labor: 'Nhân công',
-  irrigation: 'Tưới tiêu',
-  fuel: 'Nhiên liệu / Xăng dầu',
-  equipment: 'Máy móc / Thiết bị',
-  rent: 'Thuê đất / Thuê máy',
-  maintenance: 'Bảo trì / Sửa chữa',
-  transport: 'Vận chuyển',
-  other: 'Chi phí khác'
-};
 
 // Bảng dịch phương thức thanh toán
 export const PAYMENT_METHOD_NAMES = {
@@ -64,29 +30,13 @@ export const QUALITY_NAMES = {
   unknown: 'Chưa phân loại'
 };
 
-// Bảng dịch đơn vị sản lượng
-export const UNIT_NAMES = {
-  kg: 'kg',
-  ton: 'tấn',
-  quintal: 'tạ',
-  bag: 'bao',
-  piece: 'trái / quả',
-  other: 'đơn vị'
-};
-
 export const parseMoneyToNumber = (val) => {
   if (!val && val !== 0) return 0;
   if (typeof val === 'number') return val;
   return Number(val.toString().replace(/[^0-9.-]+/g, '')) || 0;
 };
 
-export const formatMoneyVND = (amount) => {
-  return new Intl.NumberFormat('vi-VN', {
-    style: 'currency',
-    currency: 'VND',
-    maximumFractionDigits: 0
-  }).format(amount || 0);
-};
+export const formatMoneyVND = formatMoney;
 
 const reportDateTime = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
@@ -259,7 +209,7 @@ export const normalizeReportData = (rawReportData = {}, customFilters = {}) => {
   const harvestUnitMap = {};
   filteredHarvests.forEach((har) => {
     const rawUnit = har.unit || 'kg';
-    const unitName = UNIT_NAMES[rawUnit] || rawUnit;
+    const unitName = HARVEST_UNIT_LABELS[rawUnit] || rawUnit;
     const qty = Number(har.quantity) || 0;
     harvestUnitMap[unitName] = (harvestUnitMap[unitName] || 0) + qty;
   });
@@ -272,9 +222,9 @@ export const normalizeReportData = (rawReportData = {}, customFilters = {}) => {
 
   if (harvestQuantities.length === 0 && rawReportData?.harvestQuantities?.length > 0 && !isCustomFiltered) {
     harvestQuantities = rawReportData.harvestQuantities.map((item) => ({
-      unit: UNIT_NAMES[item.unit] || item.unit || 'kg',
+      unit: HARVEST_UNIT_LABELS[item.unit] || item.unit || 'kg',
       quantity: item.quantity || 0,
-      formatted: `${(item.quantity || 0).toLocaleString('vi-VN')} ${UNIT_NAMES[item.unit] || item.unit || 'kg'}`
+      formatted: `${(item.quantity || 0).toLocaleString('vi-VN')} ${HARVEST_UNIT_LABELS[item.unit] || item.unit || 'kg'}`
     }));
   }
 
@@ -301,7 +251,7 @@ export const normalizeReportData = (rawReportData = {}, customFilters = {}) => {
   let expenseCategories = Object.entries(categoryMap)
     .sort((a, b) => b[1] - a[1])
     .map(([rawCat, amt], idx) => {
-      const categoryName = EXPENSE_CATEGORY_NAMES[rawCat] || rawCat;
+      const categoryName = EXPENSE_CATEGORY_LABELS[rawCat] || rawCat;
       const percentage =
         totalExpenses > 0
           ? Number(((amt / totalExpenses) * 100).toFixed(2))
@@ -322,7 +272,7 @@ export const normalizeReportData = (rawReportData = {}, customFilters = {}) => {
   if (expenseCategories.length === 0 && rawReportData?.expenseCategories?.length > 0 && !isCustomFiltered) {
     expenseCategories = rawReportData.expenseCategories.map((cat, idx) => {
       const rawCategory = cat._id || cat.category || 'other';
-      const categoryName = EXPENSE_CATEGORY_NAMES[rawCategory] || rawCategory;
+      const categoryName = EXPENSE_CATEGORY_LABELS[rawCategory] || rawCategory;
       const amount = parseMoneyToNumber(cat.amount || cat.total);
       const percentage =
         cat.percentage !== undefined
@@ -377,9 +327,9 @@ export const normalizeReportData = (rawReportData = {}, customFilters = {}) => {
   // 8. Chuẩn hóa Danh sách Khu canh tác
   const normalizedAreas = filteredAreas.map((area, idx) => {
     const rawCrop = area.cropType || area.currentCrop || 'other';
-    const cropName = CROP_TYPE_NAMES[rawCrop] || rawCrop;
+    const cropName = cropCodeToLabel(rawCrop);
     const rawStage = area.currentStage || 'growing';
-    const stageName = STAGE_NAMES[rawStage] || rawStage;
+    const stageName = STAGE_LABELS[rawStage] || rawStage;
     const areaSize = Number(area.areaSize) || 0;
     const areaUnit = area.areaUnit || 'ha';
     const areaSizeM2 =
@@ -394,9 +344,9 @@ export const normalizeReportData = (rawReportData = {}, customFilters = {}) => {
       areaSize,
       areaUnit,
       areaFormatted:
-        areaSize > 0 ? `${areaSize.toLocaleString('vi-VN')} ${areaUnit}` : '-',
+        areaSize > 0 ? formatArea(areaSize, areaUnit) : '-',
       areaSizeM2,
-      areaSizeM2Formatted: `${areaSizeM2.toLocaleString('vi-VN')} m²`,
+      areaSizeM2Formatted: formatArea(areaSizeM2),
       plantCount: area.plantCount
         ? Number(area.plantCount).toLocaleString('vi-VN')
         : '-',
@@ -413,7 +363,7 @@ export const normalizeReportData = (rawReportData = {}, customFilters = {}) => {
   // 9. Chuẩn hóa Danh sách Chi phí
   const normalizedExpenses = filteredExpenses.map((exp, idx) => {
     const rawCategory = exp.category || 'other';
-    const categoryName = EXPENSE_CATEGORY_NAMES[rawCategory] || rawCategory;
+    const categoryName = EXPENSE_CATEGORY_LABELS[rawCategory] || rawCategory;
     const amount = parseMoneyToNumber(exp.amount);
     const areaName =
       exp.cultivationArea?.name ||
@@ -435,7 +385,7 @@ export const normalizeReportData = (rawReportData = {}, customFilters = {}) => {
       amount,
       amountFormatted: formatMoneyVND(amount),
       paymentStatus:
-        exp.paymentStatus === 'pending' ? 'Chờ thanh toán' : 'Đã thanh toán',
+        exp.paymentStatus === 'pending' ? 'Chưa thanh toán' : 'Đã thanh toán',
       paymentMethod: PAYMENT_METHOD_NAMES[exp.paymentMethod] || 'Tiền mặt',
       supplier: exp.supplier || '-',
       note: exp.note || ''
@@ -446,7 +396,7 @@ export const normalizeReportData = (rawReportData = {}, customFilters = {}) => {
   const normalizedHarvests = filteredHarvests.map((har, idx) => {
     const quantity = Number(har.quantity) || 0;
     const rawUnit = har.unit || 'kg';
-    const unitName = UNIT_NAMES[rawUnit] || rawUnit;
+    const unitName = HARVEST_UNIT_LABELS[rawUnit] || rawUnit;
     const unitPrice = parseMoneyToNumber(har.unitPrice);
     const rev =
       har.totalRevenue !== undefined && har.totalRevenue !== null
@@ -456,7 +406,7 @@ export const normalizeReportData = (rawReportData = {}, customFilters = {}) => {
     // For display, unitPrice might be divided by factor if it's mass unit
     const factor = HARVEST_UNIT_KG_FACTORS[rawUnit];
     const displayUnitPrice = factor ? unitPrice / factor : unitPrice;
-    const displayUnitPriceUnit = factor ? 'kg' : (UNIT_NAMES[rawUnit] || rawUnit);
+    const displayUnitPriceUnit = factor ? 'kg' : (HARVEST_UNIT_LABELS[rawUnit] || rawUnit);
 
     const areaName =
       har.cultivationArea?.name ||
@@ -484,7 +434,7 @@ export const normalizeReportData = (rawReportData = {}, customFilters = {}) => {
       quality: QUALITY_NAMES[har.quality] || har.quality || 'Chưa phân loại',
       buyer: har.buyer || '-',
       paymentStatus:
-        har.paymentStatus === 'pending' ? 'Chờ thanh toán' : 'Đã thanh toán',
+        har.paymentStatus === 'pending' ? 'Chưa thanh toán' : 'Đã thanh toán',
       note: har.note || ''
     };
   });

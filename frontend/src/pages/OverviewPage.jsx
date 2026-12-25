@@ -34,11 +34,11 @@ function OverviewPage() {
     return Promise.allSettled([dashboardService.getOverview(), getWeatherOverview().catch(() => null)])
       .then(([dashRes, weatherRes]) => {
         if (!scope.current(request)) return;
-        if (dashRes.status !== 'fulfilled' || !dashRes.value?.success) throw new Error('Kh?ng th? t?i d? li?u t?ng quan');
-        setDashboardData(dashRes.value.data || {});
+        if (dashRes.status !== 'fulfilled' || !dashRes.value?.success || !dashRes.value.data?.stats) throw new Error('Không thể tải dữ liệu tổng quan');
+        setDashboardData(dashRes.value.data);
         setWeatherData(weatherRes.status === 'fulfilled' && weatherRes.value?.success ? weatherRes.value.data : null);
       }).catch(err => {
-        if (scope.current(request)) setError(err.message || 'Kh?ng th? t?i t?ng quan.');
+        if (scope.current(request)) setError(err.message || 'Không thể tải dữ liệu tổng quan.');
       }).finally(() => { if (scope.current(request)) setLoading(false); });
   }, [scope]);
 
@@ -71,11 +71,11 @@ function OverviewPage() {
     );
   }
 
-  const stats = dashboardData?.stats || { totalAreas: 0, totalCost: 0, totalHarvest: 0, totalHarvestQuantity: 0, estimatedProfit: 0 };
-  const recentAreas = dashboardData?.recentAreas || [];
-  const recentActivities = dashboardData?.recentActivities || [];
-  const attentionItems = dashboardData?.attentionItems || [];
-  const recentDiagnoses = dashboardData?.recentDiagnoses || [];
+  const stats = dashboardData.stats;
+  const recentAreas = dashboardData.recentAreas || [];
+  const recentActivities = dashboardData.recentActivities || [];
+  const attentionItems = dashboardData.attentionItems || [];
+  const recentDiagnoses = dashboardData.recentDiagnoses || [];
 
   return (
     <div className="space-y-3 sm:space-y-6 w-full max-w-full">

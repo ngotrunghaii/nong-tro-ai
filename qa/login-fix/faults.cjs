@@ -12,7 +12,7 @@ module.exports=async function browserErrors(){
  await s.caseRun('UI-REAL-429','real login quota exhausted',
   'Ten real requests then form submit','429 message; loading ends',async()=>{
    s.freshWindow();
-   for(let i=0;i<10;i++)await s.request('POST','/api/auth/login',{email:'missing@codex-qa.invalid',password:s.password});
+   for(let i=0;i<10;i++)await s.request('POST','/api/auth/login',{email:'farmer@codex-qa.invalid',password:'wrong-password'}); // same account as the form: limits are per account (15.4)
    const p=await h.newPage();try{
     await h.fill(p);const button=p.page.locator('button[type="submit"]');await button.click();await p.page.locator('.bg-red-50').waitFor();
     const actual={status:p.logs.find(l=>l.path==='/api/auth/login')?.status,message:await p.page.locator('.bg-red-50').innerText(),buttonEnabled:await button.isEnabled()};

@@ -1236,7 +1236,7 @@ else (async () => {
         const badUpd = await s.request(
           'PUT',
           `/api/cultivation-areas/${areaA1.id}/expenses/${expA1.id}`,
-          { amount: -500 },
+          { amount: -500, version: expA1.version },
           farmerA.token
         );
         s.assert.equal(badUpd.status, 400);
@@ -1275,7 +1275,7 @@ else (async () => {
         const okUpd = await s.request(
           'PUT',
           `/api/cultivation-areas/${areaA1.id}/expenses/${expA1.id}`,
-          { amount: 500000 },
+          { amount: 500000, version: expA1.version },
           farmerA.token
         );
         s.assert.equal(okUpd.status, 200);
@@ -1347,19 +1347,19 @@ else (async () => {
 
         const probes = [
           ['GET', `/api/cultivation-areas/${areaB1.id}`],
-          ['PUT', `/api/cultivation-areas/${areaB1.id}`, { name: 'Hack B' }],
+          ['PUT', `/api/cultivation-areas/${areaB1.id}`, { name: 'Hack B', version: 0 }],
           ['PATCH', `/api/cultivation-areas/${areaB1.id}/archive`],
           ['GET', `/api/cultivation-areas/${areaB1.id}/seasons`],
           ['PUT', `/api/cultivation-areas/${areaB1.id}/seasons/${seasonB1.id}`, { name: 'Hack', version: 0 }],
           ['PATCH', `/api/cultivation-areas/${areaB1.id}/seasons/${seasonB1.id}/archive`],
           ['GET', `/api/cultivation-areas/${areaB1.id}/farming-logs`],
-          ['PUT', `/api/cultivation-areas/${areaB1.id}/farming-logs/${logB1.id}`, { content: 'Hack' }],
+          ['PUT', `/api/cultivation-areas/${areaB1.id}/farming-logs/${logB1.id}`, { content: 'Hack', version: 0 }],
           ['PATCH', `/api/cultivation-areas/${areaB1.id}/farming-logs/${logB1.id}/archive`],
           ['GET', `/api/cultivation-areas/${areaB1.id}/expenses`],
-          ['PUT', `/api/cultivation-areas/${areaB1.id}/expenses/${expB1.id}`, { amount: 1 }],
+          ['PUT', `/api/cultivation-areas/${areaB1.id}/expenses/${expB1.id}`, { amount: 1, version: 0 }],
           ['PATCH', `/api/cultivation-areas/${areaB1.id}/expenses/${expB1.id}/archive`],
           ['GET', `/api/cultivation-areas/${areaB1.id}/harvests`],
-          ['PUT', `/api/cultivation-areas/${areaB1.id}/harvests/${harB1.id}`, { quantity: 1 }],
+          ['PUT', `/api/cultivation-areas/${areaB1.id}/harvests/${harB1.id}`, { quantity: 1, version: 0 }],
           ['PATCH', `/api/cultivation-areas/${areaB1.id}/harvests/${harB1.id}/archive`],
           ['GET', `/api/reports/summary?cultivationAreaId=${areaB1.id}`],
           ['GET', `/api/reports/details?cultivationAreaId=${areaB1.id}&type=expense`],
@@ -1394,7 +1394,7 @@ else (async () => {
         try {
           const { page } = fp;
           await page.goto('http://127.0.0.1:' + s.frontendPort + '/overview');
-          const input = page.getByRole('textbox', { name: 'Tìm kiếm chức năng', exact: true });
+          const input = page.getByLabel('Tìm kiếm chức năng', { exact: true });
           const suggestion = page.locator('header li').filter({ hasText: 'Báo cáo' });
           await expect(input).toBeVisible();
           await page.evaluate(() => window.addEventListener('keydown', (e) => {

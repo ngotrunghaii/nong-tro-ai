@@ -1,37 +1,57 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ImageIcon, UploadCloud, X } from 'lucide-react';
+import { checkImageFile, createDiagnosisPreview } from '../../utils/diagnosisImage';
 
 /**
  * CultivationImageUpload
  * - Chỉ làm UI/local preview, không upload backend.
  * - Gọi onChange(file) để báo lên parent.
+ * - Xóa ảnh đã lưu chỉ là đánh dấu (removeExisting); ảnh bị xóa khi parent lưu form.
  */
-export default function CultivationImageUpload({ value, existingImageUrl, onChange }) {
+export default function CultivationImageUpload({ value, existingImageUrl, onChange, removeExisting = false, onRemoveExistingChange }) {
   const inputRef = useRef(null);
   const [dragOver, setDragOver] = useState(false);
+  const [error, setError] = useState('');
+  const checkRef = useRef(null);
+  useEffect(() => () => checkRef.current?.abort(), []);
 
   let previewUrl = null;
   if (value instanceof File) {
     previewUrl = URL.createObjectURL(value);
-  } else if (existingImageUrl) {
+  } else if (existingImageUrl && !removeExisting) {
     previewUrl = existingImageUrl;
   }
 
-  const handleFile = (file) => {
+  const handleFile = async (file) => {
     if (!file) return;
+    checkRef.current?.abort();
+    setError('');
     if (!['image/jpeg', 'image/png'].includes(file.type)) {
-      alert('Chỉ hỗ trợ định dạng JPG, PNG.');
+      setError('Chỉ hỗ trợ định dạng JPG, PNG.');
       return;
     }
-    if (file.size > 5 * 1024 * 1024) {
-      alert('Ảnh vượt quá 5MB. Vui lòng chọn ảnh nhỏ hơn.');
+    try {
+      checkImageFile(file);
+    } catch (err) {
+      setError(err.message);
       return;
     }
+    const previous = value instanceof File ? value : null;
+    const check = checkRef.current = new AbortController();
+    // Hand the file over at once so an early submit cannot leave it out; the server checks it again.
     onChange(file);
+    try {
+      URL.revokeObjectURL(await createDiagnosisPreview(file, check.signal));
+    } catch {
+      if (check.signal.aborted) return;
+      onChange(previous);
+      setError('Ảnh bị hỏng hoặc không đúng định dạng. Vui lòng chọn ảnh JPG, PNG khác.');
+    }
   };
 
   const handleInputChange = (e) => {
     handleFile(e.target.files[0]);
+    e.target.value = ''; // allow re-selecting the same file
   };
 
   const handleDrop = (e) => {
@@ -41,7 +61,10 @@ export default function CultivationImageUpload({ value, existingImageUrl, onChan
   };
 
   const handleRemove = () => {
-    onChange(null);
+    checkRef.current?.abort();
+    setError('');
+    if (value instanceof File) onChange(null);
+    else onRemoveExistingChange?.(true);
     if (inputRef.current) inputRef.current.value = '';
   };
 
@@ -59,9 +82,16 @@ export default function CultivationImageUpload({ value, existingImageUrl, onChan
             type="button"
             onClick={handleRemove}
             className="absolute top-2 right-2 bg-white/90 hover:bg-white text-slate-700 rounded-full p-1.5 shadow transition"
-            title="Xóa ảnh"
+            title={value instanceof File ? 'Bỏ ảnh đã chọn' : 'Xóa ảnh'}
           >
             <X size={16} />
+          </button>
+          <button
+            type="button"
+            onClick={() => inputRef.current?.click()}
+            className="absolute bottom-2 right-2 bg-white/90 hover:bg-white text-slate-700 text-xs font-semibold rounded-lg px-3 py-1.5 shadow transition"
+          >
+            Đổi ảnh
           </button>
         </div>
       ) : (
@@ -96,6 +126,17 @@ export default function CultivationImageUpload({ value, existingImageUrl, onChan
           </p>
         </div>
       )}
+
+      {existingImageUrl && removeExisting && !(value instanceof File) && (
+        <p role="status" className="text-xs text-amber-700">
+          Ảnh hiện tại sẽ bị xóa khi bạn lưu.{' '}
+          <button type="button" className="font-semibold underline" onClick={() => onRemoveExistingChange?.(false)}>
+            Giữ lại ảnh
+          </button>
+        </p>
+      )}
+
+      {error && <p role="alert" className="text-xs font-medium text-red-600">{error}</p>}
 
       <input
         ref={inputRef}

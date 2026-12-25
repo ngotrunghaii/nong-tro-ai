@@ -14,7 +14,7 @@ async function newPage(user,options={}){
   const req=route.request(),u=new URL(req.url());if(u.origin===front()&&['/diagnosis','/profile','/change-password'].includes(u.pathname))return route.continue();
   if(u.origin==='https://res.cloudinary.com'&&u.pathname.startsWith('/synthetic/image/upload/')){const asset=s.assets.get(u.href);return route.fulfill({status:200,contentType:asset?.mime||'image/png',body:asset?.buffer||f.png});}
   if(u.origin!==back())return route.fallback();
-  if(req.method()==='GET'&&u.pathname==='/api/cultivation-areas')return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({success:true,data:{items:[],pagination:{total:0}}})});
+  if(req.method()==='GET'&&u.pathname==='/api/cultivation-areas')return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({success:true,data:{items:[],pagination:{page:1,limit:50,totalItems:0,totalPages:0}}})});
   if(!u.pathname.startsWith('/api/ai-diagnosis'))return route.fallback();
   const post=req.method()==='POST',archive=req.method()==='PATCH'&&u.pathname.endsWith('/archive'),history=req.method()==='GET'&&u.pathname==='/api/ai-diagnosis',plan=post?(p.options.plans?.shift()||{}):archive?(p.options.archivePlans?.shift()||p.options.archivePlan||{}):history?{gate:p.options.historyGate}:{};
   const log={method:req.method(),path:u.pathname,pending:true,backendCompleted:false};if(post)p.posts.push(log);if(archive)p.archives.push(log);if(history)p.historyRequests.push(log);p.logs.push(log);

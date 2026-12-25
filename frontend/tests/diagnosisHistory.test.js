@@ -104,7 +104,7 @@ async function open(width, initial) {
       if (path === '/api/weather/overview') return send(null);
       if (path === '/api/dashboard/overview') {
         state.overview++;
-        return send({recentDiagnoses:[record('Dashboard')]});
+        return send({stats:{totalAreas:0,totalCost:0,totalHarvest:0,totalHarvestQuantity:0,harvestQuantities:[],estimatedProfit:0},recentDiagnoses:[record('Dashboard')]});
       }
       if (path === '/api/ai-diagnosis') {
         requests.push(url.search);
