@@ -72,25 +72,27 @@ export default function SeasonFormModal({
   const dialogRef = useDialogFocus(isOpen);
   const isEditMode = Boolean(editingSeason);
   const scope = useLedgerRequestScope('season-form:' + cultivationAreaId + '|' + isOpen + '|' + (editingSeason?.id || editingSeason?._id || 'new'));
-  const seed = () => ({
+  const seed = (season = editingSeason) => ({
     ...INITIAL_FORM,
     startDate: todayStr(),
     cropType: defaultCropType || 'rice',
-    ...(editingSeason ? {
-      ...editingSeason,
-      seasonCode: editingSeason.seasonCode || '',
-      note: editingSeason.note || '',
-      startDate: toDateOnly(editingSeason.startDate),
-      expectedEndDate: toDateOnly(editingSeason.expectedEndDate),
-      actualEndDate: toDateOnly(editingSeason.actualEndDate),
-      expectedYield: editingSeason.expectedYield ?? '',
-      estimatedBudget: editingSeason.estimatedBudget ?? ''
+    ...(season ? {
+      ...season,
+      seasonCode: season.seasonCode || '',
+      note: season.note || '',
+      startDate: toDateOnly(season.startDate),
+      expectedEndDate: toDateOnly(season.expectedEndDate),
+      actualEndDate: toDateOnly(season.actualEndDate),
+      expectedYield: season.expectedYield ?? '',
+      estimatedBudget: season.estimatedBudget ?? ''
     } : {})
   });
   const [viewKey, setViewKey] = useState(scope.key),
     [form, setForm] = useState(seed),
     [errors, setErrors] = useState({}),
     [isSaving, setIsSaving] = useState(false),
+    [isReloading, setIsReloading] = useState(false),
+    [hasConflict, setHasConflict] = useState(false),
     [saveError, setSaveError] = useState(null),
     [successMsg, setSuccessMsg] = useState('');
   if (viewKey !== scope.key) {
@@ -98,6 +100,8 @@ export default function SeasonFormModal({
     setForm(seed());
     setErrors({});
     setIsSaving(false);
+    setIsReloading(false);
+    setHasConflict(false);
     setSaveError(null);
     setSuccessMsg('');
   }
@@ -127,6 +131,7 @@ export default function SeasonFormModal({
     let waiting = false;
     try {
       setSaveError(null);
+      setSuccessMsg('');
       const errs = validate();
       if (Object.keys(errs).length) {
         setErrors(errs);
@@ -146,6 +151,7 @@ export default function SeasonFormModal({
         estimatedBudget: form.estimatedBudget !== '' ? Number(form.estimatedBudget) : 0,
         note: form.note.trim()
       };
+      if (isEditMode) payload.version = form.version;
       if (isEditMode) await apiClient.put('/cultivation-areas/' + cultivationAreaId + '/seasons/' + (editingSeason.id || editingSeason._id), payload);else await apiClient.post('/cultivation-areas/' + cultivationAreaId + '/seasons', payload);
       if (!scope.current(ticket)) return;
       setSuccessMsg('\u0110\u00e3 l\u01b0u m\u00f9a v\u1ee5 th\u00e0nh c\u00f4ng!');
@@ -157,10 +163,46 @@ export default function SeasonFormModal({
         onClose();
       }, 700);
     } catch (e) {
-      if (scope.current(ticket)) setSaveError(e.response?.data?.message || 'Ch\u01b0a x\u00e1c nh\u1eadn k\u1ebft qu\u1ea3 l\u01b0u. H\u00e3y ki\u1ec3m tra danh s\u00e1ch tr\u01b0\u1edbc khi g\u1eedi l\u1ea1i.');
+      if (scope.current(ticket)) {
+        setHasConflict(isEditMode && e.response?.status === 409);
+        setSaveError(e.response?.data?.message || 'Ch\u01b0a x\u00e1c nh\u1eadn k\u1ebft qu\u1ea3 l\u01b0u. H\u00e3y ki\u1ec3m tra danh s\u00e1ch tr\u01b0\u1edbc khi g\u1eedi l\u1ea1i.');
+      }
     } finally {
       if (scope.current(ticket) && !waiting) {
         setIsSaving(false);
+        scope.release(ticket);
+      }
+    }
+  };
+  const handleReloadLatest = async () => {
+    const ticket = scope.claim('submit');
+    if (!ticket) return;
+    setIsSaving(true);
+    setIsReloading(true);
+    setSaveError(null);
+    setSuccessMsg('');
+    try {
+      const id = editingSeason.id || editingSeason._id;
+      const response = await apiClient.get('/cultivation-areas/' + cultivationAreaId + '/seasons/' + id);
+      if (!scope.current(ticket)) return;
+      const latest = response.data?.data;
+      if (!latest || String(latest.id) !== String(id) || !Number.isSafeInteger(latest.version) ||
+          latest.version < 0 || typeof latest.name !== 'string' ||
+          !toDateOnly(latest.startDate) || !toDateOnly(latest.expectedEndDate)) {
+        throw new Error('Invalid season response');
+      }
+      setForm(seed(latest));
+      setErrors({});
+      setHasConflict(false);
+      setSuccessMsg('Đã tải bản mới. Hãy kiểm tra và chỉnh sửa trước khi lưu.');
+    } catch (error) {
+      if (scope.current(ticket)) {
+        setSaveError(error.response?.data?.message || 'Không thể tải bản mới. Nội dung đang sửa vẫn được giữ lại. Hãy thử lại.');
+      }
+    } finally {
+      if (scope.current(ticket)) {
+        setIsSaving(false);
+        setIsReloading(false);
         scope.release(ticket);
       }
     }
@@ -193,10 +235,17 @@ export default function SeasonFormModal({
               <span>✓</span> {successMsg}
             </div>}
 
-          {saveError && <div className="p-3 bg-red-50 border border-red-200 text-red-600 rounded-xl text-xs font-semibold flex items-center gap-2">
+          {saveError && <div role="alert" className="p-3 bg-red-50 border border-red-200 text-red-600 rounded-xl text-xs font-semibold flex items-center gap-2">
               <AlertCircle size={15} className="shrink-0" />
               <span>{saveError}</span>
             </div>}
+
+          {hasConflict && <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-sm text-amber-900">
+            <p>Nội dung đang sửa được giữ lại. Tải bản mới sẽ thay nội dung này bằng dữ liệu mới nhất trên máy chủ.</p>
+            <button type="button" aria-label="Tải lại bản mới" aria-busy={isReloading} onClick={handleReloadLatest} disabled={isSaving} className="mt-2 min-h-11 px-3 py-2 rounded-lg border border-amber-300 font-semibold disabled:opacity-60">
+              {isReloading ? <><Loader2 size={15} aria-hidden="true" className="inline animate-spin mr-2" />Đang tải lại...</> : 'Tải lại bản mới'}
+            </button>
+          </div>}
 
           {/* Tên mùa vụ */}
           <div>
@@ -296,7 +345,7 @@ export default function SeasonFormModal({
             <button type="submit" disabled={isSaving} className="flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition-colors shadow-sm disabled:opacity-60 cursor-pointer">
               {isSaving ? <>
                   <Loader2 size={16} className="animate-spin" />
-                  Đang lưu...
+                  {isReloading ? 'Đang tải lại...' : 'Đang lưu...'}
                 </> : isEditMode ? 'Cập nhật' : 'Tạo mùa vụ'}
             </button>
           </div>

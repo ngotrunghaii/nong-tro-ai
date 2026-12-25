@@ -136,3 +136,9 @@ Thumbs.db
 /qa/registration/runtime/vite-cache-[0-9]*/
 /qa/registration-fix/runtime/mongo-[0-9]*/
 /qa/registration-fix/runtime/vite-cache-[0-9]*/
+
+# QA output and stray local files
+%SystemDrive%/
+/qa/**/runtime/
+/docs/qa/
+/package-lock.json

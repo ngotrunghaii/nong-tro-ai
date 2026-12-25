@@ -9,7 +9,7 @@ module.exports = async () => {
     EMAIL_USER: 'qa-synthetic-user',
     EMAIL_PASS: 'qa-synthetic-password',
     EMAIL_FROM: 'qa@codex-qa.invalid',
-    FRONTEND_URL: 'http://127.0.0.1:5173',
+    FRONTEND_URL: 'https://qa-frontend.invalid',
   });
   s.mailbox = []; s.mailAttempts = []; s.appLogs = []; s.mailMode = null; s.mailTransportCalls = 0; s.qaTokens = new Set();
   if (s.realSmtp) { await s.realSmtp.install(); } else {
@@ -93,23 +93,30 @@ module.exports = async () => {
   s.cleanPath = route => route.replace(/(\/reset-password\/)[^/?]+/g, '$1[qa-token]');
   s.request = async (method, route, body, token, raw = false) => {
     s.assert.ok(s.allowed(method, route), 'QA endpoint denied: ' + method + ' ' + route);
+    const mail = s.mailTicket();
+    if (route === '/api/auth/forgot-password') s.publicForgotStatus = null;
     const r = await fetch('http://127.0.0.1:' + s.backendPort + route, {
       method,
-      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
+      headers: { 'Content-Type': 'application/json', 'x-qa-mail': mail.id, ...(token ? { Authorization: 'Bearer ' + token } : {}) },
       body: body === undefined ? undefined : raw ? body : JSON.stringify(body),
       redirect: 'error'
     });
     const data = await r.json();
+    if (route === '/api/auth/forgot-password') s.publicForgotStatus = r.status;
+    await mail.done();
     s.apiEvidence.push({ case: s.current?.id, method, route: s.cleanPath(route), status: r.status, body: s.redact(data), retryAfter: r.headers.get('retry-after') });
     return { status: r.status, data };
   };
+  // The API answers before SMTP finishes; each ticket waits for its own request's mail work.
+  const mailWork = new Map(); let mailId = 0;
+  s.mailTicket = () => { const id = String(++mailId); return { id, done: () => mailWork.get(id) }; };
   s.forgot = (body, raw = false) => s.request('POST', '/api/auth/forgot-password', body, undefined, raw);
   s.reset = (token, body, raw = false) => s.request('POST', '/api/auth/reset-password/' + encodeURIComponent(token), body, undefined, raw);
   s.forgotCalls = 0; s.resetCalls = 0;
   for (const [route, key] of [['/forgot-password', 'forgotCalls'], ['/reset-password/:token', 'resetCalls']]) {
     const layer = s.router.stack.find(l => l.route?.path === route).route.stack.at(-1);
     const original = layer.handle;
-    layer.handle = (req, res, next) => { s[key]++; return original(req, res, next); };
+    layer.handle = (req, res, next) => { s[key]++; const work = original(req, res, next); mailWork.set(req.headers['x-qa-mail'], work); return work; };
   }
   s.metrics = { queries: 0, hashes: 0 };
   s.mongoose.set('debug', (collection, method) => { if (collection === 'users' && method === 'findOne') s.metrics.queries++; });

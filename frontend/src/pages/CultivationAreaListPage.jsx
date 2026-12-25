@@ -16,18 +16,6 @@ import durianImg   from '../assets/images/cultivation/durian-field.webp';
 import riceImg     from '../assets/images/cultivation/rice-field.webp';
 import cassavaImg  from '../assets/images/cultivation/cassava-field.webp';
 
-const CROP_LABELS = {
-  durian: "Sầu riêng",
-  rice: "Lúa",
-  cassava: "Mì / sắn",
-  corn: "Bắp",
-  vegetable: "Rau màu",
-  fruit: "Cây ăn trái",
-  coffee: "Cà phê",
-  pepper: "Hồ tiêu",
-  other: "Khác",
-};
-
 const STAGE_LABELS = {
   planning: "Chuẩn bị",
   seedling: "Ươm giống",
@@ -132,7 +120,7 @@ export default function CultivationAreaListPage() {
       const params = new URLSearchParams();
       if (debouncedSearch) params.append('search', debouncedSearch);
       if (statusFilter !== 'all') params.append('status', statusFilter);
-      if (cropFilter !== 'all') params.append('cropType', cropLabelToCode(cropFilter) || cropFilter);
+      if (cropFilter !== 'all') params.append('cropType', cropFilter);
       
       let apiSortBy = 'newest';
       if (sortBy === 'name') apiSortBy = 'name_asc';
@@ -147,9 +135,16 @@ export default function CultivationAreaListPage() {
       if (seq !== fetchReqSeqRef.current) return;
       if (authStorage.getToken() !== reqToken || authStorage.getRevision() !== reqRev) return;
 
-      const items = response.data?.data?.items || [];
-      setTotalItems(response.data?.data?.pagination?.totalItems || 0);
-      setTotalPages(response.data?.data?.pagination?.totalPages || 1);
+      const { items, pagination } = response.data?.data ?? {};
+      if (!Array.isArray(items) || !Number.isInteger(pagination?.totalItems)
+          || pagination.totalItems < items.length || !Number.isInteger(pagination.totalPages)
+          || pagination.totalPages < 0 || (pagination.page != null && pagination.page !== page)
+          || items.some(item => !item || !(item.id || item._id)
+            || (cropFilter !== 'all' && cropLabelToCode(item.cropType) !== cropFilter))) {
+        throw new Error('Invalid cultivation area results');
+      }
+      setTotalItems(pagination.totalItems);
+      setTotalPages(pagination.totalPages || 1);
       
       const mapped = items.map(item => ({
         ...item,
@@ -157,7 +152,7 @@ export default function CultivationAreaListPage() {
         name: item.name || 'Chưa nhập',
         location: item.location || 'Chưa nhập',
         area: item.areaSize ? `${item.areaSize} ${item.areaUnit || 'ha'}` : '0 ha',
-        cropType: cropCodeToLabel(item.cropType),
+        cropType: typeof item.cropType === 'string' ? cropCodeToLabel(item.cropType.trim()) : '',
         cropTypeCode: item.cropType,
         currentStage: STAGE_LABELS[item.currentStage] || item.currentStage,
         createdDate: new Date(item.createdAt).toLocaleDateString('vi-VN'),
@@ -312,7 +307,9 @@ export default function CultivationAreaListPage() {
               <div className="w-16 h-16 bg-slate-100 rounded-2xl flex items-center justify-center mb-4 text-slate-400">
                 <FolderOpen size={32} strokeWidth={1.5} />
               </div>
-              <h3 className="text-xl font-extrabold text-slate-800 mb-2">Bạn chưa có khu canh tác nào</h3>
+              <h3 className="text-xl font-extrabold text-slate-800 mb-2">
+                {cropFilter !== 'all' ? 'Tìm thấy 0 khu canh tác' : 'Bạn chưa có khu canh tác nào'}
+              </h3>
               <p className="text-slate-500 text-sm max-w-sm leading-relaxed mb-6">
                 {search || statusFilter !== 'all' || cropFilter !== 'all'
                   ? 'Không có kết quả phù hợp với bộ lọc. Hãy thử thay đổi tiêu chí tìm kiếm.'

@@ -1,7 +1,5 @@
-import React from 'react';
-import { normalizeReportData } from '../utils/reportNormalizer';
+import { normalizeReportData, formatMoneyVND } from '../utils/reportNormalizer';
 import { buildReportPages } from '../utils/buildReportPages';
-export { buildReportPages };
 
 /**
  * ReportPrintTemplate
@@ -319,7 +317,7 @@ const ReportPrintTemplate = ({ reportData, filters: directFilters }) => {
                           marginRight: '6px'
                         }}
                       >
-                        {isProfitable ? 'Đạt hiệu quả' : isLoss ? 'Cảnh báo thâm hụt' : 'Cần bổ sung dữ liệu'}
+                        {isProfitable ? 'Đạt hiệu quả' : isLoss ? 'Cảnh báo thâm hụt' : summary.status === 'BREAK_EVEN' ? 'Hòa vốn' : 'Cần bổ sung dữ liệu'}
                       </span>
                       <span style={{ fontWeight: '600', color: colors.textMain }}>{assessment.summary}</span>
                     </div>
@@ -348,18 +346,27 @@ const ReportPrintTemplate = ({ reportData, filters: directFilters }) => {
                     </thead>
                     <tbody>
                       {areas.length > 0 ? (
-                        areas.slice(0, 4).map((area, idx) => (
-                          <tr key={idx} style={{ backgroundColor: idx % 2 === 0 ? '#FFFFFF' : colors.bgZebra, breakInside: 'avoid', pageBreakInside: 'avoid' }}>
-                            <td style={{ ...tableCellStyle, textAlign: 'center', color: colors.textSub }}>{area.stt}</td>
-                            <td style={{ ...tableCellStyle, fontWeight: '700' }}>{area.name}</td>
-                            <td style={{ ...tableCellStyle }}>{area.cropType}</td>
-                            <td style={{ ...tableCellStyle, textAlign: 'right', fontWeight: '600' }}>{area.areaFormatted}</td>
-                            <td style={{ ...tableCellStyle, textAlign: 'center' }}>{area.currentStage}</td>
-                            <td style={{ ...tableCellStyle, textAlign: 'center', color: colors.primary, fontWeight: '600' }}>
-                              {area.status}
-                            </td>
-                          </tr>
-                        ))
+                        <>
+                          {areas.slice(0, 4).map((area, idx) => (
+                            <tr key={idx} style={{ backgroundColor: idx % 2 === 0 ? '#FFFFFF' : colors.bgZebra, breakInside: 'avoid', pageBreakInside: 'avoid' }}>
+                              <td style={{ ...tableCellStyle, textAlign: 'center', color: colors.textSub }}>{area.stt}</td>
+                              <td style={{ ...tableCellStyle, fontWeight: '700' }}>{area.name}</td>
+                              <td style={{ ...tableCellStyle }}>{area.cropType}</td>
+                              <td style={{ ...tableCellStyle, textAlign: 'right', fontWeight: '600' }}>{area.areaFormatted}</td>
+                              <td style={{ ...tableCellStyle, textAlign: 'center' }}>{area.currentStage}</td>
+                              <td style={{ ...tableCellStyle, textAlign: 'center', color: colors.primary, fontWeight: '600' }}>
+                                {area.status}
+                              </td>
+                            </tr>
+                          ))}
+                          {areas.length > 4 && (
+                            <tr style={{ backgroundColor: colors.bgZebra, breakInside: 'avoid', pageBreakInside: 'avoid' }}>
+                              <td colSpan="6" style={{ ...tableCellStyle, textAlign: 'center', fontStyle: 'italic', color: colors.textMuted }}>
+                                ... và {areas.length - 4} khu canh tác khác trong phạm vi báo cáo
+                              </td>
+                            </tr>
+                          )}
+                        </>
                       ) : (
                         <tr>
                           <td colSpan="6" style={{ ...tableCellStyle, textAlign: 'center', fontStyle: 'italic', color: colors.textSub }}>
@@ -388,18 +395,39 @@ const ReportPrintTemplate = ({ reportData, filters: directFilters }) => {
                     </thead>
                     <tbody>
                       {expenseCategories.length > 0 ? (
-                        expenseCategories.slice(0, 4).map((cat, idx) => (
-                          <tr key={idx} style={{ backgroundColor: idx % 2 === 0 ? '#FFFFFF' : colors.bgZebra, breakInside: 'avoid', pageBreakInside: 'avoid' }}>
-                            <td style={{ ...tableCellStyle, textAlign: 'center', color: colors.textSub }}>{cat.stt}</td>
-                            <td style={{ ...tableCellStyle, fontWeight: '600' }}>{cat.category}</td>
-                            <td style={{ ...tableCellStyle, textAlign: 'right', fontWeight: '700', color: colors.expense }}>
-                              {cat.amountFormatted}
-                            </td>
-                            <td style={{ ...tableCellStyle, textAlign: 'center', fontWeight: '700', color: colors.primary }}>
-                              {cat.percentageFormatted}
-                            </td>
-                          </tr>
-                        ))
+                        <>
+                          {expenseCategories.slice(0, 4).map((cat, idx) => (
+                            <tr key={idx} style={{ backgroundColor: idx % 2 === 0 ? '#FFFFFF' : colors.bgZebra, breakInside: 'avoid', pageBreakInside: 'avoid' }}>
+                              <td style={{ ...tableCellStyle, textAlign: 'center', color: colors.textSub }}>{cat.stt}</td>
+                              <td style={{ ...tableCellStyle, fontWeight: '600' }}>{cat.category}</td>
+                              <td style={{ ...tableCellStyle, textAlign: 'right', fontWeight: '700', color: colors.expense }}>
+                                {cat.amountFormatted}
+                              </td>
+                              <td style={{ ...tableCellStyle, textAlign: 'center', fontWeight: '700', color: colors.primary }}>
+                                {cat.percentageFormatted}
+                              </td>
+                            </tr>
+                          ))}
+                          {expenseCategories.length > 4 && (() => {
+                            const rest = expenseCategories.slice(4);
+                            const restAmt = rest.reduce((acc, c) => acc + (Number(c.amount) || 0), 0);
+                            const restPct = summary.totalExpenses > 0 ? Number(((restAmt / summary.totalExpenses) * 100).toFixed(2)) : 0;
+                            return (
+                              <tr style={{ backgroundColor: colors.bgZebra, breakInside: 'avoid', pageBreakInside: 'avoid' }}>
+                                <td style={{ ...tableCellStyle, textAlign: 'center', color: colors.textSub }}>5</td>
+                                <td style={{ ...tableCellStyle, fontWeight: '600', fontStyle: 'italic' }}>
+                                  Nhóm khác ({rest.map((c) => c.category).join(', ')})
+                                </td>
+                                <td style={{ ...tableCellStyle, textAlign: 'right', fontWeight: '700', color: colors.expense }}>
+                                  {formatMoneyVND(restAmt)}
+                                </td>
+                                <td style={{ ...tableCellStyle, textAlign: 'center', fontWeight: '700', color: colors.primary }}>
+                                  {restPct}%
+                                </td>
+                              </tr>
+                            );
+                          })()}
+                        </>
                       ) : (
                         <tr>
                           <td colSpan="4" style={{ ...tableCellStyle, textAlign: 'center', fontStyle: 'italic', color: colors.textSub }}>

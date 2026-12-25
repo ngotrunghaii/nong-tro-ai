@@ -44,9 +44,40 @@ const CROP_OPTIONS = [
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
+const HISTORY_LIMIT = 10;
+
+function readHistory(response) {
+  const { items, pagination } = response?.data ?? {};
+  if (response?.success !== true || !Array.isArray(items) || items.length > HISTORY_LIMIT ||
+      items.some(item => typeof item?._id !== 'string' || !item._id.trim()) ||
+      new Set(items.map(item => item._id)).size !== items.length) {
+    throw new Error('Invalid history response');
+  }
+  if (pagination !== undefined && (
+    pagination?.page !== 1 || pagination.limit !== HISTORY_LIMIT ||
+    !Number.isInteger(pagination.total) || pagination.total < 0 ||
+    Math.min(pagination.total, HISTORY_LIMIT) !== items.length ||
+    pagination.totalPages !== Math.ceil(pagination.total / HISTORY_LIMIT)
+  )) {
+    throw new Error('Invalid history pagination');
+  }
+  return items.map(displayDiagnosis);
+}
+
+function historyErrorMessage(error) {
+  if (error?.code === 'ECONNABORTED' || error?.code === 'ETIMEDOUT') {
+    return 'Tải lịch sử chẩn đoán quá lâu. Vui lòng kiểm tra kết nối và thử lại.';
+  }
+  if (error?.code === 'ERR_NETWORK' || !navigator.onLine) {
+    return 'Không có kết nối mạng. Vui lòng thử lại khi có mạng.';
+  }
+  return 'Không thể tải lịch sử chẩn đoán. Vui lòng thử lại.';
+}
+
 function formatDate(isoString) {
   if (!isoString) return '—';
   const d = new Date(isoString);
+  if (Number.isNaN(d.getTime())) return '—';
   const dd = String(d.getDate()).padStart(2, '0');
   const mm = String(d.getMonth() + 1).padStart(2, '0');
   const yyyy = d.getFullYear();
@@ -106,8 +137,10 @@ export default function AIDiagnosisPage() {
   // ── Data state
   const [areas, setAreas] = useState([]);
   const [areasLoading, setAreasLoading] = useState(true);
-  const [history, setHistory] = useState([]);
-  const [historyLoading, setHistoryLoading] = useState(true);
+  const [historyState, setHistoryState] = useState({ status: 'loading' });
+  const historyLock = useRef(null);
+  const historyLoading = historyState.status === 'loading';
+  const history = historyState.items ?? [];
 
   // ── Diagnosis state
   const [diagnosisResult, setDiagnosisResult] = useState(null);
@@ -130,7 +163,7 @@ export default function AIDiagnosisPage() {
   const [checkingHealth, setCheckingHealth] = useState(false);
 
   const { user, token, sessionRevision } = useAuth();
-  const sessionKey = JSON.stringify([user?._id, token, sessionRevision]);
+  const sessionKey = JSON.stringify([user?._id ?? user?.id, token, sessionRevision]);
   const sessionRef = useRef(sessionKey);
   sessionRef.current = sessionKey;
   const mountedRef = useRef(false);
@@ -146,6 +179,7 @@ export default function AIDiagnosisPage() {
     retryAbort.current?.abort(); retryAbort.current = null;
     imageValidationRef.current?.abort(); imageValidationRef.current = null;
     analyzeLock.current = null; archiveLock.current = null;
+    historyLock.current = null;
     acceptedImagesRef.current.urls.forEach(url => URL.revokeObjectURL(url));
     acceptedImagesRef.current = { files: [], urls: [] };
   };
@@ -156,7 +190,8 @@ export default function AIDiagnosisPage() {
     setImageFiles([]); setImagePreviewUrls([]); setImageError(''); setIsCheckingImages(false);
     setDiagnosisResult(null); setDiagnosisSource(null); setDiagnosisImages([]);
     setIsAnalyzing(false); setAnalyzingTooLong(false); setAnalyzeError(''); setFormErrors({});
-    setHistory([]); setAreas([]); setAiHealth(null); setHistoryLoading(false); setAreasLoading(false); setCheckingHealth(false);
+    setHistoryState({ status: 'loading' });
+    setAreas([]); setAiHealth(null); setAreasLoading(false); setCheckingHealth(false);
     setSelectedDiagnosis(null); setIsModalOpen(false); setIsDeleting(false);
     if (fileInputRef.current) fileInputRef.current.value = '';
     return () => { mountedRef.current = false; invalidate(); };
@@ -170,13 +205,26 @@ export default function AIDiagnosisPage() {
     finally { if (current(request)) setCheckingHealth(false); }
   };
   const fetchHistory = async () => {
+    if (historyLock.current || !mountedRef.current || !token) return;
     const request = begin('history');
-    setHistoryLoading(true);
+    historyLock.current = request;
+    setHistoryState({ status: 'loading' });
     try {
-      const res = await getAiDiagnoses({ limit: 10 });
-      if (current(request)) setHistory(Array.isArray(res?.data?.items) ? res.data.items.map(displayDiagnosis) : []);
-    } catch { if (current(request)) setHistory([]); }
-    finally { if (current(request)) setHistoryLoading(false); }
+      const res = await getAiDiagnoses({ limit: HISTORY_LIMIT });
+      if (current(request)) setHistoryState({ status: 'ready', items: readHistory(res) });
+    } catch (error) {
+      if (current(request)) setHistoryState({ status: 'error', message: historyErrorMessage(error) });
+    } finally {
+      if (historyLock.current === request) historyLock.current = null;
+    }
+  };
+  const updateHistory = update => {
+    // A read started before a successful write may return an outdated list.
+    if (historyLock.current) {
+      historyLock.current = null;
+      return fetchHistory();
+    }
+    setHistoryState(prev => prev.status === 'ready' ? { ...prev, items: update(prev.items) } : prev);
   };
   useEffect(() => {
     if (!token) return;
@@ -206,8 +254,7 @@ export default function AIDiagnosisPage() {
     try {
       await deleteAiDiagnosis(id);
       if (!isCurrentArchive()) return;
-      sequences.current.history++; setHistoryLoading(false);
-      setHistory(prev => prev.filter(item => item._id !== id));
+      updateHistory(prev => prev.filter(item => item._id !== id));
       if (selectedDiagnosisRef.current?._id === id) closeModal();
     } catch {
       if (isCurrentArchive()) alert('Không thể xóa chẩn đoán. Vui lòng thử lại sau.');
@@ -350,8 +397,7 @@ export default function AIDiagnosisPage() {
         setDiagnosisSource(diagnosis.source || 'ai-vision');
         setDiagnosisImages(diagnosis.images || (diagnosis.image ? [diagnosis.image] : []));
         // Thêm vào đầu lịch sử mà không cần reload toàn bộ
-        sequences.current.history++; setHistoryLoading(false);
-        setHistory((prev) => [diagnosis, ...prev.filter(item => item._id !== diagnosis._id)]);
+        updateHistory(prev => [diagnosis, ...prev.filter(item => item._id !== diagnosis._id)]);
       } else {
         setAnalyzeError('Kết quả trả về không hợp lệ. Vui lòng thử lại.');
       }
@@ -952,21 +998,29 @@ export default function AIDiagnosisPage() {
             className="text-xs text-emerald-600 hover:text-emerald-800 font-medium flex items-center gap-1"
           >
             {historyLoading ? <Loader2 size={12} className="animate-spin" /> : null}
-            Làm mới
+            {historyState.status === 'error' ? 'Thử lại' : 'Làm mới'}
           </button>
         </div>
 
         {/* Loading */}
         {historyLoading && (
-          <div className="p-8 space-y-3">
+          <div role="status" className="p-8 space-y-3">
+            <span className="sr-only">Đang tải lịch sử chẩn đoán...</span>
             {[1, 2, 3].map((i) => (
               <div key={i} className="h-12 bg-slate-100 rounded-xl animate-pulse" />
             ))}
           </div>
         )}
 
+        {historyState.status === 'error' && (
+          <div role="alert" className="flex flex-col items-center gap-2 px-6 py-12 text-center text-sm text-rose-700">
+            <AlertCircle size={20} />
+            <p>{historyState.message}</p>
+          </div>
+        )}
+
         {/* Empty */}
-        {!historyLoading && history.length === 0 && (
+        {historyState.status === 'ready' && history.length === 0 && (
           <div className="flex flex-col items-center justify-center py-12 text-center">
             <div className="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center mb-3">
               <History size={20} className="text-slate-300" />

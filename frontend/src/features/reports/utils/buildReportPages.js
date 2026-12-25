@@ -217,7 +217,7 @@ export const buildReportPages = (data) => {
       });
       pageIndex++;
     }
-    if (pageIndex > 25) break; // Ngắt safeguard
+    if (pageIndex > 500) break; // Ngắt safeguard
   }
 
   // Gán tổng số trang đồng nhất

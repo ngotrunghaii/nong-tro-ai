@@ -54,15 +54,20 @@ function ReportsPage() {
   const [exportingPdf, setExportingPdf] = useState(false);
   const [exportingExcel, setExportingExcel] = useState(false);
 
-  // Fetch areas
+  // Fetch areas across pages (backend caps limit at 50)
   useEffect(() => {
     const request = scope.begin('areas');
     const fetchAreas = async () => {
       try {
-        const response = await apiClient.get('/cultivation-areas?limit=100');
-        if (scope.current(request) && response.data?.data?.items) {
-          setAreas(response.data.data.items);
+        const items = [];
+        for (let page = 1; ; page++) {
+          const response = await apiClient.get('/cultivation-areas', { params: { page, limit: 50 } });
+          if (!scope.current(request)) return;
+          const data = response.data?.data;
+          items.push(...(data?.items || []));
+          if (!data?.pagination?.hasNextPage && !(page < data?.pagination?.totalPages)) break;
         }
+        if (scope.current(request)) setAreas(items);
       } catch (err) {
         console.error('Failed to fetch areas:', err);
       }
@@ -85,7 +90,10 @@ function ReportsPage() {
     return reportService.getReportSummary(params).then(response => {
       if (scope.current(request)) setReportData(response);
     }).catch(err => {
-      if (scope.current(request)) setError(err.response?.data?.message || 'Kh?ng th? t?i d? li?u b?o c?o. Vui l?ng th? l?i.');
+      if (scope.current(request)) {
+        setReportData(null);
+        setError(err.response?.data?.message || 'Không thể tải dữ liệu báo cáo. Vui lòng thử lại.');
+      }
     }).finally(() => { if (scope.current(request)) setLoading(false); });
   }, [scope]);
   useEffect(() => { loadReport({}); }, [loadReport]);
@@ -119,7 +127,14 @@ function ReportsPage() {
 
   const formatDate = (dateStr) => {
     if (!dateStr) return '';
-    return new Date(dateStr).toLocaleDateString('vi-VN');
+    const d = new Date(dateStr);
+    if (Number.isNaN(d.getTime())) return '';
+    return new Intl.DateTimeFormat('vi-VN', {
+      timeZone: 'Asia/Ho_Chi_Minh',
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+    }).format(d);
   };
 
   const prepareExportData = async (params, request) => {
@@ -137,13 +152,22 @@ function ReportsPage() {
     };
     const [fullExpenses, fullHarvests] = await Promise.all([readAll('expense'), readAll('harvest')]);
     if (!scope.current(request)) return null;
-    if (fullExpenses.length !== currentSummary.summary.expenseCount || fullHarvests.length !== currentSummary.summary.harvestCount) throw new Error('Export changed while loading. Retry.');
+    const uniqueExpenses = new Set(fullExpenses.map(r => String(r._id || r.id))).size;
+    const uniqueHarvests = new Set(fullHarvests.map(r => String(r._id || r.id))).size;
+    if (
+      fullExpenses.length !== currentSummary.summary.expenseCount ||
+      fullHarvests.length !== currentSummary.summary.harvestCount ||
+      uniqueExpenses !== fullExpenses.length ||
+      uniqueHarvests !== fullHarvests.length
+    ) {
+      throw new Error('Export changed while loading. Retry.');
+    }
     const areaId = params.cultivationAreaId || 'all';
     const targetArea = areas.find(a => String(a.id || a._id) === String(areaId));
     return {
       ...currentSummary, expenses: fullExpenses, harvests: fullHarvests,
       areas: areaId === 'all' ? areas : (targetArea ? [targetArea] : []),
-      filters: { ...params, cultivationAreaId: areaId, areaId, area: areaId === 'all' ? 'T?t c? khu canh t?c' : targetArea?.name }
+      filters: { ...params, cultivationAreaId: areaId, areaId, area: areaId === 'all' ? 'Tất cả khu canh tác' : targetArea?.name }
     };
   };
 
@@ -166,7 +190,7 @@ function ReportsPage() {
         if (isCurrent()) await exportReportToExcel(data, {}, { isCurrent });
       }
     } catch {
-      if (isCurrent()) alert('Kh?ng th? xu?t b?o c?o ??y ??. Vui l?ng th? l?i.');
+      if (isCurrent()) alert('Không thể xuất báo cáo đầy đủ. Vui lòng thử lại.');
     } finally {
       if (isCurrent()) { scope.release(request); setExportingPdf(false); setExportingExcel(false); }
     }

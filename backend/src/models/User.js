@@ -22,9 +22,12 @@ const userSchema = new mongoose.Schema(
     },
     password: {
       type: String,
-      required: [true, 'Vui lòng nhập mật khẩu'],
+      // Accounts created with Google have no password until the owner sets one by email reset.
+      required: [function () { return !this.googleId; }, 'Vui lòng nhập mật khẩu'],
       minlength: 6,
     },
+    // Google's stable account id (the ID token `sub`), never the email.
+    googleId: { type: String, unique: true, sparse: true },
     role: {
       type: String,
       enum: ['farmer', 'admin'],
@@ -101,6 +104,7 @@ userSchema.post('save', function () {
 
 // Method to compare password
 userSchema.methods.matchPassword = async function (enteredPassword) {
+  if (!this.password) return false;
   return await bcrypt.compare(enteredPassword, this.password);
 };
 
@@ -116,7 +120,9 @@ userSchema.methods.createPasswordResetToken = function () {
 // Method to remove password from JSON output
 userSchema.methods.toJSON = function () {
   const obj = this.toObject();
+  if (this.googleId && this.isSelected('password') && !this.password) obj.hasPassword = false;
   delete obj.password;
+  delete obj.googleId;
   delete obj.avatarPublicId;
   delete obj.authVersion;
   delete obj.resetPasswordToken;

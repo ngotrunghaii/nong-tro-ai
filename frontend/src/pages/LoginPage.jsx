@@ -3,6 +3,7 @@ import { LogIn, CheckCircle, AlertCircle, Loader2 } from 'lucide-react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { authService } from '../services/authService';
 import { useAuth } from '../contexts/AuthContext';
+import GoogleSignIn from '../components/auth/GoogleSignIn';
 
 export default function LoginPage() {
   const navigate = useNavigate();
@@ -16,6 +17,7 @@ export default function LoginPage() {
 
   const [status, setStatus] = useState(location.state?.message ? 'success' : 'idle');
   const [errorMsg, setErrorMsg] = useState('');
+  const [linkingGoogle, setLinkingGoogle] = useState(false);
   const [successMsg, setSuccessMsg] = useState(location.state?.message || '');
 
   // Clear location state so message doesn't persist on refresh
@@ -104,8 +106,10 @@ export default function LoginPage() {
           </div>
         )}
 
+        <GoogleSignIn disabled={status === 'loading'} onLinkingChange={setLinkingGoogle} />
+
         {/* Form */}
-        <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+        <form hidden={linkingGoogle} onSubmit={handleSubmit} className="flex flex-col gap-5">
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-1">
               Email <span className="text-red-500">*</span>

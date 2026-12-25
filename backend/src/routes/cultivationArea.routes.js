@@ -1,4 +1,5 @@
 import express from 'express';
+import { ledgerSummary } from '../controllers/ledgerSummary.controller.js';
 import { protect } from '../middleware/authMiddleware.js';
 import { uploadCultivationImage } from '../middlewares/uploadMiddleware.js';
 import { 
@@ -13,6 +14,7 @@ import {
 const router = express.Router();
 
 router.get('/stats', protect, getCultivationStats);
+router.get('/ledger-summary', protect, ledgerSummary);
 router.get('/', protect, getCultivationAreas);
 router.get('/:id', protect, getCultivationAreaById);
 router.post('/', protect, uploadCultivationImage, createCultivationArea);

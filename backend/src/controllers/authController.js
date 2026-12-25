@@ -151,6 +151,10 @@ export const getUserProfile = async (req, res, next) => {
   try {
     const user = req.user;
     if (user) {
+      // protect() does not load the password; tell Google-only accounts apart for the change-password page.
+      if (user.googleId && !(await User.exists({ _id: user._id, password: { $type: 'string' } }))) {
+        return successResponse(res, 'Lấy thông tin thành công.', { user: { ...user.toJSON(), hasPassword: false } }, 200);
+      }
       return successResponse(res, 'Lấy thông tin thành công.', { user }, 200);
     } else {
       return errorResponse(res, 'Không tìm thấy người dùng.', [], 404);
@@ -259,6 +263,10 @@ export const changePassword = async (req, res, next) => {
       return errorResponse(res, 'Không tìm thấy người dùng.', [], 404);
     }
 
+    if (user.googleId && !user.password) {
+      return errorResponse(res, 'Tài khoản đăng nhập bằng Google này chưa có mật khẩu. Hãy dùng chức năng Quên mật khẩu để tạo mật khẩu qua email.', [], 400, AUTH_ERROR_CODES.PASSWORD_NOT_SET);
+    }
+
     const isMatch = await user.matchPassword(currentPassword);
     if (!isMatch) {
       return errorResponse(res, 'Mật khẩu hiện tại không đúng.', [], 401, AUTH_ERROR_CODES.CURRENT_PASSWORD_INVALID);
@@ -283,6 +291,33 @@ export const changePassword = async (req, res, next) => {
   }
 };
 
+// Reset links must point at the configured frontend, never at the request host.
+function resetFrontendOrigin() {
+  const local = ['development', 'test'].includes(process.env.NODE_ENV);
+  const value = process.env.FRONTEND_URL?.trim();
+  if (!value) return local ? 'http://localhost:5173' : null;
+  if (!/^https?:\/\/[^/@?#\\\s]+\/*$/i.test(value)) return null;
+
+  let url;
+  try {
+    url = new URL(value);
+  } catch {
+    return null;
+  }
+
+  if (!local) {
+    const host = url.hostname.replace(/\.+$/, '');
+    const loopback = host === 'localhost' || host.endsWith('.localhost') ||
+      host.startsWith('127.') || host === '0.0.0.0' || host === '[::1]' ||
+      host === '[::]' || host.startsWith('[::ffff:7f');
+    if (url.protocol !== 'https:' || !host || loopback) return null;
+  }
+  return url.origin;
+}
+
+// Names are user input: anyone can register someone else's address with a crafted name.
+const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
 export const forgotPassword = async (req, res, next) => {
   try {
     if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) {
@@ -303,13 +338,20 @@ export const forgotPassword = async (req, res, next) => {
       return successResponse(res, commonMessage, {}, 200);
     }
 
+    const frontendUrl = resetFrontendOrigin();
+    if (!frontendUrl) {
+      console.error('Reset email disabled: missing or invalid FRONTEND_URL');
+      return successResponse(res, commonMessage, {}, 200);
+    }
+
     const resetToken = user.createPasswordResetToken();
     const tokenHash = user.resetPasswordToken;
     await user.save({ validateBeforeSave: false });
 
+    // Answer before contacting SMTP: waiting would reveal, by response time, that the account exists.
+    successResponse(res, commonMessage, {}, 200);
+
     try {
-      let frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
-      
       const actualResetUrl = `${frontendUrl}/reset-password/${resetToken}`;
 
       const message = `Bạn nhận được email này vì bạn (hoặc ai đó) đã yêu cầu đặt lại mật khẩu cho tài khoản của bạn tại Nông Trợ AI.\n\n` +
@@ -322,7 +364,7 @@ export const forgotPassword = async (req, res, next) => {
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 10px;">
           <h2 style="color: #059669; text-align: center; margin-bottom: 5px;">Nông Trợ AI</h2>
           <h3 style="color: #1e293b; text-align: center; margin-top: 0;">Khôi phục mật khẩu của bạn</h3>
-          <p style="color: #334155; font-size: 16px;">Xin chào ${user.fullName || 'bạn'},</p>
+          <p style="color: #334155; font-size: 16px;">Xin chào ${escapeHtml(user.fullName || 'bạn')},</p>
           <p style="color: #334155; font-size: 16px;">Bạn vừa yêu cầu đặt lại mật khẩu cho tài khoản Nông Trợ AI. Nhấn nút bên dưới để tiếp tục.</p>
           <div style="text-align: center; margin: 30px 0;">
             <a href="${actualResetUrl}" style="background-color: #059669; color: white; padding: 12px 24px; text-decoration: none; border-radius: 5px; font-weight: bold; display: inline-block;">ĐẶT LẠI MẬT KHẨU</a>
@@ -349,7 +391,6 @@ export const forgotPassword = async (req, res, next) => {
           isActive: true, resetPasswordExpire: { $gt: new Date(Date.now()) } },
         { $set: { resetPasswordState: 'active' } }
       );
-      return successResponse(res, commonMessage, {}, 200);
     } catch (err) {
       console.error('Reset email send/activation failed', safeResetEmailError(err));
       try {
@@ -359,11 +400,9 @@ export const forgotPassword = async (req, res, next) => {
         );
       } catch (cleanupErr) {
         // Cleanup is best effort, not the authorization barrier. Residual pending
-        // tokens cannot reset passwords; keep the public response non-enumerating.
+        // tokens cannot reset passwords.
         console.error('Reset email cleanup failed', safeResetEmailError(cleanupErr));
       }
-
-      return successResponse(res, commonMessage, {}, 200);
     }
   } catch (error) {
     next(error);

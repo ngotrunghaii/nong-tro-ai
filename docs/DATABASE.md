@@ -188,6 +188,7 @@ Lưu thông tin tài khoản người dùng, bao gồm nông dân và quản tr�
   fullName: String,
   email: String,
   password: String,
+  googleId: String,
   phone: String,
   role: String,
   avatar: String,
@@ -214,7 +215,8 @@ Lưu thông tin tài khoản người dùng, bao gồm nông dân và quản tr�
 | --- | --- | --- | --- |
 | `fullName` | String | Có | Họ tên, trim |
 | `email` | String | Có | Trim, lowercase, unique |
-| `password` | String | Có | Băm bcrypt qua save hook; không plaintext |
+| `password` | String | Có, trừ khi có `googleId` | Băm bcrypt qua save hook; không plaintext |
+| `googleId` | String | Không | `sub` của Google; unique, sparse; không trả về frontend |
 | `phone` | String | Không | Trim; không có unique index |
 | `role` | String | Mặc định farmer | Enum farmer / admin |
 | `avatar` | String | Mặc định chuỗi rỗng | URL ảnh đại diện |
@@ -261,6 +263,7 @@ role = farmer | admin
 
 ```txt
 email: unique
+googleId: unique, sparse
 role
 isActive
 ```

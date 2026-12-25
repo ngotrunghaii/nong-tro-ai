@@ -2,7 +2,7 @@ import DraftSubmissionStatus from '../ui/DraftSubmissionStatus';
 import { useLedgerRequestScope } from '../../hooks/useLedgerRequestScope';
 import DateInput from '../ui/DateInput';
 import { todayDateOnly } from '../../utils/dateInput';
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
 import useDialogFocus from '../../hooks/useDialogFocus';
 import { X, Wheat, AlertCircle, Loader2, WifiOff, Save, RefreshCw } from 'lucide-react';
 import apiClient from '../../services/apiClient';
@@ -117,7 +117,7 @@ export default function HarvestFormModal({ isOpen, onClose, areas, defaultAreaId
   }, [form.cultivationAreaId, isOpen, scope]);
 
   // Draft integration
-  const { draftStatus, hasUnsyncedDraft, draftData, canAutosave, retryLoadDraft, markDraftDirty, getSubmissionKey, saveDraft, saveDraftDebounced, deleteDraft } = useDraft('HARVEST', 'HARVEST_FORM');
+  const { draftStatus, hasUnsyncedDraft, draftData, canAutosave, retryLoadDraft, markDraftDirty, getSubmissionKey, saveDraft, saveDraftDebounced, flushDraft, deleteDraft, isDraftReady } = useDraft('HARVEST', 'HARVEST_FORM');
   const [showDraftPrompt, setShowDraftPrompt] = useState(false);
   const [draftPromptDismissed, setDraftPromptDismissed] = useState(false);
   const isEditMode = Boolean(editingHarvest);
@@ -133,7 +133,7 @@ export default function HarvestFormModal({ isOpen, onClose, areas, defaultAreaId
   }, [isOpen, isEditMode, hasUnsyncedDraft, draftData, draftPromptDismissed]);
 
   // Auto-save draft on form change
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (canAutosave && (!hasUnsyncedDraft || draftPromptDismissed) && !isEditMode && !showDraftPrompt && !isSaving && isOpen) {
       const isModified = Object.keys(form).some(k => form[k] && form[k] !== (k === 'cultivationAreaId' ? defaultAreaId || '' : INITIAL_FORM[k]));
       if (isModified) {
@@ -174,12 +174,21 @@ export default function HarvestFormModal({ isOpen, onClose, areas, defaultAreaId
   }, [isOpen, defaultAreaId, editingHarvest]);
 
   // Đóng modal bằng phím Escape
+  const handleClose = useCallback(async () => {
+    if (isSaving) return;
+    const ticket = scope.begin('close');
+    if (!await flushDraft() || !scope.current(ticket)) return;
+    hasUserEditedRef.current = false;
+    setDraftPromptDismissed(false);
+    onClose();
+  }, [isSaving, scope, flushDraft, onClose]);
+
   useEffect(() => {
     if (!isOpen) return;
-    const handleKey = (e) => { if (e.key === 'Escape' && !isSaving) onClose(); };
+    const handleKey = e => { if (e.key === 'Escape') handleClose(); };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [isOpen, onClose, isSaving]);
+  }, [isOpen, handleClose]);
 
   if (!isOpen) return null;
 
@@ -258,15 +267,10 @@ export default function HarvestFormModal({ isOpen, onClose, areas, defaultAreaId
 
     setErrors({});
 
-    // Nếu offline và đang tạo mới, coi như thành công lưu nháp
+    // An offline submit can only request a local save. The draft indicator reports its outcome.
     if (!isOnline && !isEditMode) {
-      setSuccessMsg('Đã lưu bản nháp trên thiết bị do không có kết nối mạng.');
-      scope.delay(attempt, () => {
-        if (!isCurrent()) return;
-        setSuccessMsg('');
-        onClose();
-        onSuccess();
-      }, 1500);
+      await saveDraft(form, [], form.cultivationAreaId);
+      scope.release(attempt);
       return;
     }
 
@@ -332,13 +336,6 @@ export default function HarvestFormModal({ isOpen, onClose, areas, defaultAreaId
     } finally {
       if (isCurrent() && !succeeded) { scope.release(attempt); setIsSaving(false); }
     }
-  };
-
-  const handleClose = () => {
-    if (isSaving) return;
-    hasUserEditedRef.current = false;
-    setDraftPromptDismissed(false);
-    onClose();
   };
 
   // ── Render ────────────────────────────────────────────────────────────────
@@ -450,7 +447,7 @@ export default function HarvestFormModal({ isOpen, onClose, areas, defaultAreaId
             </div>
           )}
 
-          <div className={showDraftPrompt ? 'opacity-50 pointer-events-none transition-opacity' : 'transition-opacity'}>
+          <div inert={!isEditMode && !isDraftReady} className={showDraftPrompt ? 'opacity-50 pointer-events-none transition-opacity' : 'transition-opacity'}>
             {/* ── Khu canh tác ─────────────────────────────────────────────── */}
             <div>
               <label className="block text-sm font-bold text-slate-700 mb-1.5">

@@ -1,5 +1,16 @@
 import apiClient from './apiClient';
 
+const postGoogle = async (path, body) => {
+  try {
+    const response = await apiClient.post(path, body, { skipAuthRedirect: true });
+    return response.data;
+  } catch (error) {
+    throw new Error(error.response
+      ? error.response.data?.message || 'Đăng nhập Google thất bại. Vui lòng thử lại.'
+      : 'Không thể kết nối đến server.', { cause: error });
+  }
+};
+
 export const authService = {
   register: async (userData) => {
     try {
@@ -31,6 +42,9 @@ export const authService = {
     }
   },
   
+  loginWithGoogle: (credential) => postGoogle('/auth/google', { credential }),
+  linkGoogle: (credential, password) => postGoogle('/auth/google/link', { credential, password }),
+
   forgotPasswordPhone: async (phone) => {
     try {
       const response = await apiClient.post('/auth/forgot-password-phone', { phone });

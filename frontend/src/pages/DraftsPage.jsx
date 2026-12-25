@@ -100,7 +100,8 @@ function DraftsPage() {
               Bản nháp ngoại tuyến
             </h1>
             <p className="text-slate-500 mt-1 text-xs sm:text-sm max-w-lg">
-              Các bản ghi đang nhập dở hoặc chưa thể gửi do mất mạng.
+              Chỉ lưu nháp trên thiết bị này khi tạo nhật ký canh tác, chi phí hoặc thu hoạch.
+              Trước khi tải lại hoặc đóng trình duyệt, hãy chờ thông báo đã lưu. Khu canh tác và mùa vụ chưa hỗ trợ lưu nháp.
             </p>
           </div>
           {drafts.length > 0 && (
@@ -142,6 +143,7 @@ function DraftsPage() {
           {drafts.map((draft) => {
             const meta = getDraftMeta(draft.type);
             const Icon = meta.icon;
+            const valid = isValidDraft(draft);
             
             return (
               <div key={draft.draftId} className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 hover:border-emerald-200 transition-colors flex flex-col h-full">
@@ -166,20 +168,25 @@ function DraftsPage() {
                     Cập nhật: {new Date(draft.updatedAt).toLocaleString('vi-VN')}
                   </div>
                   
-                  {/* Tóm tắt nội dung form */}
-                  <div className="bg-slate-50 rounded-xl p-3 text-sm text-slate-600 space-y-1 mb-5">
-                    {typeof draft.formData?.title === 'string' && draft.formData.title && <p><span className="font-medium text-slate-700">Tiêu đề:</span> {draft.formData.title}</p>}
-                    {typeof draft.formData?.content === 'string' && draft.formData.content && <p className="truncate"><span className="font-medium text-slate-700">Nội dung:</span> {draft.formData.content}</p>}
-                    {(typeof draft.formData?.amount === 'string' || typeof draft.formData?.amount === 'number') && draft.formData.amount && <p><span className="font-medium text-slate-700">Số tiền:</span> {Number(draft.formData.amount).toLocaleString('vi-VN')} đ</p>}
-                    {Array.isArray(draft.images) && draft.images.length > 0 && (
-                      <p><span className="font-medium text-emerald-600">+ {draft.images.length} hình ảnh đính kèm</span></p>
-                    )}
-                  </div>
+                  {!valid ? (
+                    <p role="alert" className="mb-5 text-sm text-amber-800">
+                      Bản nháp không hợp lệ. Dữ liệu gốc vẫn được giữ trên thiết bị.
+                    </p>
+                  ) : (
+                    <div className="bg-slate-50 rounded-xl p-3 text-sm text-slate-600 space-y-1 mb-5">
+                      {typeof draft.formData?.title === 'string' && draft.formData.title && <p><span className="font-medium text-slate-700">Tiêu đề:</span> {draft.formData.title}</p>}
+                      {typeof draft.formData?.content === 'string' && draft.formData.content && <p className="truncate"><span className="font-medium text-slate-700">Nội dung:</span> {draft.formData.content}</p>}
+                      {(typeof draft.formData?.amount === 'string' || typeof draft.formData?.amount === 'number') && draft.formData.amount && <p><span className="font-medium text-slate-700">Số tiền:</span> {Number(draft.formData.amount).toLocaleString('vi-VN')} đ</p>}
+                      {Array.isArray(draft.images) && draft.images.length > 0 && (
+                        <p><span className="font-medium text-emerald-600">+ {draft.images.length} hình ảnh đính kèm</span></p>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 <button
                   onClick={() => handleContinue(draft)}
-                  disabled={!isValidDraft(draft) || !!action}
+                  disabled={!valid || !!action}
                   className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-slate-100 hover:bg-emerald-50 text-slate-700 hover:text-emerald-700 rounded-xl text-sm font-semibold transition-colors"
                 >
                   Mở form tiếp tục <ArrowRight size={14} />

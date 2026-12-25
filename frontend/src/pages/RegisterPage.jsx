@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Leaf, UserPlus, CheckCircle, AlertCircle, Loader2 } from 'lucide-react';
 import { authService } from '../services/authService';
 import { useNavigate } from 'react-router-dom';
+import GoogleSignIn from '../components/auth/GoogleSignIn';
 
 export default function RegisterPage() {
   const navigate = useNavigate();
@@ -19,6 +20,7 @@ export default function RegisterPage() {
 
   const [status, setStatus] = useState('idle'); // 'idle', 'loading', 'success', 'error'
   const [errorMsg, setErrorMsg] = useState('');
+  const [linkingGoogle, setLinkingGoogle] = useState(false);
   const [successMsg, setSuccessMsg] = useState('');
 
   useEffect(() => {
@@ -133,8 +135,10 @@ export default function RegisterPage() {
           </div>
         )}
 
+        <GoogleSignIn disabled={status === 'loading' || status === 'success'} onLinkingChange={setLinkingGoogle} />
+
         {/* Form */}
-        <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+        <form hidden={linkingGoogle} onSubmit={handleSubmit} className="flex flex-col gap-5">
           <div>
             <label htmlFor="register-fullName" className="block text-sm font-medium text-slate-700 mb-1">
               Họ và tên <span className="text-red-500">*</span>

@@ -521,7 +521,7 @@ module.exports = async () => {
 
         // Step 2: Very quickly, user switches filter to "Mì / sắn"
         await p.page.waitForTimeout(50);
-        await cropSelect.selectOption({ label: 'Mì / sắn' });
+        await cropSelect.selectOption({ label: 'Mì / Sắn' });
 
         // Wait for both requests to finish
         await p.page.waitForTimeout(800);

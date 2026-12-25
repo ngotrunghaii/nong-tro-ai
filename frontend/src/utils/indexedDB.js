@@ -1,16 +1,29 @@
 const DB_NAME = 'NongTroAIDB';
 const STORE_NAME = 'drafts';
 
+// Reuse the open connection so that leaving a form starts its write transaction
+// immediately, before the next view can start a read on the same store.
+let connection;
 const initDB = () => new Promise((resolve, reject) => {
   const request = indexedDB.open(DB_NAME, 1);
   request.onerror = () => reject(request.error);
-  request.onblocked = () => reject(new Error('Draft storage blocked'));
+  let blocked = false;
+  request.onblocked = () => { blocked = true; reject(new Error('Draft storage blocked')); };
   request.onupgradeneeded = () => {
     const store = request.result.createObjectStore(STORE_NAME, { keyPath: 'draftId' });
     store.createIndex('userId', 'userId', { unique: false });
     store.createIndex('type', 'type', { unique: false });
   };
-  request.onsuccess = () => { request.result.onversionchange = () => request.result.close(); resolve(request.result); };
+  request.onsuccess = () => {
+    const db = request.result;
+    if (blocked) { db.close(); return; }
+    if (connection) { db.close(); resolve(connection); return; }
+    connection = db;
+    const release = () => { if (connection === db) connection = null; };
+    db.onversionchange = () => { release(); db.close(); };
+    db.onclose = release;
+    resolve(db);
+  };
 });
 
 export const draftRevision = draft => draft?.revision ?? draft?.updatedAt ?? null;
@@ -21,27 +34,28 @@ const fields = {
 };
 export const isValidDraft = draft => !!draft && typeof draft.type === 'string' && Object.hasOwn(fields, draft.type)
   && typeof draft.userId === 'string' && typeof draft.draftId === 'string'
-  && draft.draftId.startsWith(draft.userId + '_')
+  && draft.draftId === draft.userId + '_' + draft.type + '_FORM'
   && !!draft.formData && typeof draft.formData === 'object' && !Array.isArray(draft.formData)
-  && Object.entries(draft.formData).every(([key,value]) => !fields[draft.type].includes(key)
-    || typeof value === 'string'
-    || ['amount','quantity','unitPrice'].includes(key) && typeof value === 'number' && Number.isFinite(value))
+  && Object.keys(draft.formData).length > 0
+  && Object.entries(draft.formData).every(([key, value]) => fields[draft.type].includes(key)
+    && (typeof value === 'string'
+      || ['amount','quantity','unitPrice'].includes(key) && typeof value === 'number' && Number.isFinite(value)))
   && (draft.images === undefined || Array.isArray(draft.images) && draft.images.every(file => file instanceof Blob));
 
 // A successful request is not a committed transaction. Resolve only on transaction completion.
 const transaction = async (mode, action, options = {}) => {
-  const db = await initDB();
-  if (options.isCurrent && !options.isCurrent()) { db.close(); return false; }
+  const db = connection || await initDB();
+  if (options.isCurrent && !options.isCurrent()) return false;
   return new Promise((resolve, reject) => {
     let result = false;
     let tx;
     try {
       tx = db.transaction(STORE_NAME, mode);
-      tx.oncomplete = () => { db.close(); resolve(result); };
-      tx.onabort = () => { db.close(); reject(tx.error || new DOMException('Draft transaction aborted', 'AbortError')); };
+      tx.oncomplete = () => resolve(result);
+      tx.onabort = () => reject(tx.error || new DOMException('Draft transaction aborted', 'AbortError'));
       tx.onerror = () => { /* onabort reports failure after rollback. */ };
       action(tx.objectStore(STORE_NAME), value => { result = value; }, () => !options.isCurrent || options.isCurrent());
-    } catch (error) { if (tx) tx.abort(); else db.close(); reject(error); }
+    } catch (error) { if (tx) tx.abort(); reject(error); }
   });
 };
 const owns = (draft, userId) => !!draft && !!userId && draft.userId === String(userId)
@@ -75,11 +89,18 @@ const submissionMetadata = (previous, draft) => {
 
 export const indexedDBService = {
   saveDraft: (draft, options = {}) => transaction('readwrite', (store, done, current) => {
-    if (!owns(draft, draft.userId)) throw new Error('Invalid draft owner');
+    if (!owns(draft, draft.userId) || !isValidDraft(draft)) throw new Error('Invalid draft');
     const read = store.get(draft.draftId);
     onSuccess(read, () => {
       if (!current()) return;
-      const data = { ...draft, ...submissionMetadata(owns(read.result, draft.userId) ? read.result : null, draft),
+      if (read.result && (!owns(read.result, draft.userId) || !isValidDraft(read.result))) {
+        throw new Error('Cannot overwrite an unreadable draft');
+      }
+      // Compare inside this read/write transaction, including the case of a deleted row.
+      if (options.expectedRevision && draftRevision(read.result) !== options.expectedRevision()) {
+        throw new Error('Draft changed since it was read');
+      }
+      const data = { ...draft, ...submissionMetadata(read.result, draft),
         revision: draft.revision || crypto.randomUUID(),
         createdAt: read.result?.createdAt || draft.createdAt || new Date().toISOString(), updatedAt: new Date().toISOString() };
       store.put(data); done(data);

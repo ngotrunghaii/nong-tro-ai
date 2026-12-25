@@ -96,8 +96,14 @@ html, body {
   overflow-x: auto;
 }
 @media (min-width: 768px) {
-  .farmer-content { padding-bottom: 2rem; scroll-padding-bottom: 2rem; }
+  /* Leave room to scroll the last button clear of the floating chatbot launcher (56px + 12px gap). */
+  .farmer-content { padding-bottom: 5.5rem; scroll-padding-bottom: 5.5rem; }
   .assistant-dialog { max-height: min(580px, 100%); }
+}
+/* The first-use hint sits above the launcher, so it needs extra room until it is dismissed. */
+.farmer-layout:has([aria-describedby~="chatbot-first-hint"]) .farmer-content {
+  padding-bottom: calc(9rem + env(safe-area-inset-bottom));
+  scroll-padding-bottom: calc(9rem + env(safe-area-inset-bottom));
 }
 @media (max-width: 767px) {
   .farmer-layout { height: var(--visible-height, 100dvh); }

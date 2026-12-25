@@ -1,7 +1,7 @@
 // Never log provider-controlled messages, responses, addresses or message bodies.
 const SMTP_ERROR_CODES = new Set([
   'ESOCKET', 'ECONNECTION', 'ETIMEDOUT', 'EAUTH', 'EENVELOPE',
-  'EMESSAGE', 'EDNS', 'ECONNREFUSED', 'ECONNRESET', 'ETLS',
+  'ECONFIG', 'EMESSAGE', 'EDNS', 'ECONNREFUSED', 'ECONNRESET', 'ETLS',
 ]);
 
 export function safeResetEmailError(error) {

@@ -118,6 +118,13 @@ export const getSeasonById = async (req, res) => {
 export const updateSeason = async (req, res) => {
   try {
     const season = await ownedSeason(req);
+    const version = req.body?.version;
+    if (!Number.isSafeInteger(version) || version < 0) {
+      throw seasonInputError('Thiếu hoặc sai phiên bản mùa vụ. Vui lòng tải lại bản mới trước khi lưu.');
+    }
+    if (version !== season.__v) {
+      return errorResponse(res, 'Mùa vụ đã thay đổi ở nơi khác. Vui lòng tải lại bản mới và kiểm tra trước khi lưu.', [], 409);
+    }
     Object.assign(season, seasonBody(req.body, true));
     await season.save();
     return successResponse(res, 'C\u1eadp nh\u1eadt m\u00f9a v\u1ee5 th\u00e0nh c\u00f4ng.', season);

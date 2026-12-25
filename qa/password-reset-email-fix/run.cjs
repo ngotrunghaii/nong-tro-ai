@@ -55,7 +55,7 @@ s.caseRun = async (id, condition, steps, expected, fn) => {
     }
     if(process.argv.includes('--policy')) {await require('./policy.cjs').locked();await require('./policy.cjs').extraApi();}
     await require('../independent-codex/frontend.cjs')();
-    process.env.FRONTEND_URL = 'http://127.0.0.1:' + s.frontendPort;
+    // FRONTEND_URL stays the HTTPS QA origin: loopback HTTP origins disable reset mail in production mode.
     if(!process.argv.includes('--own-session')&&!process.argv.includes('--policy')) {
       await require('./browser-cases.cjs')();
       await require('./additional.cjs').browser();

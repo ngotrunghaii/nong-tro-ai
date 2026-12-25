@@ -17,24 +17,7 @@ import {
   summarizeHarvestQuantities,
   formatHarvestQuantitySummary,
 } from '../utils/harvestUnits';
-
-// ─── Demo Data (Chart and Efficiency section remain demo as requested) ────────────────
-const DEMO_CHART = [
-  { month: '12/25', cost: 8200000, revenue: 22000000 },
-  { month: '01/26', cost: 9500000, revenue: 18500000 },
-  { month: '02/26', cost: 7800000, revenue: 31000000 },
-  { month: '03/26', cost: 11200000, revenue: 27500000 },
-  { month: '04/26', cost: 9000000, revenue: 24000000 },
-  { month: '05/26', cost: 12450000, revenue: 28750000 },
-];
-
-const AREA_EFFICIENCY = [
-  { name: 'Vườn mì', revenue: 143700000, cost: 6050000, profit: 137650000, rate: 95.8 },
-  { name: 'Ruộng lúa', revenue: 26600000, cost: 4100000, profit: 22500000, rate: 84.6 },
-  { name: 'Vườn cam', revenue: 18700000, cost: 2300000, profit: 16400000, rate: 87.7 },
-];
-
-const maxChartVal = Math.max(...DEMO_CHART.map((d) => Math.max(d.cost, d.revenue)));
+import { readLedgerSummary } from '../utils/ledgerSummary';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -125,6 +108,8 @@ const emptyHarvests={items:[],summary:{totalQuantity:0,totalRevenue:0,totalItems
 
 function CostsHarvestsPage({ resumeType }) {
  const scope=useLedgerRequestScope();
+ const [insightsRevision, setInsightsRevision] = useState(0);
+ const refreshInsights = () => setInsightsRevision(value => value + 1);
  const [search,setSearch]=useState(''),[areas,setAreas]=useState([]),[selectedAreaId,setSelectedAreaId]=useState('');
  const [expenses,setExpenses]=useState(emptyExpenses),[harvests,setHarvests]=useState(emptyHarvests);
  const [expensePage,setExpensePage]=useState(1),[harvestPage,setHarvestPage]=useState(1);
@@ -158,13 +143,13 @@ function CostsHarvestsPage({ resumeType }) {
  useLayoutEffect(()=>{expensePageRef.current=1;harvestPageRef.current=1;},[resourceKey]);
  useEffect(()=>{if(selectedAreaId)loadAllData(selectedAreaId);},[selectedAreaId,loadAllData]);
  const showToast=message=>{const ticket=scope.begin('toast');setSuccessToast(message);scope.delay(ticket,()=>setSuccessToast(''),3000);};
- const handleExpenseSaved=()=>{setExpensePage(1);expensePageRef.current=1;reloadExpenses(selectedAreaId,1);showToast(editingExpense?'\u0110\u00e3 c\u1eadp nh\u1eadt chi ph\u00ed.':'\u0110\u00e3 ghi chi ph\u00ed m\u1edbi.');};
- const handleHarvestSaved=()=>{setHarvestPage(1);harvestPageRef.current=1;reloadHarvests(selectedAreaId,1);showToast(editingHarvest?'\u0110\u00e3 c\u1eadp nh\u1eadt thu ho\u1ea1ch.':'\u0110\u00e3 ghi thu ho\u1ea1ch m\u1edbi.');};
+ const handleExpenseSaved=()=>{refreshInsights();setExpensePage(1);expensePageRef.current=1;reloadExpenses(selectedAreaId,1);showToast(editingExpense?'\u0110\u00e3 c\u1eadp nh\u1eadt chi ph\u00ed.':'\u0110\u00e3 ghi chi ph\u00ed m\u1edbi.');};
+ const handleHarvestSaved=()=>{refreshInsights();setHarvestPage(1);harvestPageRef.current=1;reloadHarvests(selectedAreaId,1);showToast(editingHarvest?'\u0110\u00e3 c\u1eadp nh\u1eadt thu ho\u1ea1ch.':'\u0110\u00e3 ghi thu ho\u1ea1ch m\u1edbi.');};
  const handleEditExpense=expense=>{setEditingExpense(expense);setIsExpenseModalOpen(true);};
  const handleEditHarvest=harvest=>{setEditingHarvest(harvest);setIsHarvestModalOpen(true);};
  const archive=async(record,flow)=>{
   if(!window.confirm('X\u00e1c nh\u1eadn x\u00f3a b\u1ea3n ghi?'))return;const ticket=scope.claim('archive-'+flow+'-'+(record.id||record._id)),resource=viewRef.current;if(!ticket)return;
-  try{await apiClient.patch('/cultivation-areas/'+selectedAreaId+'/'+flow+'/'+(record.id||record._id)+'/archive');if(!scope.current(ticket)||resource!==viewRef.current)return;showToast('\u0110\u00e3 x\u00f3a b\u1ea3n ghi.');if(flow==='expenses'){const page=expenses.items?.length===1&&expensePage>1?expensePage-1:expensePage;setExpensePage(page);expensePageRef.current=page;await reloadExpenses(selectedAreaId,page);}else{const page=harvests.items?.length===1&&harvestPage>1?harvestPage-1:harvestPage;setHarvestPage(page);harvestPageRef.current=page;await reloadHarvests(selectedAreaId,page);}}
+  try{await apiClient.patch('/cultivation-areas/'+selectedAreaId+'/'+flow+'/'+(record.id||record._id)+'/archive');if(!scope.current(ticket))return;refreshInsights();if(resource!==viewRef.current)return;showToast('\u0110\u00e3 x\u00f3a b\u1ea3n ghi.');if(flow==='expenses'){const page=expenses.items?.length===1&&expensePage>1?expensePage-1:expensePage;setExpensePage(page);expensePageRef.current=page;await reloadExpenses(selectedAreaId,page);}else{const page=harvests.items?.length===1&&harvestPage>1?harvestPage-1:harvestPage;setHarvestPage(page);harvestPageRef.current=page;await reloadHarvests(selectedAreaId,page);}}
   catch(err){if(scope.current(ticket)&&resource===viewRef.current)window.alert(err.response?.data?.message||'X\u00f3a th\u1ea5t b\u1ea1i. Vui l\u00f2ng th\u1eed l\u1ea1i.');}
   finally{scope.release(ticket);}
  };
@@ -515,109 +500,171 @@ function CostsHarvestsPage({ resumeType }) {
         </div>
       </div>
 
-      {/* ── Chart (Dữ liệu minh họa) ─────────────────────────────────── */}
+      <LedgerInsights
+        key={JSON.stringify([search, insightsRevision])}
+        areas={areas}
+        selectedAreaId={selectedAreaId}
+        search={search}
+        loading={isLoading}
+        areaError={apiError}
+        refresh={areas.length ? refreshInsights : () => reloadAreas(true)}
+      />
+      {/* ── Expense Form Modal ────────────────────────────────────────────── */}
+      {isExpenseModalOpen && (
+        <ExpenseFormModal key={'expense|' + scope.sessionRevision + '|' + selectedAreaId}
+          isOpen
+          onClose={() => { setIsExpenseModalOpen(false); setEditingExpense(null); }}
+          areas={areas}
+          defaultAreaId={selectedAreaId}
+          onSuccess={handleExpenseSaved}
+          onAreasRefresh={reloadAreas}
+          editingExpense={editingExpense}
+        />
+      )}
+
+      {/* ── Harvest Form Modal ────────────────────────────────────────────── */}
+      {isHarvestModalOpen && (
+        <HarvestFormModal key={'harvest|' + scope.sessionRevision + '|' + selectedAreaId}
+          isOpen
+          onClose={() => { setIsHarvestModalOpen(false); setEditingHarvest(null); }}
+          areas={areas}
+          defaultAreaId={selectedAreaId}
+          onSuccess={handleHarvestSaved}
+          editingHarvest={editingHarvest}
+        />
+      )}
+    </div>
+  );
+}
+
+function LedgerInsights({ areas, selectedAreaId, search, loading, areaError, refresh }) {
+  const scope = useLedgerRequestScope('ledger-summary');
+  const [result, setResult] = useState(null);
+
+  useEffect(() => {
+    if (!areas.length) return;
+    const ticket = scope.begin('summary');
+    const controller = new AbortController();
+    const load = async () => {
+      try {
+        const response = await apiClient.get('/cultivation-areas/ledger-summary', {
+          params: { q: search || undefined }, signal: controller.signal,
+        });
+        if (scope.current(ticket)) setResult({ areas, rows: readLedgerSummary(response.data, areas) });
+      } catch {
+        if (scope.current(ticket) && !controller.signal.aborted) setResult({ areas, error: true });
+      }
+    };
+    const timer = setTimeout(load, search ? 250 : 0);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [scope, areas, search]);
+
+  const current = result?.areas === areas ? result : null;
+  const rows = current?.rows;
+  const selected = rows?.find(row => row.id === selectedAreaId);
+  const months = selected?.months || [];
+  const maxChartVal = Math.max(0, ...months.map(d => Math.max(d.cost, d.revenue)));
+  const keyword = search ? ' · Áp dụng từ khóa tìm kiếm' : '';
+  const status = !areas.length && !loading && !areaError
+    ? <p className="text-sm text-slate-500">Chưa có khu canh tác.</p>
+    : current?.error || (rows && !selected) || (!areas.length && areaError)
+      ? <p role="alert" className="text-sm text-red-600">
+          Không thể tải số liệu. <button type="button" className="font-bold underline" onClick={refresh}>Thử lại</button>
+        </p>
+      : <p role="status" className="text-sm text-slate-500">Đang tải số liệu...</p>;
+
+  return (
+    <>
       <div className="bg-white rounded-2xl border border-amber-200 shadow-sm p-6 sm:p-8 relative">
-        <div className="absolute top-4 right-4 inline-flex items-center gap-1.5 text-[10px] font-bold text-amber-600 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-full">
-          <BarChart3 size={11} /> Dữ liệu minh họa
+        <div className="mb-2 lg:absolute lg:top-4 lg:right-4 inline-flex items-center gap-1.5 text-[10px] font-bold text-amber-600 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-full">
+          <BarChart3 size={11} /> Khu đang chọn
         </div>
-        <SectionTitle title="Biểu đồ chi phí & doanh thu theo tháng" sub="Dữ liệu minh họa — So sánh chi phí và doanh thu trong 6 tháng gần nhất." />
-        <div className="flex gap-4 mb-6 text-xs font-bold">
-          <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-red-400 inline-block" /> Chi phí</span>
-          <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-emerald-500 inline-block" /> Doanh thu</span>
-        </div>
-        <div className="flex items-end gap-4 h-56 overflow-x-auto pb-2">
-          {DEMO_CHART.map((d) => {
-            const costPct = Math.round((d.cost / maxChartVal) * 100);
-            const revPct = Math.round((d.revenue / maxChartVal) * 100);
-            return (
-              <div key={d.month} className="flex-1 min-w-[70px] flex flex-col items-center gap-2">
-                <div className="flex items-end gap-1.5 h-44 w-full justify-center">
-                  <div
-                    className="w-6 bg-red-400 rounded-t-md transition-all hover:opacity-80"
-                    style={{ height: `${costPct}%` }}
-                    title={`Chi phí: ${d.cost.toLocaleString()} đ`}
-                  />
-                  <div
-                    className="w-6 bg-emerald-500 rounded-t-md transition-all hover:opacity-80"
-                    style={{ height: `${revPct}%` }}
-                    title={`Doanh thu: ${d.revenue.toLocaleString()} đ`}
-                  />
-                </div>
-                <span className="text-xs text-slate-500 font-bold whitespace-nowrap">{d.month}</span>
-              </div>
-            );
-          })}
-        </div>
+        <SectionTitle title="Biểu đồ chi phí & doanh thu theo tháng"
+          sub={`6 tháng gần nhất, gồm tháng hiện tại · ${selected?.name || 'Khu đang chọn'}${keyword}`} />
+        {!selected ? status : (
+          <>
+            <div className="flex gap-4 mb-6 text-xs font-bold">
+              <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-red-400 inline-block" /> Chi phí</span>
+              <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-emerald-500 inline-block" /> Doanh thu</span>
+            </div>
+            <div className="flex items-end gap-4 h-56 overflow-x-auto pb-2">
+              {months.map((d) => {
+                const costPct = maxChartVal ? (d.cost / maxChartVal) * 100 : 0;
+                const revPct = maxChartVal ? (d.revenue / maxChartVal) * 100 : 0;
+                return (
+                  <div key={d.month} className="flex-1 min-w-[70px] flex flex-col items-center gap-2">
+                    <div className="flex items-end gap-1.5 h-44 w-full justify-center">
+                      <div
+                        className="w-6 bg-red-400 rounded-t-md transition-all hover:opacity-80"
+                        style={{ height: `${costPct}%` }}
+                        title={`Chi phí: ${fmt(d.cost)}`}
+                      />
+                      <div
+                        className="w-6 bg-emerald-500 rounded-t-md transition-all hover:opacity-80"
+                        style={{ height: `${revPct}%` }}
+                        title={`Doanh thu: ${fmt(d.revenue)}`}
+                      />
+                    </div>
+                    <span className="text-xs text-slate-500 font-bold whitespace-nowrap">{d.month}</span>
+                  </div>
+                );
+              })}
+            </div>
+          </>
+        )}
       </div>
 
       {/* ── Area Efficiency ──────────────────────────────────────────────── */}
       <div className="bg-white rounded-2xl border border-amber-200 shadow-sm p-6 sm:p-8 relative">
-        <div className="absolute top-4 right-4 inline-flex items-center gap-1.5 text-[10px] font-bold text-amber-600 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-full">
-          <BarChart3 size={11} /> Dữ liệu minh họa
+        <div className="mb-2 lg:absolute lg:top-4 lg:right-4 inline-flex items-center gap-1.5 text-[10px] font-bold text-amber-600 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-full">
+          <BarChart3 size={11} /> Tất cả khu
         </div>
-        <SectionTitle
-          title="Hiệu quả theo khu canh tác"
-          sub="Dữ liệu minh họa — Tổng hợp lợi nhuận và tỷ suất sinh lời theo từng khu."
-        />
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-6">
-          {AREA_EFFICIENCY.map((a) => (
-            <div key={a.name} className="bg-slate-50/50 rounded-2xl border border-slate-100 p-5 hover:border-emerald-100 transition-colors">
-              <div className="flex items-center gap-3 mb-5">
-                <div className="w-10 h-10 bg-emerald-100 text-emerald-600 rounded-xl flex items-center justify-center shadow-sm">
-                  <Leaf size={18} />
-                </div>
-                <h3 className="font-extrabold text-lg text-slate-900">{a.name}</h3>
-              </div>
-              <div className="space-y-3 text-sm">
-                <div className="flex justify-between items-center">
-                  <span className="text-slate-500 font-medium">Doanh thu</span>
-                  <span className="font-bold text-slate-800">{a.revenue.toLocaleString()} đ</span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-slate-500 font-medium">Chi phí</span>
-                  <span className="font-bold text-red-600">{a.cost.toLocaleString()} đ</span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-slate-500 font-medium">Lợi nhuận</span>
-                  <span className="font-bold text-emerald-700 text-base">{a.profit.toLocaleString()} đ</span>
-                </div>
-                <div className="pt-4 mt-2 border-t border-slate-200 border-dashed">
-                  <div className="flex justify-between items-center mb-2">
-                    <span className="text-slate-500 text-xs font-bold uppercase tracking-wide">Tỷ suất sinh lời</span>
-                    <span className="font-extrabold text-emerald-600 text-lg">{a.rate}%</span>
+        <SectionTitle title="Hiệu quả theo khu canh tác"
+          sub={`Tất cả khu đang theo dõi · Toàn bộ thời gian${keyword}. Biên lợi nhuận = lợi nhuận / doanh thu. Dấu — khi doanh thu bằng 0.`} />
+        {!selected ? status : (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-6">
+            {rows.map((a) => (
+              <div key={a.id} className="bg-slate-50/50 rounded-2xl border border-slate-100 p-5 hover:border-emerald-100 transition-colors">
+                <div className="flex items-center gap-3 mb-5">
+                  <div className="w-10 h-10 bg-emerald-100 text-emerald-600 rounded-xl flex items-center justify-center shadow-sm">
+                    <Leaf size={18} />
                   </div>
-                  <div className="w-full bg-slate-200 rounded-full h-2.5 overflow-hidden">
-                    <div
-                      className="bg-emerald-500 h-full rounded-full transition-all"
-                      style={{ width: `${a.rate}%` }}
-                    />
+                  <h3 className="font-extrabold text-lg text-slate-900 wrap-anywhere">{a.name}</h3>
+                </div>
+                <div className="space-y-3 text-sm">
+                  <div className="flex flex-wrap gap-x-2 justify-between items-center">
+                    <span className="text-slate-500 font-medium">Doanh thu</span>
+                    <span className="font-bold text-slate-800">{fmt(a.revenue)}</span>
+                  </div>
+                  <div className="flex flex-wrap gap-x-2 justify-between items-center">
+                    <span className="text-slate-500 font-medium">Chi phí</span>
+                    <span className="font-bold text-red-600">{fmt(a.cost)}</span>
+                  </div>
+                  <div className="flex flex-wrap gap-x-2 justify-between items-center">
+                    <span className="text-slate-500 font-medium">Lợi nhuận tạm tính</span>
+                    <span className="font-bold text-emerald-700 text-base">{fmt(a.profit)}</span>
+                  </div>
+                  <div className="pt-4 mt-2 border-t border-slate-200 border-dashed">
+                    <div className="flex flex-wrap gap-x-2 justify-between items-center mb-2">
+                      <span className="text-slate-500 text-xs font-bold uppercase tracking-wide">Biên lợi nhuận</span>
+                      <span className="font-extrabold text-emerald-600 text-lg">{a.rate == null ? '—' : a.rate.toLocaleString('vi-VN', { maximumFractionDigits: 2 }) + '%'}</span>
+                    </div>
+                    <div className="w-full bg-slate-200 rounded-full h-2.5 overflow-hidden">
+                      <div
+                        className="bg-emerald-500 h-full rounded-full transition-all"
+                        style={{ width: `${Math.min(100, Math.max(0, a.rate ?? 0))}%` }}
+                      />
+                    </div>
                   </div>
                 </div>
               </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </div>
-      {/* ── Expense Form Modal ────────────────────────────────────────────── */}
-      <ExpenseFormModal key={'expense|' + scope.sessionRevision + '|' + selectedAreaId}
-        isOpen={isExpenseModalOpen}
-        onClose={() => { setIsExpenseModalOpen(false); setEditingExpense(null); }}
-        areas={areas}
-        defaultAreaId={selectedAreaId}
-        onSuccess={handleExpenseSaved}
-        onAreasRefresh={reloadAreas}
-        editingExpense={editingExpense}
-      />
-
-      {/* ── Harvest Form Modal ────────────────────────────────────────────── */}
-      <HarvestFormModal key={'harvest|' + scope.sessionRevision + '|' + selectedAreaId}
-        isOpen={isHarvestModalOpen}
-        onClose={() => { setIsHarvestModalOpen(false); setEditingHarvest(null); }}
-        areas={areas}
-        defaultAreaId={selectedAreaId}
-        onSuccess={handleHarvestSaved}
-        editingHarvest={editingHarvest}
-      />
-    </div>
+    </>
   );
 }

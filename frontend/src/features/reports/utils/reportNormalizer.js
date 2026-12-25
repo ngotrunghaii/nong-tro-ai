@@ -1,4 +1,8 @@
-import { HARVEST_UNIT_KG_FACTORS } from '../../../utils/harvestUnits';
+import {
+  HARVEST_UNIT_KG_FACTORS,
+  summarizeHarvestQuantities,
+  formatHarvestQuantitySummary,
+} from '../../../utils/harvestUnits';
 
 /**
  * reportNormalizer.js
@@ -133,16 +137,7 @@ export const normalizeReportData = (rawReportData = {}, customFilters = {}) => {
     targetArea = rawAreas.find(
       (a) => String(a.id || a._id) === String(selectedAreaId)
     );
-    if (targetArea) {
-      filteredAreas = [targetArea];
-    } else {
-      // Fallback nếu so khớp ID
-      const byId = rawAreas.filter(
-        (a) => String(a.id || a._id) === String(selectedAreaId)
-      );
-      filteredAreas = byId.length > 0 ? byId : rawAreas;
-      if (filteredAreas.length === 1) targetArea = filteredAreas[0];
-    }
+    filteredAreas = targetArea ? [targetArea] : [];
   }
 
   // 2. Lọc Danh sách Chi phí theo khu vực đã chọn
@@ -153,15 +148,11 @@ export const normalizeReportData = (rawReportData = {}, customFilters = {}) => {
         exp.cultivationArea?._id ||
         exp.cultivationArea?.id ||
         (typeof exp.cultivationArea === 'string' ? exp.cultivationArea : null);
-      if (expAreaId && String(expAreaId) === String(selectedAreaId)) {
-        return true;
+      if (expAreaId) {
+        return String(expAreaId) === String(selectedAreaId);
       }
-      // So khớp theo tên khu nếu ID bị ẩn hoặc populate khác dạng
       if (targetArea && targetArea.name) {
-        const expAreaName =
-          exp.cultivationArea?.name ||
-          exp.areaName ||
-          (typeof exp.cultivationArea === 'string' ? exp.cultivationArea : '');
+        const expAreaName = exp.cultivationArea?.name || exp.areaName || '';
         if (expAreaName === targetArea.name) return true;
       }
       return false;
@@ -176,15 +167,11 @@ export const normalizeReportData = (rawReportData = {}, customFilters = {}) => {
         har.cultivationArea?._id ||
         har.cultivationArea?.id ||
         (typeof har.cultivationArea === 'string' ? har.cultivationArea : null);
-      if (harAreaId && String(harAreaId) === String(selectedAreaId)) {
-        return true;
+      if (harAreaId) {
+        return String(harAreaId) === String(selectedAreaId);
       }
-      // So khớp theo tên khu nếu ID bị ẩn hoặc populate khác dạng
       if (targetArea && targetArea.name) {
-        const harAreaName =
-          har.cultivationArea?.name ||
-          har.areaName ||
-          (typeof har.cultivationArea === 'string' ? har.cultivationArea : '');
+        const harAreaName = har.cultivationArea?.name || har.areaName || '';
         if (harAreaName === targetArea.name) return true;
       }
       return false;
@@ -199,20 +186,20 @@ export const normalizeReportData = (rawReportData = {}, customFilters = {}) => {
 
   if (hasDateFilter) {
     filteredExpenses = filteredExpenses.filter((exp) => {
-      const dateVal = exp.date || exp.expenseDate || exp.createdAt;
-      if (!dateVal) return true;
+      const dateVal = exp.expenseDate || exp.date;
+      if (!dateVal) return false;
       const d = new Date(dateVal);
-      if (isNaN(d.getTime())) return true;
+      if (isNaN(d.getTime())) return false;
       if (filterDateFrom && d < filterDateFrom) return false;
       if (filterDateTo && d > filterDateTo) return false;
       return true;
     });
 
     filteredHarvests = filteredHarvests.filter((har) => {
-      const dateVal = har.harvestDate || har.date || har.createdAt;
-      if (!dateVal) return true;
+      const dateVal = har.harvestDate || har.date;
+      if (!dateVal) return false;
       const d = new Date(dateVal);
-      if (isNaN(d.getTime())) return true;
+      if (isNaN(d.getTime())) return false;
       if (filterDateFrom && d < filterDateFrom) return false;
       if (filterDateTo && d > filterDateTo) return false;
       return true;
@@ -230,8 +217,9 @@ export const normalizeReportData = (rawReportData = {}, customFilters = {}) => {
   let totalRevenue = 0;
   filteredHarvests.forEach((har) => {
     const rev =
-      parseMoneyToNumber(har.totalRevenue) ||
-      (Number(har.quantity) || 0) * parseMoneyToNumber(har.unitPrice);
+      har.totalRevenue !== undefined && har.totalRevenue !== null
+        ? parseMoneyToNumber(har.totalRevenue)
+        : (Number(har.quantity) || 0) * parseMoneyToNumber(har.unitPrice);
     totalRevenue += rev;
   });
 
@@ -290,9 +278,16 @@ export const normalizeReportData = (rawReportData = {}, customFilters = {}) => {
     }));
   }
 
+  const rawHarvestQuantityEntries =
+    filteredHarvests.length > 0
+      ? filteredHarvests.map((har) => ({ unit: har.unit || 'kg', quantity: Number(har.quantity) || 0 }))
+      : !isCustomFiltered && rawReportData?.harvestQuantities?.length > 0
+        ? rawReportData.harvestQuantities.map((item) => ({ unit: item.unit || 'kg', quantity: Number(item.quantity) || 0 }))
+        : [];
+  const yieldSummary = summarizeHarvestQuantities(rawHarvestQuantityEntries);
   const totalYieldText =
-    harvestQuantities.length > 0
-      ? harvestQuantities.map((q) => q.formatted).join(', ')
+    yieldSummary.hasKgUnits || yieldSummary.otherUnits.length > 0
+      ? formatHarvestQuantitySummary(yieldSummary)
       : 'Chưa có sản lượng';
 
   // 6. Tính toán Cơ cấu Chi phí từ danh sách chi phí đã lọc
@@ -350,8 +345,8 @@ export const normalizeReportData = (rawReportData = {}, customFilters = {}) => {
   }
 
   // 7. Nhận xét & Khuyến nghị tự động
-  let executiveSummaryText = '';
-  let executiveRecommendationText = '';
+  let executiveSummaryText;
+  let executiveRecommendationText;
 
   const areaContextText = isFilteringSingleArea && targetArea
     ? ` tại khu vực "${targetArea.name}"`
@@ -453,7 +448,10 @@ export const normalizeReportData = (rawReportData = {}, customFilters = {}) => {
     const rawUnit = har.unit || 'kg';
     const unitName = UNIT_NAMES[rawUnit] || rawUnit;
     const unitPrice = parseMoneyToNumber(har.unitPrice);
-    const rev = parseMoneyToNumber(har.totalRevenue) || quantity * unitPrice;
+    const rev =
+      har.totalRevenue !== undefined && har.totalRevenue !== null
+        ? parseMoneyToNumber(har.totalRevenue)
+        : quantity * unitPrice;
 
     // For display, unitPrice might be divided by factor if it's mass unit
     const factor = HARVEST_UNIT_KG_FACTORS[rawUnit];
@@ -501,13 +499,14 @@ export const normalizeReportData = (rawReportData = {}, customFilters = {}) => {
 
   let userName = 'Chủ hộ / Quản lý nông trại';
   try {
-    const userStr = localStorage.getItem('user');
+    const userStr = localStorage.getItem('nong_tro_ai_user') || localStorage.getItem('user');
     if (userStr) {
       const u = JSON.parse(userStr);
-      if (u.name) userName = u.name;
+      const displayName = (u?.fullName || u?.name || '').trim();
+      if (displayName) userName = displayName;
     }
-  } catch (e) {
-    // Ignore error
+  } catch {
+    // Ignore storage parse error
   }
 
   const cultivationAreaDisplayName = isFilteringSingleArea

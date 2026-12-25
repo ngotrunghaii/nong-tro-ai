@@ -24,13 +24,15 @@ async function page(options = {}) {
     if (mode === 'network-before') { log.pending = false; log.failure = 'before-forward'; return route.abort('failed'); }
     if (mode === 'db500') await s.mongoose.connection.db.admin().command({ configureFailPoint: 'failCommand', mode: { times: 1 }, data: { failCommands: ['update'], errorCode: 2 } });
     if (mode === 'email500') s.mailMode = 'failure';
+    const mail = s.mailTicket();
     const response = await fetch(url.href, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...(req.headers().authorization ? { Authorization: req.headers().authorization } : {}) },
+      headers: { 'Content-Type': 'application/json', 'x-qa-mail': mail.id, ...(req.headers().authorization ? { Authorization: req.headers().authorization } : {}) },
       body: req.postDataBuffer(),
       redirect: 'error'
     });
     const text = await response.text();
+    await mail.done();
     log.backendStatus = response.status;
     log.body = s.redact(JSON.parse(text));
     log.backendCompleted = true;
@@ -364,6 +366,39 @@ module.exports = async () => {
     s.assert.deepEqual(focus, flow === 'forgot' ? ['email', 'submit'] : ['newPassword', 'button', 'confirmPassword', 'button', 'submit']);
     await p.page.locator(flow === 'forgot' ? 'input[name=email]' : 'input[name=confirmPassword]').press('Enter');
     await success(p, flow);
+  });
+
+  await ui('UI-FORGOT-RESEND', 'forgot', 'Generic wording, 60 s resend cooldown, newest link works, replaced link offers a new request', async (p, f) => {
+    await p.page.clock.install();
+    await fill(p, 'forgot', f);
+    await p.page.locator('button[type=submit]').click();
+    await success(p, 'forgot');
+    await expect(p.page.locator('body')).toContainText('Nếu ' + f.email + ' khớp với một tài khoản');
+    const first = s.emailToken(s.mailbox.at(-1)), count = s.mailbox.length;
+    await expect(p.page.getByRole('button', { name: /^Gửi lại email sau \d+ giây$/ })).toBeDisabled();
+    for (let i = 0; i < 61; i++) await p.page.clock.runFor(1000);
+    const resend = p.page.getByRole('button', { name: 'Gửi lại email', exact: true });
+    await expect(resend).toBeEnabled();
+    p.options.mode = 'network-before';
+    await resend.click();
+    await expect(p.page.getByRole('status').filter({ hasText: 'Có lỗi xảy ra' })).toBeVisible();
+    await success(p, 'forgot');
+    await resend.click();
+    await expect.poll(() => s.mailbox.length).toBe(count + 1);
+    await expect(p.page.getByRole('button', { name: /^Gửi lại email sau/ })).toBeDisabled();
+    const second = s.emailToken(s.mailbox.at(-1));
+    await p.page.getByRole('button', { name: 'Dùng email khác' }).click();
+    await expect(p.page.locator('input[name=email]')).toHaveValue(f.email);
+    await p.page.goto(front() + '/reset-password/' + first);
+    await fill(p, 'reset', f);
+    await p.page.locator('button[type=submit]').click();
+    await expect(p.page.getByRole('alert')).toContainText('Liên kết đã hết hạn, đã được sử dụng hoặc không phải liên kết mới nhất.');
+    await expect(p.page.getByRole('link', { name: 'Yêu cầu liên kết mới' })).toHaveAttribute('href', '/forgot-password');
+    await p.page.goto(front() + '/reset-password/' + second);
+    await fill(p, 'reset', f);
+    await p.page.locator('button[type=submit]').click();
+    await success(p, 'reset');
+    s.observe({ mails: 2, cooldownSeconds: 60, firstLinkRejected: true, secondLinkWorked: true });
   });
 
   s.results.push({

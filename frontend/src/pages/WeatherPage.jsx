@@ -48,6 +48,7 @@ import {
 } from 'recharts';
 import { getWeatherForecast, getPopularLocations, searchLocationSuggestions } from '../services/weatherService';
 import apiClient from '../services/apiClient';
+import { loadWeatherAreas } from '../services/weatherAreas';
 import { useNetworkStatus } from '../hooks/useNetworkStatus';
 
 const STORAGE_KEY = 'nongtro_weather_last_target';
@@ -71,10 +72,14 @@ export default function WeatherPage() {
 
 function WeatherView() {
   const { user } = useAuth();
-  const storageKey = STORAGE_KEY + ':' + (user?._id || user?.id || '');
+  const userId = user?._id || user?.id || '';
+  const storageKey = STORAGE_KEY + ':' + userId;
   const [activeTab, setActiveTab] = useState('area');
   const [areas, setAreas] = useState([]);
-  const [selectedAreaId, setSelectedAreaId] = useState('');
+  const [areaStatus, setAreaStatus] = useState('loading');
+  const [chosenAreaId, setSelectedAreaId] = useState('');
+  const selectedAreaId = chosenAreaId || (activeTab === 'area' && areas.length
+    ? String(areas[0].id || areas[0]._id) : '');
   const [popularLocations, setPopularLocations] = useState(QUICK_PROVINCES);
   const [selectedLocation, setSelectedLocation] = useState('tay ninh');
   const [locationTarget, setLocationTarget] = useState(null);
@@ -90,7 +95,7 @@ function WeatherView() {
   const [locationSuggestions, setLocationSuggestions] = useState([]);
   const [isSearchingLocation, setIsSearchingLocation] = useState(false);
   const [showSuggestions, setShowSuggestions] = useState(false);
-  const [initialized, setInitialized] = useState(false);
+  const initialized = areaStatus !== 'loading';
   const changedTarget = useRef(false);
   const weatherTicket = useRef(null);
   const searchTicket = useRef(null);
@@ -105,17 +110,19 @@ function WeatherView() {
   const requestScope = useLedgerRequestScope('weather:' + activeTab + ':' + JSON.stringify(target));
 
   useEffect(() => {
+    if (initialized) return;
     const ticket = pageScope.begin('initialize');
     const initializeData = async () => {
       try {
-        const areaRes = await apiClient.get('/cultivation-areas');
+        const items = await loadWeatherAreas(apiClient, userId, () => pageScope.current(ticket));
+        if (!items || !pageScope.current(ticket)) return;
         let popList = QUICK_PROVINCES;
         try {
           const popRes = await getPopularLocations();
           if (Array.isArray(popRes?.data)) popList = popRes.data;
         } catch { /* The built-in location list is a UI option list, not weather data. */ }
         if (!pageScope.current(ticket)) return;
-        const items = areaRes.data?.data?.items || [];
+        setAreaStatus('ready');
         setAreas(items);
         setPopularLocations(popList);
         if (!changedTarget.current) {
@@ -125,20 +132,18 @@ function WeatherView() {
             setSelectedAreaId(saved.value);
           } else if (saved?.tab === 'location' && typeof saved.value === 'string' && saved.value.trim()) {
             setActiveTab('location'); setSelectedLocation(saved.value); setLocationTarget(saved.params || null);
-          } else if (items.length) {
-            setSelectedAreaId(String(items[0].id || items[0]._id));
-          } else {
+          } else if (!items.length) {
             setActiveTab('location');
           }
         }
       } catch {
-        if (pageScope.current(ticket) && !changedTarget.current) setActiveTab('location');
-      } finally {
-        if (pageScope.current(ticket)) setInitialized(true);
+        if (!pageScope.current(ticket)) return;
+        setAreaStatus('error');
+        if (!changedTarget.current) setIsLoading(false);
       }
     };
     initializeData();
-  }, [pageScope, storageKey]);
+  }, [pageScope, storageKey, userId, initialized]);
 
   const fetchWeather = useCallback(async (showUpdating = false) => {
     if (!target) return;
@@ -204,7 +209,6 @@ function WeatherView() {
     if (activeTab === 'area') return;
     changeTarget();
     setActiveTab('area');
-    if (!selectedAreaId && areas.length) setSelectedAreaId(String(areas[0].id || areas[0]._id));
   };
   const handleAreaChange = (value) => {
     if (value === selectedAreaId) return;
@@ -281,6 +285,8 @@ function WeatherView() {
     setLocationTarget({ q: name });
     setActiveTab('location');
   };
+
+  const areaCount = areaStatus === 'ready' ? ` (${areas.length})` : '';
 
   // Trích xuất dữ liệu hiển thị
   const location = useMemo(() => weatherData?.location || {}, [weatherData]);
@@ -490,8 +496,8 @@ function WeatherView() {
               }`}
             >
               <TreePine size={15} className={activeTab === 'area' ? 'text-emerald-600' : 'text-slate-400'} />
-              <span className="hidden sm:inline">Khu canh tác ({areas.length})</span>
-              <span className="sm:hidden">Khu vườn ({areas.length})</span>
+              <span className="hidden sm:inline">Khu canh tác{areaCount}</span>
+              <span className="sm:hidden">Khu vườn{areaCount}</span>
             </button>
 
             {/* Tab 2: Vị trí hiện tại (GPS) */}
@@ -531,7 +537,20 @@ function WeatherView() {
           {/* Chi tiết theo từng Tab */}
           {activeTab === 'area' && (
             <div className="bg-emerald-50/40 border border-emerald-100 rounded-2xl p-3.5 space-y-3">
-              {areas.length > 0 ? (
+              {areaStatus === 'loading' ? (
+                <p role="status" className="text-xs text-slate-600">Đang tải danh sách khu canh tác...</p>
+              ) : areaStatus === 'error' ? (
+                <div role="alert" className="flex flex-wrap items-center gap-2 text-xs text-rose-700">
+                  Không thể tải đầy đủ danh sách khu canh tác.
+                  <button
+                    type="button"
+                    onClick={() => setAreaStatus('loading')}
+                    className="font-bold underline"
+                  >
+                    Thử lại
+                  </button>
+                </div>
+              ) : areas.length > 0 ? (
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
                   <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 flex-1">
                     <span className="text-xs font-bold text-emerald-950 shrink-0">Chọn khu vườn:</span>

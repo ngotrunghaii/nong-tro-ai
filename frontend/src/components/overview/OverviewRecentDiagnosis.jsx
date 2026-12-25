@@ -1,14 +1,14 @@
-import React from 'react';
-import { Camera, Leaf, ArrowRight, Image as ImageIcon } from 'lucide-react';
+import { Leaf, ArrowRight, Image as ImageIcon } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { displayDiagnosis } from '../../utils/diagnosisResult';
 
 export default function OverviewRecentDiagnosis({ diagnoses }) {
-  if (!diagnoses || diagnoses.length === 0) {
+  if (!Array.isArray(diagnoses) || diagnoses.length === 0) {
     return null;
   }
 
   const translateCropType = (type) => {
-    if (!type) return 'Cây trồng';
+    if (typeof type !== 'string' || !type) return 'Cây trồng';
     const t = type.toLowerCase();
     if (t.includes('rice') || t.includes('lúa')) return 'Lúa';
     if (t.includes('cassava') || t.includes('mì') || t.includes('sắn')) return 'Mì / Sắn';
@@ -27,11 +27,15 @@ export default function OverviewRecentDiagnosis({ diagnoses }) {
         </Link>
       </div>
       <div className="p-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        {diagnoses.slice(0, 3).map((diag, idx) => {
-          const dateObj = new Date(diag.createdAt || new Date());
-          const dateStr = dateObj.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
-          const image = (diag.images && diag.images.length > 0) ? diag.images[0].secureUrl || diag.images[0].url : null;
-          const cropName = translateCropType(diag.cropType || diag.areaName);
+        {diagnoses.slice(0, 3).map((record, idx) => {
+          const diag = displayDiagnosis(record);
+          const date = new Date(diag.createdAt);
+          const dateStr = Number.isNaN(date.getTime()) ? '—'
+            : date.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
+          const secureUrl = record?.images?.[0]?.secureUrl;
+          const image = typeof secureUrl === 'string' && secureUrl.startsWith('https://')
+            ? secureUrl : diag.images[0]?.url || diag.image?.url;
+          const cropName = translateCropType(diag.cropType || record?.areaName);
           const isUnavailable = diag.source === 'ai-unavailable';
           
           return (
@@ -51,8 +55,8 @@ export default function OverviewRecentDiagnosis({ diagnoses }) {
               <div className="p-4 flex-1 flex flex-col justify-between">
                 <div>
                   <p className="text-xs text-slate-500 mb-1">{dateStr}</p>
-                  <p className={`text-sm font-bold line-clamp-2 ${isUnavailable ? 'text-slate-500' : 'text-slate-800'}`}>
-                    {isUnavailable ? 'AI chưa khả dụng' : (diag.mainDiagnosis || 'Không rõ kết quả')}
+                  <p className={`text-sm font-bold line-clamp-2 wrap-anywhere ${isUnavailable ? 'text-slate-500' : 'text-slate-800'}`}>
+                    {isUnavailable ? 'Dữ liệu chẩn đoán không hợp lệ' : diag.result.mainDiagnosis}
                   </p>
                 </div>
               </div>

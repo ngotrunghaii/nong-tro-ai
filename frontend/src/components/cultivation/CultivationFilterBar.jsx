@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
+import { CROP_OPTIONS } from '../../utils/cropTypes';
 import { Search, ChevronDown, LayoutGrid, List, SlidersHorizontal, X } from 'lucide-react';
 
 export default function CultivationFilterBar({
@@ -115,14 +116,15 @@ export default function CultivationFilterBar({
               <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider px-1">Loại cây</span>
               <div className="relative">
                 <select
+                  aria-label="Loại cây"
                   value={cropFilter}
                   onChange={(e) => onCropChange(e.target.value)}
                   className="w-full appearance-none pl-3 pr-7 py-2 bg-slate-50 border border-slate-200 rounded-xl text-base sm:text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-400/20 focus:border-emerald-500 cursor-pointer min-h-[44px]"
                 >
                   <option value="all">Tất cả loại cây</option>
-                  <option value="Sầu riêng">Sầu riêng</option>
-                  <option value="Lúa">Lúa</option>
-                  <option value="Mì / sắn">Mì / sắn</option>
+                  {CROP_OPTIONS.map(({ value, label }) => (
+                    <option key={value} value={value}>{label}</option>
+                  ))}
                 </select>
                 <ChevronDown size={14} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
               </div>

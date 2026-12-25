@@ -275,7 +275,6 @@ const seedDemoData = async () => {
         
         await AiDiagnosis.insertMany(aiRecords);
         console.log(`✅ Đã tạo ${aiRecords.length} chẩn đoán AI demo.`);
-      }
     } catch (err) {
       console.log('⚠️ Bỏ qua tạo AiDiagnosis do lỗi schema hoặc model không tồn tại:', err.message);
     }

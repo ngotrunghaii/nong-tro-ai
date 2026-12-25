@@ -1,3 +1,96 @@
+## [2026-12-25] - Hoàn thiện quên mật khẩu qua email
+
+- API quên mật khẩu trả lời trước rồi mới gửi email. Trước đây API chờ SMTP nên thời gian phản hồi để lộ email có tài khoản, và trang báo lỗi khi SMTP chậm quá 10 giây.
+- `emailService.js` giới hạn thời gian chờ SMTP (10 giây kết nối, 20 giây không phản hồi). Log ghi mã `ECONFIG` khi thiếu cấu hình.
+- Họ tên trong email được mã hóa HTML để không thể chèn liên kết giả.
+- Trang quên mật khẩu không khẳng định đã gửi khi chưa chắc chắn, có nút gửi lại sau 60 giây và nút dùng email khác. Trang đặt lại mật khẩu có lối yêu cầu liên kết mới khi liên kết hết hiệu lực.
+- `qa/reports-task10/release-check.cjs --live-email` cho phép thử gửi email thật tới một địa chỉ, với MongoDB QA tạm.
+
+## [2026-12-25] - Đăng nhập và đăng ký bằng Google
+
+- Trang đăng nhập và đăng ký có nút **Tiếp tục với Google**. Người dùng mới được tạo tài khoản nông hộ; người đã liên kết đăng nhập trực tiếp. Nút chỉ hiện khi có `VITE_GOOGLE_CLIENT_ID`.
+- `backend/src/services/googleAuthService.js` xác minh chữ ký, audience, issuer, thời hạn và email đã xác minh của ID token. Tài khoản được định danh bằng `sub` (`User.googleId`).
+- Email trùng với tài khoản mật khẩu không tự liên kết: người dùng phải nhập mật khẩu hiện tại. Dữ liệu canh tác và vai trò giữ nguyên.
+- Tài khoản chỉ dùng Google tạo mật khẩu qua email đặt lại mật khẩu; trang đổi mật khẩu hướng dẫn bước này.
+- Khai báo trực tiếp `google-auth-library`, thư viện trước đây đã có sẵn qua `@google/genai`. Kiểm thử dùng token giả lập trong `qa/reports-task10/release-check.cjs`; chưa thử với Google thật.
+
+## [2026-12-25] - Rà soát trước phát hành: nút chatbot không còn che nút thao tác
+
+- `frontend/src/index.css` chừa thêm khoảng trống ở cuối trang để cuộn nút cuối trang ra khỏi nút **Hỏi AI**. Trước đây, từ chiều rộng 768 px, nút chatbot che giữa nút **Tạo khu canh tác** ở mọi vị trí cuộn. Khi gợi ý lần đầu còn hiện, trang chừa thêm chỗ cho gợi ý ở mọi chiều rộng.
+- `backend/src/scripts/seedDemoData.js` bỏ một dấu `}` thừa khiến script tạo dữ liệu mẫu không chạy được.
+- Cập nhật các bộ kiểm thử trong `qa/` và `backend/tests/` theo mã nguồn hiện tại. Kiểm tra `SAFETY-FINAL-FIX` tự tìm vị trí trong bản Vite đang cài thay vì dùng số dòng cố định.
+
+## [2026-12-25] - Giữ bản nháp khi rời biểu mẫu trước khi tự động lưu
+
+- `useDraft.js` ghi ngay thay đổi đang chờ khi người dùng đóng biểu mẫu hoặc chuyển trang trong ứng dụng, không đợi hết khoảng một giây. Hướng dẫn chờ thông báo đã lưu ở mục 2026-12-24 nay chỉ còn cần khi tải lại hoặc đóng trình duyệt.
+- Khi tải lại hoặc đóng trình duyệt, ứng dụng bắt đầu ghi sớm nhưng trình duyệt có thể dừng trước khi ghi xong. Lần mở sau có thể chỉ khôi phục phiên bản đã xác nhận lưu trước đó.
+- `indexedDB.js` dùng lại kết nối đang mở, từ chối ghi nháp sai định dạng và không ghi đè nháp đã thay đổi ở nơi khác. Biểu mẫu tạo mới khóa nhập liệu cho đến khi đọc xong nháp cũ.
+- `frontend/tests/draftExit.test.js` kiểm tra ba biểu mẫu trên Chromium với API giả.
+
+## [2026-12-25] - Đồng bộ dữ liệu Báo cáo, Excel và PDF
+
+- `backend/src/services/reportService.js` chỉ tổng hợp và xuất chi tiết cho các khu canh tác chưa lưu trữ khi chọn tất cả khu, đồng bộ với `GET /api/cultivation-areas/ledger-summary`. `GET /api/reports/details` kiểm tra quyền sở hữu và trạng thái lưu trữ của khu canh tác (trả 404 khi không hợp lệ), kiểm tra tham số `type`/`page`/`limit` (trả 400 thay vì 500 hoặc `Infinity`) và bổ sung khóa sắp xếp phụ để tránh trùng hoặc sót bản ghi khi phân trang cùng ngày.
+- `frontend/src/pages/ReportsPage.jsx` tải đầy đủ danh sách khu canh tác qua các trang (`limit: 50`), xóa dữ liệu cũ khi API báo cáo trả lỗi, chuẩn hóa múi giờ hiển thị ngày `Asia/Ho_Chi_Minh`, kiểm tra trùng ID khi gom trang xuất tệp và sửa lỗi mã hóa tiếng Việt (`?`) ở các thông báo lỗi.
+- `reportNormalizer.js`, `exportReportExcel.js`, `ReportPrintTemplate.jsx` và `buildReportPages.js` đọc đúng tên tài khoản đăng nhập từ `nong_tro_ai_user`, đồng bộ chuỗi tổng sản lượng quy đổi (`kg` + đơn vị rời) giữa giao diện, Excel và PDF, chuẩn hóa ngày thu hoạch Excel theo lịch `Asia/Ho_Chi_Minh`, giữ phần thập phân ở định dạng ô diện tích `m²` và tổng sản lượng Excel, hiển thị đúng nhãn hòa vốn cùng dòng tổng hợp phần còn lại trên trang tổng quan PDF khi vượt 4 khu hoặc 4 nhóm chi phí, và nâng ngưỡng phân trang PDF cho báo cáo lớn.
+- Đã kiểm thử đối chiếu Database QA, giao diện Báo cáo (1440px/375px), tệp `.xlsx` và từng trang `.pdf` render thực tế trên Chromium với MongoDB QA cô lập (`qa/reports-task10/`).
+
+## [2026-12-24] - Kiểm tra địa chỉ frontend trước khi gửi email đặt lại mật khẩu
+
+- `backend/src/controllers/authController.js` đã dùng đúng biến `FRONTEND_URL`. Đã sửa lỗi ghép thừa dấu gạch chéo và lỗi dùng localhost khi thiếu cấu hình trong production. Liên kết văn bản và nút HTML cùng trỏ tới `/reset-password/:token`.
+- Cấu hình `FRONTEND_URL` bằng địa chỉ gốc HTTPS của frontend, không kèm đường dẫn con, tham số, thông tin đăng nhập hoặc đoạn neo. Chỉ chế độ `development` và `test` cho phép HTTP và mặc định về `http://localhost:5173` khi thiếu cấu hình.
+- Nếu thiếu hoặc sai địa chỉ trong production, máy chủ không cấp mã mới và không gửi email. Phản hồi công khai vẫn giống trường hợp email không tồn tại. Giữ nguyên thời hạn và cơ chế xác thực mã.
+- `backend/tests/resetLink.test.mjs` kiểm tra email giả lập và các trường hợp cấu hình lỗi. Đã thử liên kết trên Chromium QA. Kiểm tra cũ `SAFETY-FINAL-FIX` vẫn tham chiếu số dòng của phiên bản Vite trước.
+
+## [2026-12-24] - Phân biệt lịch sử chẩn đoán rỗng và lỗi tải dữ liệu
+
+- `frontend/src/pages/Diagnosis.jsx` chỉ báo chưa có lịch sử khi nhận được danh sách rỗng hợp lệ. Nếu máy chủ gặp lỗi, phản hồi sai cấu trúc, mất kết nối hoặc hết thời gian chờ, người dùng có thể chọn **Thử lại**.
+- Giữ giới hạn 10 mục gần nhất. Trong khi tải, trang ẩn kết quả cũ và ngăn gửi lặp. Phản hồi đến muộn sau khi đổi tài khoản hoặc lưu trữ một mục không ghi đè danh sách mới.
+- `frontend/tests/diagnosisHistory.test.js` kiểm tra bằng Chromium với API và tài khoản giả, gồm cả trường hợp Dashboard nhận được kết quả trong khi lịch sử gặp lỗi. Không thay đổi dịch vụ AI, xác thực hoặc hợp đồng API.
+
+## [2026-12-24] - Hiển thị đủ loại cây trong bộ lọc Quản lý khu canh tác
+
+- `CultivationFilterBar.jsx` dùng `CROP_OPTIONS` từ cùng danh mục với biểu mẫu thêm và sửa khu. Bộ lọc hiển thị chín loại cây được hỗ trợ, kể cả khi loại cây chỉ có ở các trang sau.
+- `CultivationAreaListPage.jsx` gửi mã `cropType` cho API danh sách và bỏ tham số này khi chọn tất cả. Trang phân biệt kết quả lọc rỗng với lỗi tải dữ liệu. Hệ thống giữ nguyên quy định chỉ nhận mã trong danh mục.
+- `frontend/tests/cropFilter.test.js` kiểm tra danh mục và chạy Chromium với dữ liệu giả cho dạng lưới, danh sách, phân trang và các bộ lọc kết hợp. Hai cảnh báo mức lỗi từ quy tắc ESLint `react-hooks/set-state-in-effect` đã có trước tại các hook tải danh sách và thống kê.
+
+## [2026-12-24] - Dùng số liệu giao dịch cho hai biểu đồ Chi phí & Thu hoạch
+
+- Biểu đồ của khu đang chọn dùng ngày chi phí và ngày thu hoạch trong sáu tháng lịch gần nhất, gồm tháng hiện tại. Phần hiệu quả so sánh tất cả khu đang theo dõi trong toàn bộ thời gian. Cả hai áp dụng từ khóa tìm kiếm và cập nhật sau khi thêm, sửa hoặc xóa thành công.
+- Lợi nhuận tạm tính bằng doanh thu trừ chi phí. Biên lợi nhuận tính trên doanh thu và hiển thị dấu gạch ngang khi doanh thu bằng 0. Nếu tải dữ liệu thất bại, trang báo lỗi và cho thử lại.
+- Frontend cần API chỉ đọc `GET /api/cultivation-areas/ledger-summary`. Đã đối chiếu số liệu QA với Báo cáo và kiểm tra trên Chromium ở chiều rộng 375 và 1.440 px. Giữ nguyên logic báo cáo và xuất tệp.
+
+## [2026-12-24] - Khôi phục bản nháp khi mở lại biểu mẫu trên cùng trang
+
+- Trang Bản nháp nêu rõ ba biểu mẫu tạo mới có lưu nháp trên thiết bị gồm Nhật ký canh tác, Chi phí và Thu hoạch. Tạo khu canh tác và mùa vụ chưa hỗ trợ lưu nháp.
+- `CostsHarvestsPage.jsx` mở lại hộp thoại Chi phí và Thu hoạch với dữ liệu đọc từ IndexedDB. Trước đây, đóng rồi mở lại trên cùng trang có thể hiện biểu mẫu trống dù nháp đã lưu.
+- `useDraft.js` và `indexedDB.js` kiểm tra trạng thái đọc, tài khoản, loại nháp và trường dữ liệu trước khi ghi. `DraftsPage.jsx` báo nháp không hợp lệ và giữ bản gốc. Chỉ rời biểu mẫu sau khi thấy thông báo đã lưu để tránh mất thay đổi trong thời gian chờ khoảng một giây.
+- Thêm `frontend/tests/drafts.test.js`. Đã kiểm tra trên Chromium với tài khoản và API giả, gồm khôi phục ảnh Nhật ký, mất mạng, lỗi lưu trữ, phản hồi 503 và thử lại thành công.
+
+## [2026-12-24] - Hiển thị đúng kết quả chẩn đoán AI gần đây trên Dashboard
+
+- `OverviewRecentDiagnosis.jsx` dùng chung `displayDiagnosis()` với lịch sử AI và đọc `result.mainDiagnosis`. Trước đây, thẻ đọc nhầm `mainDiagnosis` ở cấp ngoài nên báo “Không rõ kết quả” dù bản ghi có kết luận.
+- Giữ nguyên kết luận “Không đủ dữ liệu để kết luận” khi đó là nội dung đã lưu. Với dữ liệu thiếu hoặc không hợp lệ, thẻ hiển thị cùng thông báo như lịch sử. Thẻ hỗ trợ cả ảnh đơn cũ và danh sách ảnh.
+- Thêm `frontend/tests/dashboardDiagnosis.test.js`. Đối chiếu theo ID trên Chromium ở chiều rộng 375 và 1.440 px bằng dữ liệu giả, gồm ba bản ghi cùng ngày, tên dài, ảnh lỗi và phản hồi lỗi từ API lịch sử. Không gọi dịch vụ AI.
+
+## [2026-12-24] - Hiển thị đủ khu canh tác trên trang Thời tiết
+
+- Trước khi sửa, trang Thời tiết chỉ đọc 10 khu đầu tiên dù API báo có 11 khu. `WeatherPage.jsx` nay dùng `services/weatherAreas.js` để đọc lần lượt các trang theo thông tin phân trang của API.
+- Chỉ hiển thị danh sách sau khi kiểm tra đủ số khu và không trùng ID. Nếu tải lỗi hoặc dữ liệu giữa các trang không nhất quán, người dùng có thể thử lại. Dự báo chỉ được tải cho vị trí đang chọn.
+- Thêm `frontend/tests/weatherAreas.test.js`. Kiểm tra trên Chromium với 0, 1, 10, 11, 25 và 61 khu giả lập ở chiều rộng 375 và 1.440 px. Không gọi dịch vụ thời tiết thật.
+
+## [2026-12-24] - Giữ phần thập phân của diện tích trên Dashboard
+
+- Sửa `formatArea` trong `frontend/src/utils/formatUtils.js` để hiển thị diện tích theo định dạng Việt Nam và giữ đơn vị ha hoặc m². Trước đây, Dashboard làm tròn 0,3 ha thành 0 ha và 0,5 ha thành 1 ha.
+- Thêm kiểm thử hồi quy tại `frontend/tests/dashboardArea.test.js`. Đã kiểm tra bản build với dữ liệu giả trên Chromium ở chiều rộng 375 và 1.440 px.
+- Chỉ thay đổi cách hiển thị trên Dashboard. Dữ liệu lưu trữ, phép tính tổng hợp và mã xuất Excel/PDF được giữ nguyên.
+
+## [2026-11-27] - Ngăn bản sửa mùa vụ cũ ghi đè dữ liệu đã lưu
+
+- Tái hiện từ HEAD38738ab bằng MongoDB QA và hai browser context thật: cùng mở version0; A lưu trước, B vẫn200 và khôi phục tên cũ.
+- PUT yêu cầu version đã mở, stale409; giữ optimisticConcurrency, quyền và validation. Form gửi version, giữ nội dung khi409, tải lại có chủ ý; tải lỗi không xóa bản đang sửa.
+- Kiểm desktop1440/mobile375, pending/gửi lặp, retry network/500/response sai và phản hồi khu cũ khi khu mới đang lưu. Bằng chứng tại docs/qa/codex/season-version-20261127/BAO_CAO.md.
+- Không đổi model/schema/nghiệp vụ, không DB/dịch vụ thật, không stage/commit/push/deploy. Dọn cache/DB riêng sau giữ bằng chứng.
+
 ## [2026-10-21] - Bàn giao request logger và vá dependency từ 118d2993
 
 - Request logger chỉ ghi method, route template, status và thời gian; loại URL/query/params/body/headers khỏi request log, kể cả token reset mã hóa và nhánh lỗi CORS/parser. Thêm đối chứng marker stdout/stderr thô, giữ runtime FAIL.

@@ -8,12 +8,14 @@ export const formatQuantity = (quantity, unit = 'kg') => {
   return Math.round(quantity).toLocaleString('vi-VN') + ` ${unit}`;
 };
 
+const areaFormatter = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 20 });
+
 export const formatArea = (areaSize, unit = 'm2') => {
-  if (areaSize === null || areaSize === undefined || isNaN(areaSize)) return 'Chưa cập nhật';
-  if (unit === 'm2') {
-    return Math.round(areaSize).toLocaleString('vi-VN') + ' m²';
-  }
-  return Math.round(areaSize).toLocaleString('vi-VN') + ` ${unit}`;
+  const size = typeof areaSize === 'string' && areaSize.trim() ? Number(areaSize) : areaSize;
+  if (!Number.isFinite(size) || size < 0) return 'Chưa cập nhật';
+  if (unit !== 'ha' && unit !== 'm2' && unit !== 'm²') return 'Chưa cập nhật';
+
+  return `${areaFormatter.format(size)} ${unit === 'ha' ? 'ha' : 'm²'}`;
 };
 
 export const getVietnameseName = (key) => {

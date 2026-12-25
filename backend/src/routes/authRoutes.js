@@ -1,5 +1,6 @@
 import express from 'express';
 import { registerUser, loginUser, getUserProfile, updateUserProfile, changePassword, forgotPassword, resetPassword, forgotPasswordPhone, resetPasswordPhone } from '../controllers/authController.js';
+import { googleLogin, linkGoogleAccount } from '../controllers/googleAuthController.js';
 import { protect } from '../middleware/authMiddleware.js';
 import rateLimit from 'express-rate-limit';
 import multer from 'multer';
@@ -72,8 +73,16 @@ const loginLimiter = rateLimit({
   message: { success: false, message: 'Bạn đã thử đăng nhập quá nhiều lần, vui lòng thử lại sau.' },
 });
 
+const googleLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 30, // Rural households often share one public IP
+  message: { success: false, message: 'Bạn đã thử đăng nhập Google quá nhiều lần, vui lòng thử lại sau.' },
+});
+
 router.post('/register', registerUser);
 router.post('/login', loginLimiter, loginUser);
+router.post('/google', googleLimiter, googleLogin);
+router.post('/google/link', loginLimiter, linkGoogleAccount); // shares the password-attempt limit
 router.get('/me', protect, getUserProfile);
 router.patch('/profile', protect, handleProfileUpload, updateUserProfile);
 router.patch('/change-password', protect, authLimiter, changePassword);

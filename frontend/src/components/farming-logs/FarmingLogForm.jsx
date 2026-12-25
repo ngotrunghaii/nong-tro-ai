@@ -136,7 +136,7 @@ export default function FarmingLogForm({ areas = [], defaultAreaId = '', editing
   const fileInputRef = useRef(null);
 
   // ── Draft integration ─────────────────────────────────────────────────────
-  const { draftStatus, hasUnsyncedDraft, draftData, canAutosave, retryLoadDraft, markDraftDirty, getSubmissionKey, saveDraft, saveDraftDebounced, deleteDraft } = useDraft('FARMING_LOG', 'FARMING_LOG_FORM');
+  const { draftStatus, hasUnsyncedDraft, draftData, canAutosave, retryLoadDraft, markDraftDirty, getSubmissionKey, saveDraft, saveDraftDebounced, flushDraft, deleteDraft, isDraftReady } = useDraft('FARMING_LOG', 'FARMING_LOG_FORM');
   const [showDraftPrompt, setShowDraftPrompt] = useState(false);
   const [draftPromptDismissed, setDraftPromptDismissed] = useState(false);
 
@@ -150,7 +150,7 @@ export default function FarmingLogForm({ areas = [], defaultAreaId = '', editing
   }, [isEditing, hasUnsyncedDraft, draftData, draftPromptDismissed]);
 
   // Auto-save draft on form change or image change
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (canAutosave && (!hasUnsyncedDraft || draftPromptDismissed) && !isEditing && !showDraftPrompt && !isSubmitting) {
       const isModified = Object.keys(form).some(k => form[k] && form[k] !== buildDefault(areas, defaultAreaId)[k]);
       const hasImages = imageFiles.length > 0;
@@ -285,12 +285,10 @@ export default function FarmingLogForm({ areas = [], defaultAreaId = '', editing
 
     setSubmitError('');
 
-    // Nếu offline và đang tạo mới, coi như lưu nháp thành công
+    // An offline submit can only request a local save. The draft indicator reports its outcome.
     if (!isOnline && !isEditing) {
-      setSubmitError('Đã lưu bản nháp trên thiết bị do không có kết nối mạng.');
-      scope.delay(attempt, () => {
-        handleCancel(); // Reset form and close
-      }, 1500);
+      await saveDraft(form, imageFiles.map(item => item.file), form.areaId);
+      scope.release(attempt);
       return;
     }
 
@@ -378,7 +376,9 @@ export default function FarmingLogForm({ areas = [], defaultAreaId = '', editing
     }
   };
 
-  const handleCancel = () => {
+  const handleCancel = async () => {
+    const ticket = scope.begin('close');
+    if (!await flushDraft() || !scope.current(ticket)) return;
     imageFiles.forEach(({ previewUrl }) => URL.revokeObjectURL(previewUrl));
     setImageFiles([]);
     setImageError('');
@@ -463,7 +463,7 @@ export default function FarmingLogForm({ areas = [], defaultAreaId = '', editing
             </div>
           )}
 
-          <div className={showDraftPrompt ? 'opacity-50 pointer-events-none transition-opacity' : 'transition-opacity'}>
+          <div inert={!isEditing && !isDraftReady} className={showDraftPrompt ? 'opacity-50 pointer-events-none transition-opacity' : 'transition-opacity'}>
             {/* Khu canh tác */}
             <Field label="Khu canh tác" required error={errors.areaId}>
               <div className="relative">

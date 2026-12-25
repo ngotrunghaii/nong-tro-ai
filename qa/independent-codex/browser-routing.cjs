@@ -20,6 +20,8 @@ function frontendAsset(u){
 }
 module.exports=async function newPage(options={}){
  const context=await s.browser.newContext({serviceWorkers:'block'});
+ // Returning user: the one-time chatbot hint is already dismissed, so it cannot cover the controls under test.
+ await context.addInitScript(()=>{try{localStorage.setItem('nong_tro_ai_chatbot_hint_seen','1');}catch{}});
  const obj={context,logs:[],blocked:[],sockets:[],pageerrors:[],consoleErrors:[],expectedBlocks:!!options.safetyProbe};
  await context.routeWebSocket('**',ws=>{obj.sockets.push({url:ws.url(),blocked:true});ws.close();});
  await context.route('**',async route=>{

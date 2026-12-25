@@ -2,6 +2,8 @@
 // Vite has its own guarded process so React dev tooling cannot change backend NODE_ENV.
 const g=require('./safety.cjs'),{createRequire}=require('node:module'),{pathToFileURL}=require('node:url');
 const fr=createRequire(g.root+'/frontend/package.json');
+// Optional, for the live modes of release-check.cjs: serve on localhost and proxy /api. '-' means no Google client ID.
+const live=process.argv[5],googleId=live==='-'?'':live;
 const front=Number(process.argv[2]),back=Number(process.argv[3]),cache=g.path;
 let vite;
 (async()=>{
@@ -13,8 +15,11 @@ let vite;
  const {createServer}=await import(pathToFileURL(fr.resolve('vite')).href);
  const {default:config}=await import(pathToFileURL(g.root+'/frontend/vite.config.js').href);
  vite=await createServer({root:g.root+'/frontend',configFile:false,envFile:false,mode:'development',
-  cacheDir,plugins:config.plugins,define:{'import.meta.env.VITE_API_BASE_URL':JSON.stringify('http://127.0.0.1:'+back+'/api')},
-  server:{host:'127.0.0.1',port:front,strictPort:true,watch:null},logLevel:'error'});
+  cacheDir,plugins:config.plugins,define:{'import.meta.env.VITE_API_BASE_URL':JSON.stringify(live?'http://localhost:'+front+'/api':'http://127.0.0.1:'+back+'/api'),
+   ...(googleId&&{'import.meta.env.VITE_GOOGLE_CLIENT_ID':JSON.stringify(googleId)})},
+  server:{host:live?'localhost':'127.0.0.1',port:front,strictPort:true,watch:null,
+   // Google requires this referrer policy for http://localhost.
+   ...(live&&{proxy:{'/api':'http://127.0.0.1:'+back},headers:{'Referrer-Policy':'no-referrer-when-downgrade'}})},logLevel:'error'});
  await vite.listen();
  if(vite.httpServer.address().port!==front||vite.config.envFile!==false)throw Error('QA Vite configuration mismatch');
  process.send({ready:true,port:front,isProduction:vite.config.isProduction,audit:g.audit});

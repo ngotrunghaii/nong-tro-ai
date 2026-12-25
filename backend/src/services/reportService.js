@@ -39,14 +39,26 @@ export const getSummaryReportData = async ({ userId, cultivationAreaId, dateFrom
       err.statusCode = 400;
       throw err;
     }
-    // Validate that the cultivation area belongs to the user
-    const area = await CultivationArea.findOne({ _id: cultivationAreaId, user: userId, status: { $ne: 'archived' } });
+    // Validate that the cultivation area belongs to the user and is not archived
+    const area = await CultivationArea.findOne({
+      _id: cultivationAreaId,
+      user: userId,
+      archivedAt: null,
+      status: { $ne: 'archived' },
+    });
     if (!area) {
       const err = new Error('Khu canh tác không tồn tại hoặc bạn không có quyền truy cập.');
       err.statusCode = 404;
       throw err;
     }
     matchFilter.cultivationArea = new mongoose.Types.ObjectId(cultivationAreaId);
+  } else {
+    const activeAreaIds = await CultivationArea.distinct('_id', {
+      user: new mongoose.Types.ObjectId(userId),
+      archivedAt: null,
+      status: { $ne: 'archived' },
+    });
+    matchFilter.cultivationArea = { $in: activeAreaIds };
   }
 
   // Handle Date Filters
@@ -118,10 +130,10 @@ export const getSummaryReportData = async ({ userId, cultivationAreaId, dateFrom
     ]),
 
     // 4. Recent Expenses
-    Expense.find(expenseMatch).sort({ expenseDate: -1 }).limit(5).populate('cultivationArea', 'name').lean(),
+    Expense.find(expenseMatch).sort({ expenseDate: -1, createdAt: -1, _id: 1 }).limit(5).populate('cultivationArea', 'name').lean(),
 
     // 5. Recent Harvests
-    Harvest.find(harvestMatch).sort({ harvestDate: -1 }).limit(5).populate('cultivationArea', 'name').lean()
+    Harvest.find(harvestMatch).sort({ harvestDate: -1, createdAt: -1, _id: 1 }).limit(5).populate('cultivationArea', 'name').lean()
   ]);
 
   // Aggregate results
@@ -225,6 +237,20 @@ export const getSummaryReportData = async ({ userId, cultivationAreaId, dateFrom
 
 export const getDetailsReportData = async ({ userId, cultivationAreaId, dateFrom, dateTo, type = 'expense', page = 1, limit = 10 }) => {
   validateDateRange(dateFrom, dateTo);
+  if (type !== 'expense' && type !== 'harvest') {
+    const err = new Error('Type không hợp lệ. Phải là "expense" hoặc "harvest".');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const parsedPage = typeof page === 'number' ? page : (/^\d+$/.test(String(page)) ? Number(page) : NaN);
+  const parsedLimit = typeof limit === 'number' ? limit : (/^\d+$/.test(String(limit)) ? Number(limit) : NaN);
+  if (!Number.isInteger(parsedPage) || parsedPage < 1 || !Number.isInteger(parsedLimit) || parsedLimit < 1 || parsedLimit > 500) {
+    const err = new Error('Tham số phân trang không hợp lệ.');
+    err.statusCode = 400;
+    throw err;
+  }
+
   const matchFilter = {
     user: new mongoose.Types.ObjectId(userId),
     archivedAt: null,
@@ -236,7 +262,25 @@ export const getDetailsReportData = async ({ userId, cultivationAreaId, dateFrom
       err.statusCode = 400;
       throw err;
     }
+    const area = await CultivationArea.findOne({
+      _id: cultivationAreaId,
+      user: userId,
+      archivedAt: null,
+      status: { $ne: 'archived' },
+    });
+    if (!area) {
+      const err = new Error('Khu canh tác không tồn tại hoặc bạn không có quyền truy cập.');
+      err.statusCode = 404;
+      throw err;
+    }
     matchFilter.cultivationArea = new mongoose.Types.ObjectId(cultivationAreaId);
+  } else {
+    const activeAreaIds = await CultivationArea.distinct('_id', {
+      user: new mongoose.Types.ObjectId(userId),
+      archivedAt: null,
+      status: { $ne: 'archived' },
+    });
+    matchFilter.cultivationArea = { $in: activeAreaIds };
   }
 
   let dateFilter = {};
@@ -253,15 +297,14 @@ export const getDetailsReportData = async ({ userId, cultivationAreaId, dateFrom
     }
   }
 
-  const skip = (parseInt(page) - 1) * parseInt(limit);
-  const parsedLimit = parseInt(limit);
+  const skip = (parsedPage - 1) * parsedLimit;
 
   if (type === 'expense') {
     if (Object.keys(dateFilter).length > 0) matchFilter.expenseDate = dateFilter;
-    
+
     const [data, total] = await Promise.all([
       Expense.find(matchFilter)
-        .sort({ expenseDate: -1 })
+        .sort({ expenseDate: -1, createdAt: -1, _id: 1 })
         .skip(skip)
         .limit(parsedLimit)
         .populate('cultivationArea', 'name')
@@ -273,34 +316,32 @@ export const getDetailsReportData = async ({ userId, cultivationAreaId, dateFrom
       data,
       pagination: {
         total,
-        page: parseInt(page),
-        limit: parsedLimit,
-        totalPages: Math.ceil(total / parsedLimit)
-      }
-    };
-  } else if (type === 'harvest') {
-    if (Object.keys(dateFilter).length > 0) matchFilter.harvestDate = dateFilter;
-
-    const [data, total] = await Promise.all([
-      Harvest.find(matchFilter)
-        .sort({ harvestDate: -1 })
-        .skip(skip)
-        .limit(parsedLimit)
-        .populate('cultivationArea', 'name')
-        .lean(),
-      Harvest.countDocuments(matchFilter)
-    ]);
-    return {
-      type: 'harvest',
-      data,
-      pagination: {
-        total,
-        page: parseInt(page),
+        page: parsedPage,
         limit: parsedLimit,
         totalPages: Math.ceil(total / parsedLimit)
       }
     };
   }
 
-  throw new Error('Type không hợp lệ. Phải là "expense" hoặc "harvest".');
+  if (Object.keys(dateFilter).length > 0) matchFilter.harvestDate = dateFilter;
+
+  const [data, total] = await Promise.all([
+    Harvest.find(matchFilter)
+      .sort({ harvestDate: -1, createdAt: -1, _id: 1 })
+      .skip(skip)
+      .limit(parsedLimit)
+      .populate('cultivationArea', 'name')
+      .lean(),
+    Harvest.countDocuments(matchFilter)
+  ]);
+  return {
+    type: 'harvest',
+    data,
+    pagination: {
+      total,
+      page: parsedPage,
+      limit: parsedLimit,
+      totalPages: Math.ceil(total / parsedLimit)
+    }
+  };
 };

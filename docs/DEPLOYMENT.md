@@ -29,13 +29,22 @@ EMAIL_PORT=
 EMAIL_USER=
 EMAIL_PASS=
 EMAIL_FROM=
+GOOGLE_CLIENT_ID=
 ```
 
 ## 3. Biến môi trường Frontend cần khai báo
 Trên nền tảng hosting của Frontend (Vercel, Netlify,...), cần thêm biến môi trường:
 ```env
 VITE_API_BASE_URL=https://<domain-cua-backend>/api
+VITE_GOOGLE_CLIENT_ID=
 ```
+
+### Đăng nhập Google
+1. Trong Google Cloud Console, cấu hình màn hình đồng ý OAuth (External) với tên ứng dụng, email hỗ trợ và tên miền, rồi chuyển sang trạng thái phát hành.
+2. Tạo OAuth Client ID loại **Web application**. Ở **Authorized JavaScript origins**, thêm địa chỉ gốc của frontend (đúng `https`, đúng `www`, không có đường dẫn). Khi phát triển, thêm `http://localhost` và `http://localhost:5173`. Không cần redirect URI.
+3. Đặt cùng một Client ID vào `GOOGLE_CLIENT_ID` (backend) và `VITE_GOOGLE_CLIENT_ID` (frontend). Không dùng Client Secret.
+4. Triển khai backend trước, sau đó build lại frontend vì biến `VITE_` được nhúng lúc build. Nếu thiếu biến frontend, nút Google bị ẩn; nếu thiếu biến backend, API Google trả 503.
+5. Máy chủ backend cần truy cập được `https://www.googleapis.com` để tải khóa công khai.
 
 ## 4. Build command Frontend
 Khi deploy frontend, sử dụng các lệnh sau:
@@ -59,6 +68,8 @@ Backend đã được cấu hình tự động cho phép request từ `FRONTEND_
 ## 8. Cách kiểm tra reset password
 Thử chức năng quên mật khẩu trên Frontend (đã deploy). Kiểm tra hòm thư email của bạn. Đường link đặt lại mật khẩu trong email phải trỏ về tên miền của Frontend, ví dụ: `https://<domain-cua-frontend>/reset-password/<token>`. Nếu link trỏ về `localhost`, nghĩa là `FRONTEND_URL` trong Backend chưa được cấu hình đúng.
 
+Nếu không nhận được email, xem log backend ở dòng `Reset email send/activation failed`: `ECONFIG` là thiếu biến `EMAIL_*`, `EAUTH` là sai tài khoản SMTP (Gmail cần Mật khẩu ứng dụng), `ETIMEDOUT`/`ESOCKET`/`ECONNREFUSED` thường là nhà cung cấp máy chủ chặn cổng SMTP. Dòng `Reset email disabled` nghĩa là `FRONTEND_URL` thiếu hoặc không phải HTTPS.
+
 ## 9. Cách kiểm tra upload ảnh
 Đăng nhập, vào trang Cập nhật hồ sơ và tải lên avatar mới. Nếu tải lên thành công và ảnh hiển thị đúng, Cloudinary đã hoạt động bình thường.
 
@@ -67,6 +78,7 @@ Thử chức năng quên mật khẩu trên Frontend (đã deploy). Kiểm tra h
 - [ ] Console của trình duyệt không có lỗi màu đỏ (như 404, CORS).
 - [ ] `/api/health` trả về kết quả OK.
 - [ ] Đăng ký / Đăng nhập hoạt động bình thường.
+- [ ] Đăng nhập bằng một tài khoản Google thật trên máy tính và điện thoại thành công.
 - [ ] Lấy dữ liệu thời tiết (Weather API) hoạt động bình thường.
 - [ ] Chẩn đoán AI (Gemini API) phản hồi bình thường, không báo lỗi.
 - [ ] Cập nhật hồ sơ và avatar (Cloudinary) thành công.

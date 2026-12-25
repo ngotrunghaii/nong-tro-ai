@@ -158,6 +158,43 @@ module.exports = async () => {
     safe(r, old.token);
   });
 
+  await run('FORGOT-RESPONSE-BEFORE-SMTP', 'Public response does not wait for SMTP, so slow mail cannot reveal the account or time out the page', async () => {
+    const f = await fixture();
+    let open, reached;
+    const gate = { promise: new Promise((r) => { open = r; }) }, seen = { release: null };
+    const entered = new Promise((r) => { reached = r; });
+    seen.release = reached;
+    s.nextSmtpPlan = { gate, seen };
+    const n = s.mailbox.length, pending = s.forgot({ email: f.email });
+    try {
+      await entered; // SMTP is now holding the message
+      const evidence = () => s.apiEvidence.filter((e) => e.case === s.current.id && e.route === '/api/auth/forgot-password');
+      const direct = await Promise.race([
+        (async () => { while (!s.publicForgotStatus) await new Promise((r) => setTimeout(r, 10)); return s.publicForgotStatus; })(),
+        new Promise((r) => setTimeout(() => r('blocked-by-smtp'), 3000)),
+      ]);
+      s.assert.equal(direct, 200);
+      s.assert.equal((await state(f.user._id)).resetState, 'pending');
+      s.assert.equal(evidence().length, 0);
+      s.assert.equal(s.mailbox.length, n);
+    } finally { open(); await pending; }
+    s.assert.equal(s.mailbox.length, n + 1);
+    s.assert.equal((await state(f.user._id)).resetState, 'active');
+    s.observe({ respondedWhileSmtpHeld: true, activatedAfterAck: true });
+  });
+
+  await run('FORGOT-MAIL-ESCAPES-NAME-AND-KEEPS-VIETNAMESE', 'A crafted name cannot add markup to the email; Vietnamese survives real MIME encoding', async () => {
+    const name = 'Đỗ Thị Hường <a href="https://evil.invalid">Nhận quà</a> & \'"';
+    const f = await fixture({ fullName: name }), { mail } = await issue(f);
+    s.assert.ok(!mail.html.includes('evil.invalid">') && !mail.html.includes('<a href="https://evil'));
+    s.assert.equal((mail.html.match(/<a /g) || []).length, 1);
+    s.assert.ok(mail.html.includes('Xin chào Đỗ Thị Hường &#60;a href=&#34;'));
+    s.assert.ok(mail.html.includes('Khôi phục mật khẩu của bạn') && mail.html.includes('ĐẶT LẠI MẬT KHẨU'));
+    s.assert.ok(mail.text.includes('Lưu ý: Liên kết này chỉ có hiệu lực trong 15 phút.'));
+    s.assert.equal(mail.subject, 'Nông Trợ AI - Đặt lại mật khẩu');
+    s.observe({ injectedLinks: 0, subject: mail.subject });
+  });
+
   await run('FORGOT-SEND-FAILURE-ENUMERATION', 'Email transport outage must not expose which account is active via public status/body', async () => {
     const f = await fixture();
     s.mailMode = 'failure';

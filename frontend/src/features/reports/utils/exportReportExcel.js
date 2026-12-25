@@ -233,7 +233,6 @@ export const exportReportToExcel = async (rawReportData, customFilters = {}, { i
     wsOverview.getCell('B14').value = 'I. CHỈ TIÊU KINH TẾ TỔNG HỢP';
     wsOverview.getCell('B14').font = { name: 'Segoe UI', size: 11, bold: true, color: { argb: 'FF0F172A' } };
 
-    const metricHeaders = ['STT', 'Chỉ tiêu', 'Giá trị', 'Đơn vị', 'Tỷ lệ / Đánh giá'];
     wsOverview.mergeCells('C15:D15');
     wsOverview.mergeCells('F15:G15');
     
@@ -356,7 +355,7 @@ export const exportReportToExcel = async (rawReportData, customFilters = {}, { i
       totalAmtCell.alignment = { horizontal: 'right', vertical: 'middle' };
 
       const totalPctCell = wsOverview.getCell(`F${costDataRowIdx}`);
-      totalPctCell.value = 1;
+      totalPctCell.value = summary.totalExpenses > 0 ? 1 : 0;
       totalPctCell.numFmt = '0.00%';
       totalPctCell.font = { name: 'Segoe UI', size: 9.5, bold: true, color: { argb: 'FF047857' } };
       totalPctCell.alignment = { horizontal: 'center', vertical: 'middle' };
@@ -424,7 +423,7 @@ export const exportReportToExcel = async (rawReportData, customFilters = {}, { i
         row.getCell(3).font = { name: 'Segoe UI', size: 10, bold: true };
         row.getCell(5).alignment = { horizontal: 'right', vertical: 'middle' };
         row.getCell(6).alignment = { horizontal: 'right', vertical: 'middle' };
-        row.getCell(6).numFmt = '#,##0';
+        row.getCell(6).numFmt = '#,##0.##';
         row.getCell(8).alignment = { horizontal: 'center', vertical: 'middle' };
         row.getCell(9).alignment = { horizontal: 'center', vertical: 'middle' };
         row.getCell(9).font = { name: 'Segoe UI', bold: true, color: { argb: 'FF047857' } };
@@ -449,7 +448,7 @@ export const exportReportToExcel = async (rawReportData, customFilters = {}, { i
       }
       areaTotalRow.getCell(3).font = { name: 'Segoe UI', size: 10.5, bold: true, color: { argb: 'FF047857' } };
       areaTotalRow.getCell(6).alignment = { horizontal: 'right', vertical: 'middle' };
-      areaTotalRow.getCell(6).numFmt = '#,##0';
+      areaTotalRow.getCell(6).numFmt = '#,##0.##';
       areaTotalRow.getCell(6).font = { name: 'Segoe UI', size: 11, bold: true, color: { argb: 'FF047857' } };
     } else {
       const row = wsAreas.addRow(['-', '-', 'Chưa có khu canh tác nào được ghi nhận', '-', '-', 0, '-', '-', '-']);
@@ -590,7 +589,7 @@ export const exportReportToExcel = async (rawReportData, customFilters = {}, { i
       harvests.forEach((item, index) => {
         const row = wsHarvests.addRow([
           item.stt,
-          item.date ? new Date(item.date) : '',
+          toExcelReportDate(item.date) || '',
           item.title,
           item.areaName,
           item.quantity,
@@ -652,7 +651,7 @@ export const exportReportToExcel = async (rawReportData, customFilters = {}, { i
       }
       harTotalRow.getCell(3).font = { name: 'Segoe UI', size: 10.5, bold: true, color: { argb: 'FF1E40AF' } };
       harTotalRow.getCell(5).alignment = { horizontal: 'right', vertical: 'middle' };
-      harTotalRow.getCell(5).numFmt = '#,##0';
+      harTotalRow.getCell(5).numFmt = '#,##0.###';
       harTotalRow.getCell(5).font = { name: 'Segoe UI', size: 10.5, bold: true, color: { argb: 'FF1E40AF' } };
       harTotalRow.getCell(8).alignment = { horizontal: 'right', vertical: 'middle' };
       harTotalRow.getCell(8).numFmt = '#,##0 "₫"';

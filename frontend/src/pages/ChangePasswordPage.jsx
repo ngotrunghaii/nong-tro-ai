@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import apiClient from '../services/apiClient';
 import { authStorage } from '../utils/authStorage';
@@ -8,7 +8,8 @@ import { Lock, ArrowLeft, Eye, EyeOff, Loader2 } from 'lucide-react';
 
 export default function ChangePasswordPage() {
   const navigate = useNavigate();
-  const { logout, sessionRevision } = useAuth();
+  const { user, logout, sessionRevision } = useAuth();
+  const withoutPassword = user?.hasPassword === false; // signed up with Google
   
   const [formData, setFormData] = useState({
     currentPassword: '',
@@ -152,7 +153,13 @@ export default function ChangePasswordPage() {
 
       <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
         <div className="bg-white py-8 px-4 shadow-sm sm:rounded-2xl sm:px-10 border border-slate-100">
-          <form className="space-y-5" onSubmit={handleSubmit}>
+          {withoutPassword && (
+            <div role="status" className="text-sm text-slate-700 space-y-4">
+              <p>Tài khoản này đăng nhập bằng Google nên chưa có mật khẩu. Bạn có thể tạo mật khẩu qua email <strong className="break-words">{user.email}</strong>.</p>
+              <Link to="/forgot-password" className="w-full flex justify-center items-center min-h-[44px] px-4 rounded-lg font-medium text-white bg-emerald-600 hover:bg-emerald-700">Tạo mật khẩu qua email</Link>
+            </div>
+          )}
+          <form hidden={withoutPassword} className="space-y-5" onSubmit={handleSubmit}>
             
             {/* Current Password */}
             <div>

@@ -33,6 +33,10 @@ Hệ thống sử dụng cấu trúc JSON trả về thống nhất cho mọi AP
 ### 3.1. Auth APIs
 - `POST /api/auth/register`: Đăng ký tài khoản mới.
 - `POST /api/auth/login`: Xác thực và lấy JWT Token.
+- `POST /api/auth/google`: Đăng nhập hoặc đăng ký bằng Google. Body `{ credential }` là ID token do Google Identity Services trả về; các trường khác bị bỏ qua. Trả `{ user, token }` như đăng nhập thường: 201 nếu tạo tài khoản mới (role `farmer`), 200 nếu đã liên kết.
+- `POST /api/auth/google/link`: Liên kết Google với tài khoản mật khẩu có cùng email. Body `{ credential, password }`, `password` là mật khẩu hiện tại.
+  - Mã lỗi Google: 401 `GOOGLE_TOKEN_INVALID`; 403 `GOOGLE_EMAIL_UNVERIFIED`; 403 `ACCOUNT_LOCKED`; 409 `GOOGLE_LINK_REQUIRED` (email đã có tài khoản mật khẩu, cần gọi `/google/link`); 409 `GOOGLE_ACCOUNT_CONFLICT` (đã liên kết với tài khoản khác); 401 `CURRENT_PASSWORD_INVALID`; 503 `GOOGLE_UNAVAILABLE` (thiếu `GOOGLE_CLIENT_ID` hoặc không tải được khóa công khai của Google).
+  - Tài khoản chưa có mật khẩu có thêm `user.hasPassword: false`. Đổi mật khẩu trả 400 `PASSWORD_NOT_SET`; người dùng tạo mật khẩu qua luồng quên mật khẩu bằng email.
 - `GET /api/auth/me`: Lấy thông tin user hiện tại (Dùng token).
 - `PATCH /api/auth/profile`: Yêu cầu phiên hợp lệ; JSON hoặc multipart nhận `fullName`, `phone`. Chỉ thay avatar bằng một file multipart tên `avatar`; URL/avatar trong JSON không được dùng để thay ảnh. Không cập nhật email, role, isActive, authVersion hay trường reset/bảo mật từ body.
 - Hồ sơ: fullName tùy chọn nhưng nếu gửi phải là chuỗi không rỗng sau trim; phone tùy chọn là chuỗi, trim và cho phép xóa bằng chuỗi rỗng. Avatar JPEG/PNG/WebP phải giải mã được bằng sharp trước upload; tối đa 5 MiB = 5.242.880 byte, bao gồm đúng ngưỡng. Lưu `avatar` và `avatarPublicId`; cleanup chỉ ID/nguồn đã xác minh và không còn được User tham chiếu, không đoán ID từ basename ảnh legacy.
@@ -44,6 +48,7 @@ Hệ thống sử dụng cấu trúc JSON trả về thống nhất cho mọi AP
 
 - Public endpoints: POST /api/auth/forgot-password (body: email string), POST /api/auth/reset-password/:token (body: newPassword and confirmPassword).
 - Eligible existing, unknown and locked accounts receive the same generic HTTP 200 JSON from forgot-password. SMTP failure, activation-write failure and cleanup-write failure also receive that same response. Malformed input remains 400; initial database lookup/issuance failure remains generic 500 under the existing infrastructure-error contract.
+- Forgot password responds right after the pending token is saved and contacts SMTP afterwards, so response time does not depend on mail delivery. The user's name is HTML-escaped in the email.
 - Store only SHA-256 of a crypto.randomBytes(32) token, with a 15-minute expiry and resetPasswordState=pending. Activate by conditional write only after sendMail resolves with SMTP acknowledgement. The filter includes user id, the same hash, pending state, active account and unexpired token.
 - Cleanup is best effort and conditional on that request's pending hash. A residual pending token, or a legacy token without state, is invalid regardless of cleanup success. Request a new link for legacy tokens.
 - Reset requires active state at lookup AND final atomic password save. Invalid, pending, expired, consumed or locked-account links return 400 RESET_TOKEN_INVALID. A successful reset clears token, expiry and state, changes the real bcrypt password and advances authVersion atomically; competing reset loses without writing credentials.
@@ -90,8 +95,19 @@ Hệ thống sử dụng cấu trúc JSON trả về thống nhất cho mọi AP
 - PATCH archive và DELETE đều chỉ ghi archivedAt, không xóa vật lý hoặc cascade nhật ký/chi phí/thu hoạch. Liên kết cũ giữ nguyên; không tạo liên kết mới đến vụ archived.
 - Guard UI theo mounted/sequence/phiên/khu/vụ, khóa submit đồng bộ đến hết delay thành công700ms; hủy timer khi rời ngữ cảnh. Timeout/mất response không chứng minh chưa lưu: form báo chưa xác nhận, cần đối chiếu danh sách trước khi gửi lại. Chưa có idempotency cho tạo mùa vụ.
 
+#### Chống ghi đè bản sửa mùa vụ cũ (2026-11-27)
+
+- GET danh sách/chi tiết trả version của Season. PUT phải gửi version số nguyên an toàn, không âm, lấy từ bản người dùng đã mở. Không gửi __v thay thế.
+- Thiếu/sai kiểu version trả400 và không ghi. Version khác hiện tại trả409, giữ bản đã lưu. Optimistic concurrency của model vẫn chặn hai request cùng vượt kiểm tra trước khi ghi.
+- Khi409, form giữ nội dung đang sửa. Chỉ nút Tải lại bản mới thay nội dung bằng dữ liệu server, với thông báo trước. Tải lỗi giữ bản đang sửa và cho retry; tải thành công thì lần lưu dùng version mới.
+- Không tự retry ghi đè hoặc tự ghép hai bản. Giữ guard phiên/request, kiểm chủ sở hữu, validation, trạng thái và chống gửi lặp. POST tạo và archive/DELETE không đổi trong lượt này.
+- Client PUT cũ thiếu version cần GET lại và gửi đúng version. Không di trú database thật; dữ liệu production/legacy chưa được kiểm chứng bằng vòng QA này.
+
 ### 3.5. Expense & Harvest APIs (Chi phí và Thu hoạch)
 *Được thiết kế dưới dạng Sub-resource của Cultivation Area, hỗ trợ liên kết với Season.*
+- `GET /api/cultivation-areas/ledger-summary` tổng hợp chi phí và thu hoạch của tài khoản đăng nhập. Chỉ tính các khu và giao dịch chưa lưu trữ. Tham số tùy chọn `q` lọc theo tiêu đề, ghi chú, nhà cung cấp hoặc người mua như hai bảng giao dịch. Kết quả bao gồm toàn bộ khu, không phân trang.
+  - Phản hồi `{ success: true, data: { areas: [{ id, totalExpenses, totalRevenue, monthlyComparison: [{ month, expenses, revenue }] }] } }`. Các tổng theo khu tính trên toàn bộ thời gian. Số tiền tính bằng đồng.
+  - `monthlyComparison` gồm sáu tháng `YYYY-MM` theo thứ tự tăng dần, kết thúc ở tháng hiện tại tại Việt Nam. Nhóm theo `expenseDate` và `harvestDate` với mốc UTC như Báo cáo. Tháng trống có giá trị 0. Tài khoản chưa có khu nhận `areas: []`.
 - `GET /api/cultivation-areas/:id/expenses`: Lấy danh sách chi phí của 1 khu (hỗ trợ lọc theo `category`, `paymentStatus`, `seasonId`, `fromDate`, `toDate`, `q`).
 - `POST /api/cultivation-areas/:id/expenses`: Tạo ghi nhận chi phí (chấp nhận `seasonId`).
 - `PUT` / `PATCH .../archive`: Sửa hoặc xóa mềm chi phí.

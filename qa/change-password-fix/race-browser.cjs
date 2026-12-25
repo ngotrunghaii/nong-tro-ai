@@ -13,7 +13,7 @@ module.exports=async()=>{
    // The observer schedules a task before resolving patch(); the component's await/catch/finally microtasks complete before this task.
    await expect.poll(()=>p.page.evaluate(()=>window.__qaChangeSettled.length)).toBe(1);
    await expect(p.page.locator('button[type=submit]')).toBeDisabled();
-   const beforeB=await h.snapshot(p),timers=await p.page.evaluate(()=>window.__qaChangeTimers),alerts=await p.page.locator('[role=status]').allTextContents();
+   const beforeB=await h.snapshot(p),timers=await p.page.evaluate(()=>window.__qaChangeTimers),alerts=await p.page.locator('[role=status]:not(.sr-only)').allTextContents();
    s.assert.equal(beforeB.path,'/change-password');s.assert.equal(beforeB.context.user._id,other.sessionUser._id);s.assert.equal(timers.length,0);s.assert.deepEqual(alerts,[]);s.assert.equal(p.changeLogs[1].pending,true);
    await p.page.locator('form').evaluate(form=>form.requestSubmit());s.assert.equal(p.changeLogs.length,2);
    gateB.release();await expect.poll(()=>p.page.evaluate(()=>window.__qaChangeSettled.length)).toBe(2);

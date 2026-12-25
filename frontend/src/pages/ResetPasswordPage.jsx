@@ -3,6 +3,7 @@ import { useParams, useNavigate, Link } from 'react-router-dom';
 import apiClient from '../services/apiClient';
 import { useAuth } from '../contexts/AuthContext';
 import { authStorage } from '../utils/authStorage';
+import { AUTH_ERROR_CODES } from '../utils/authErrorCodes';
 import toast from 'react-hot-toast';
 import { KeyRound, Eye, EyeOff, Loader2, ArrowLeft } from 'lucide-react';
 
@@ -23,6 +24,7 @@ export default function ResetPasswordPage() {
   
   const [loading, setLoading] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
+  const [invalidToken, setInvalidToken] = useState(null);
   const mountedRef = useRef(false);
   const submittingRef = useRef(false);
   const completedRef = useRef(false);
@@ -96,6 +98,7 @@ export default function ResetPasswordPage() {
         toast.success('\u0110\u1eb7t l\u1ea1i m\u1eadt kh\u1ea9u th\u00e0nh c\u00f4ng!');
       }
     } catch (err) {
+      if (isCurrent() && err.response?.data?.code === AUTH_ERROR_CODES.RESET_TOKEN_INVALID) setInvalidToken(token);
       if (isCurrent()) toast.error(err.response?.data?.message || 'Li\u00ean k\u1ebft kh\u00f4ng h\u1ee3p l\u1ec7 ho\u1eb7c \u0111\u00e3 h\u1ebft h\u1ea1n.');
     } finally {
       if (isCurrent()) {
@@ -148,6 +151,12 @@ export default function ResetPasswordPage() {
             </div>
           ) : (
             <form className="space-y-5" onSubmit={handleSubmit}>
+              {invalidToken === token && (
+                <div role="alert" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+                  Liên kết đã hết hạn, đã được sử dụng hoặc không phải liên kết mới nhất.{' '}
+                  <Link to="/forgot-password" className="font-semibold underline">Yêu cầu liên kết mới</Link>
+                </div>
+              )}
               {/* New Password */}
               <div>
                 <label htmlFor="newPassword" className="block text-sm font-medium text-slate-700">Mật khẩu mới</label>
@@ -204,7 +213,7 @@ export default function ResetPasswordPage() {
                   disabled={loading}
                   className="w-full flex justify-center py-2.5 px-4 border border-transparent rounded-lg shadow-sm text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-emerald-500 disabled:opacity-50 transition-colors"
                 >
-                  {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : 'Lưu mật khẩu mới'}
+                  {loading ? <><Loader2 className="w-5 h-5 mr-2 animate-spin" aria-hidden="true" />Đang lưu...</> : 'Lưu mật khẩu mới'}
                 </button>
               </div>
             </form>

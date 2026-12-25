@@ -51,6 +51,17 @@ export default function Topbar() {
       }
       if (accountRef.current && !accountRef.current.contains(e.target)) setShowAccount(false);
     };
+    const handleShortcut = (e) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== 'k') return;
+      const input = searchRef.current?.querySelector('input');
+      // The search box is hidden on small screens; leave the browser shortcut alone there.
+      if (!input?.offsetParent) return;
+      e.preventDefault();
+      // Do not move focus behind an open dialog.
+      if (document.querySelector('[aria-modal="true"]')) return;
+      input.focus();
+      input.select();
+    };
     const handleEsc = (e) => {
       if (e.key === 'Escape') {
         setShowDropdown(false);
@@ -61,9 +72,11 @@ export default function Topbar() {
       }
     };
     document.addEventListener('pointerdown', handleClickOutside);
+    document.addEventListener('keydown', handleShortcut);
     document.addEventListener('keydown', handleEsc);
     return () => {
       document.removeEventListener('pointerdown', handleClickOutside);
+      document.removeEventListener('keydown', handleShortcut);
       document.removeEventListener('keydown', handleEsc);
     };
   }, [showAccount]);

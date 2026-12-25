@@ -7,6 +7,8 @@ import { authService } from '../services/authService';
 import toast from 'react-hot-toast';
 import { Mail, ArrowLeft, Loader2, KeyRound, Phone } from 'lucide-react';
 
+const RESEND_SECONDS = 60;
+
 export default function ForgotPasswordPage() {
   const navigate = useNavigate();
   const { sessionRevision } = useAuth();
@@ -15,6 +17,7 @@ export default function ForgotPasswordPage() {
   // Email state
   const [email, setEmail] = useState('');
   const [isEmailSent, setIsEmailSent] = useState(false);
+  const [resendIn, setResendIn] = useState(0);
   
   // Phone state
   const [phone, setPhone] = useState('');
@@ -39,6 +42,12 @@ export default function ForgotPasswordPage() {
       generation.current++;
     };
   }, []);
+
+  useEffect(() => {
+    if (!resendIn) return undefined;
+    const timer = setTimeout(() => setResendIn(resendIn - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [resendIn]);
 
   useLayoutEffect(() => {
     const attempt = attemptRef.current;
@@ -76,6 +85,7 @@ export default function ForgotPasswordPage() {
       if (res.data.success) {
         emailSuccessRef.current = true;
         setIsEmailSent(true);
+        setResendIn(RESEND_SECONDS);
         toast.success('\u0110\u00e3 g\u1eedi y\u00eau c\u1ea7u kh\u00f4i ph\u1ee5c m\u1eadt kh\u1ea9u');
       }
     } catch (err) {
@@ -91,6 +101,20 @@ export default function ForgotPasswordPage() {
     }
   };
 
+  const handleResendEmail = (e) => {
+    if (loading || resendIn) return;
+    emailSuccessRef.current = false;
+    emailSubmittingRef.current = false;
+    handleEmailSubmit(e);
+  };
+  const useOtherEmail = () => {
+    generationRef.current++;
+    attemptRef.current = null;
+    emailSuccessRef.current = false;
+    emailSubmittingRef.current = false;
+    setLoading(false);
+    setIsEmailSent(false);
+  };
 
   const beginPhoneAttempt = () => {
     if (phoneSubmittingRef.current) return null;
@@ -197,10 +221,26 @@ export default function ForgotPasswordPage() {
                 </div>
                 <h3 className="text-lg font-medium text-slate-900">Kiểm tra email của bạn</h3>
                 <p className="text-sm text-slate-500">
-                  Chúng tôi đã gửi một liên kết khôi phục mật khẩu đến <strong>{email}</strong>. 
-                  Vui lòng kiểm tra hộp thư đến (hoặc thư rác).
+                  Nếu <strong className="break-all">{email}</strong> khớp với một tài khoản, liên kết đặt lại mật khẩu sẽ được gửi đến hộp thư này trong vài phút.
+                  Liên kết có hiệu lực 15 phút. Hãy kiểm tra cả thư rác.
                 </p>
-                <div className="pt-4">
+                <p className="text-sm text-slate-500">Khi gửi lại, chỉ liên kết trong email mới nhất dùng được.</p>
+                <div className="pt-4 space-y-3">
+                  <button
+                    type="button"
+                    onClick={handleResendEmail}
+                    disabled={loading || resendIn > 0}
+                    className="w-full flex justify-center py-2.5 px-4 border border-transparent rounded-lg shadow-sm text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-emerald-500 disabled:opacity-50 transition-colors"
+                  >
+                    {loading ? 'Đang gửi...' : resendIn > 0 ? `Gửi lại email sau ${resendIn} giây` : 'Gửi lại email'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={useOtherEmail}
+                    className="w-full py-2.5 text-sm font-medium text-emerald-600 hover:text-emerald-500"
+                  >
+                    Dùng email khác
+                  </button>
                   <Link
                     to="/login"
                     className="w-full flex justify-center py-2.5 px-4 border border-emerald-600 rounded-lg shadow-sm text-sm font-medium text-emerald-600 bg-white hover:bg-emerald-50 focus:outline-none transition-colors"
@@ -236,7 +276,7 @@ export default function ForgotPasswordPage() {
                     disabled={loading}
                     className="w-full flex justify-center py-2.5 px-4 border border-transparent rounded-lg shadow-sm text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-emerald-500 disabled:opacity-50 transition-colors"
                   >
-                    {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : 'Gửi liên kết khôi phục'}
+                    {loading ? <><Loader2 className="w-5 h-5 mr-2 animate-spin" aria-hidden="true" />Đang gửi...</> : 'Gửi liên kết khôi phục'}
                   </button>
                 </div>
               </form>
