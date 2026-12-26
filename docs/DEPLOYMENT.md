@@ -86,13 +86,165 @@ Nếu không nhận được email, xem log backend ở dòng `Reset email send/
 - [ ] Tải lại trang (F5/Reload) ở các route như `/overview` hoặc `/reports` không bị lỗi 404 (đã xử lý bằng `vercel.json`).
 - [ ] Cài đặt thử PWA trên điện thoại / máy tính thành công.
 
-## 10.1. VPS với Nginx và PM2
+## 10.1. VPS với Nginx và systemd
+
+Backend production chạy bằng dịch vụ systemd `nongtro-backend`, không dùng PM2. Các lệnh dưới đây do người quản trị tự chạy; chưa được diễn tập trên VPS.
+
+### Yêu cầu chung
 
 - Triển khai backend trước, frontend ngay sau đó. Giao diện cũ không gửi `version` nên các thao tác sửa bị API mới từ chối cho đến khi người dùng tải bản giao diện mới.
-- Nginx: `client_max_body_size` ít nhất 30 MB (nhật ký có tối đa 5 ảnh, mỗi ảnh 5 MB); `proxy_read_timeout` ít nhất 60 giây; gửi `X-Forwarded-For` và `X-Forwarded-Proto`.
+- Node.js từ 20.19.0 trên VPS. Trên Vercel cần Node 20.19 trở lên hoặc 22.12 trở lên.
+- Nginx: `client_max_body_size` ít nhất 30 MB (nhật ký có tối đa 5 ảnh, mỗi ảnh 5 MB); `proxy_read_timeout` ít nhất 60 giây, nên đặt `180s`; gửi `X-Forwarded-For` và `X-Forwarded-Proto`.
 - Backend đặt `trust proxy = 1`, đúng với một lớp proxy. Nếu có thêm CDN phía trước, giới hạn tần suất sẽ tính theo địa chỉ của CDN. Không mở cổng Node ra Internet.
-- Giới hạn tần suất và dung lượng ảnh nằm trong bộ nhớ từng tiến trình. Chạy PM2 chế độ `fork` với một tiến trình; mỗi tiến trình thêm sẽ nhân các giới hạn lên.
+- Giới hạn tần suất và dung lượng ảnh nằm trong bộ nhớ từng tiến trình. Chỉ chạy một dịch vụ, một tiến trình Node; không chạy thêm PM2 song song.
+- Dịch vụ phải đặt `Restart=always`. Khi gặp lỗi nghiêm trọng, `server.js` tự tắt với mã thoát 0; `Restart=on-failure` coi đó là tắt bình thường và **không khởi động lại**.
 - Không chạy `backend/src/scripts/seedDemoData.js` trên production: script đặt lại mật khẩu cố định cho tài khoản mẫu.
+- Không chạy `systemctl cat`, `systemctl show` không kèm `-p`, `printenv` hoặc đọc `/proc/<pid>/environ` rồi gửi kết quả cho người khác, vì có thể lộ thông tin xác thực.
+
+### Bước 1. Đặt biến cho phiên SSH
+
+Đặt lại mỗi khi mở phiên SSH mới. `NEW` là commit cần triển khai.
+
+```bash
+SVC=nongtro-backend
+NEW=00cb951d80abd95bf6a77e454e5fbf61e3f82fd4
+BE=$(systemctl show "$SVC" -p WorkingDirectory --value); echo "$BE"
+PORT=5000
+```
+
+`BE` phải là thư mục chứa `package.json` của backend. Nếu trống hoặc sai thì dừng lại và tự đặt đúng đường dẫn. Sửa `PORT` nếu backend dùng cổng khác.
+
+### Bước 2. Kiểm tra trước khi triển khai (chỉ đọc)
+
+```bash
+systemctl show "$SVC" -p ActiveState -p SubState -p UnitFileState -p NRestarts -p Restart -p User -p WorkingDirectory -p EnvironmentFiles -p StandardOutput -p ExecMainStartTimestamp
+PID=$(systemctl show "$SVC" -p MainPID --value)
+sudo "$(sudo readlink "/proc/$PID/exe")" -v
+node -v; npm -v
+sudo ss -ltnp | grep -E ":$PORT\b"
+df -h /; free -h
+cd "$BE"; stat -c 'chu so huu: %U' .; whoami
+git rev-parse HEAD; git status -sb; git log -g -1 --format='lan doi ma gan nhat: %gd' --date=iso
+sudo nginx -t
+```
+
+| Mục | Đạt khi |
+|---|---|
+| Dịch vụ | `active`, `running`, `enabled`; `NRestarts` không tăng |
+| `Restart` | `always`; nếu khác thì xem Bước 3 |
+| Node.js | Phiên bản dịch vụ đang dùng từ 20.19.0 và trùng với `node -v` |
+| Cổng | Chỉ một tiến trình Node lắng nghe |
+| Chủ sở hữu | Chạy `git` và `npm` bằng đúng tài khoản sở hữu thư mục |
+| Git | Không có file đã theo dõi bị sửa. Nếu có thì dừng lại, không dùng `reset --hard` |
+| Mã đang chạy | `ExecMainStartTimestamp` sau lần đổi mã gần nhất |
+
+Kiểm tra biến môi trường, chỉ in số lượng, không in giá trị (`1` là có, `0` là thiếu, từ `2` là trùng). Nếu `EnvironmentFiles` ở trên có đường dẫn thì đặt `ENVF` theo đường dẫn đó.
+
+```bash
+ENVF="$BE/.env"
+for v in NODE_ENV MONGODB_URI JWT_SECRET FRONTEND_URL GOOGLE_CLIENT_ID GEMINI_API_KEY OPENWEATHER_API_KEY CLOUDINARY_CLOUD_NAME CLOUDINARY_API_KEY CLOUDINARY_API_SECRET EMAIL_HOST EMAIL_PORT EMAIL_USER EMAIL_PASS EMAIL_FROM; do
+  echo "$v: $(sudo grep -cE "^${v}=[\"']?[^\"'[:space:]]" "$ENVF")"
+done
+echo "bien khai bao trong unit: $(sudo systemctl show "$SVC" -p Environment --value | grep -c .)"
+```
+
+Biến khai báo trong unit hoặc `EnvironmentFile` được ưu tiên hơn `.env`. Không đổi `JWT_SECRET`, vì mọi người sẽ bị đăng xuất.
+
+### Bước 3. Bảo đảm dịch vụ tự khởi động lại
+
+Chỉ cần làm nếu `Restart` chưa phải `always`. Chạy `sudo systemctl edit "$SVC"`, thêm:
+
+```ini
+[Service]
+Restart=always
+RestartSec=5
+```
+
+Lưu lại, chạy `sudo systemctl daemon-reload`, rồi xem lại bằng `systemctl show "$SVC" -p Restart`. Có hiệu lực ngay, không cần khởi động lại backend.
+
+### Bước 4. Ghi điểm quay lui và sao lưu
+
+```bash
+cd "$BE"; git rev-parse HEAD | tee ~/nongtro-commit-cu.txt
+```
+
+- Ghi lại bản production hiện tại trên Vercel và sao lưu `.env` ra nơi an toàn.
+- Sao lưu MongoDB Atlas. Gói miễn phí không có sao lưu tự động nên cần `mongodump`:
+
+```bash
+umask 077; mkdir -p ~/backup-nongtro; T=$(date +%Y%m%d-%H%M)
+sudo sed -nE 's/^MONGODB_URI=["'\'']?([^"'\'']*)["'\'']?$/uri: "\1"/p' "$ENVF" > ~/backup-nongtro/dump.yaml
+mongodump --config="$HOME/backup-nongtro/dump.yaml" --gzip --archive="$HOME/backup-nongtro/db-$T.gz" 2> ~/backup-nongtro/dump-$T.log
+echo "ma thoat: $?"; rm ~/backup-nongtro/dump.yaml
+grep 'done dumping' ~/backup-nongtro/dump-$T.log
+sha256sum ~/backup-nongtro/db-$T.gz
+```
+
+Đạt khi mã thoát là `0`, có đủ `users`, `cultivationareas`, `seasons`, `expenses`, `harvests`, `farminglogs`, và đã khôi phục thử thành công vào MongoDB trên máy cá nhân. Không khôi phục thử vào cụm production.
+
+### Bước 5. Đẩy mã
+
+1. Trên Vercel, tắt tự gán tên miền production (Auto-assign Custom Production Domains).
+2. Đẩy nhánh `fix/production-qa-v2`, chưa đụng `main`. Trên GitHub, nhánh phải chứa commit `NEW`; commit đứng sau chỉ sửa tài liệu này, không đổi mã chạy.
+
+### Bước 6. Cài thử ở thư mục riêng, backend cũ vẫn chạy
+
+```bash
+cd "$BE"; git fetch origin
+git worktree add ~/nongtro-thu "$NEW"
+cd ~/nongtro-thu/backend && npm ci --omit=dev && npm audit --omit=dev && node -e "import('sharp').then(()=>console.log('sharp OK'))"
+```
+
+Đạt khi hiện `found 0 vulnerabilities` và `sharp OK`. Không chạy server ở thư mục này. Xong thì dọn bằng `cd "$BE" && git worktree remove --force ~/nongtro-thu`.
+
+### Bước 7. Cập nhật backend
+
+Làm lúc ít người dùng. API ngừng hoạt động từ lệnh `stop` đến khi khởi động xong.
+
+```bash
+cd "$BE"; sudo systemctl stop "$SVC"
+# Chạy lại lệnh sao lưu ở Bước 4 tại đây
+git checkout --detach "$NEW" && npm ci --omit=dev && sudo systemctl start "$SVC"
+```
+
+Nếu `git checkout` hoặc `npm ci` lỗi, dịch vụ sẽ không khởi động: chuyển sang phần Quay lui.
+
+### Bước 8. Kiểm tra backend
+
+Chờ tối đa 30 giây để kết nối database.
+
+```bash
+systemctl show "$SVC" -p ActiveState -p SubState -p NRestarts
+git -C "$BE" rev-parse HEAD
+sudo journalctl -u "$SVC" --since "5 min ago" --no-pager -o cat | grep -oE 'MongoDB Connected|MongoDB Connection Error|Server is running|Reset email disabled'
+curl -s https://api.nongtroai.id.vn/api/health; echo
+curl -s -o /dev/null -w '%{http_code}\n' -X POST -H 'Content-Type: application/json' -d '{}' https://api.nongtroai.id.vn/api/auth/google
+```
+
+- Phải có `active`, `running` và `MongoDB Connected`. Chỉ `/api/health` báo OK thì chưa đủ, vì backend vẫn chạy khi mất database.
+- Lệnh Google: `404` là mã cũ, `503` là thiếu `GOOGLE_CLIENT_ID`; mã `4xx` khác `404` là đạt.
+- Nếu journal trống, xem `StandardOutput` ở Bước 2: log có thể đang ghi ra file.
+
+### Bước 9. Cập nhật frontend ngay sau đó
+
+1. Kiểm tra trên Vercel: `VITE_API_BASE_URL`, `VITE_GOOGLE_CLIENT_ID` (giống `GOOGLE_CLIENT_ID` của backend) và phiên bản Node.js.
+2. Đưa nhánh vào `main`, chờ Vercel build xong rồi bấm **Promote**.
+3. Mở `https://www.nongtroai.id.vn/privacy-policy` khi chưa đăng nhập, rồi làm checklist ở mục 10.
+4. Theo dõi 30 phút bằng `systemctl show "$SVC" -p NRestarts -p MemoryCurrent`.
+
+### Quay lui
+
+Dùng khi dịch vụ `failed` hoặc `NRestarts` tăng liên tục, không kết nối được database, không đăng nhập hoặc không lưu được dữ liệu.
+
+```bash
+cd "$BE"; sudo systemctl stop "$SVC"; sudo systemctl reset-failed "$SVC"
+git checkout --detach "$(cat ~/nongtro-commit-cu.txt)" && npm ci --omit=dev && sudo systemctl start "$SVC"
+curl -s "http://127.0.0.1:$PORT/api/health"
+```
+
+- Nếu frontend đã đổi, dùng **Instant Rollback** trên Vercel để lùi cả hai phía.
+- Không cần khôi phục database khi lùi mã. Chỉ khôi phục nếu dữ liệu hỏng, vì sẽ mất bản ghi mới.
+- Tài khoản tạo bằng Google mà chưa có mật khẩu không đăng nhập được trên bản cũ.
 
 ## 11. Bàn giao logger và dependency từ HEAD 118d2993 (2026-10-21)
 
