@@ -95,6 +95,13 @@ Lưu lịch sử chẩn đoán sâu bệnh từ hệ thống AI Vision.
 - `recommendations` (Array): Gợi ý xử lý.
 - `source` (String, enum: ai-vision, ai-unavailable).
 
+### 2.8. Feedback (Phản hồi) – trạng thái thông báo
+Thông báo được suy ra từ chính bản ghi phản hồi, không có collection riêng. Ba trường sau chỉ dùng nội bộ, không xuất ra API:
+- `seenByAdmins` (Array ObjectId): các admin đã đọc phản hồi. Bản ghi cũ không có trường này nên không tạo thông báo; không cần migration.
+- `repliedAt` (Date): lần trả lời gần nhất của admin.
+- `replySeenAt` (Date): lúc người gửi đọc lần trả lời đó; `null` là chưa đọc.
+- Chỉ mục: `{ user: 1, repliedAt: -1 }` và `{ createdAt: -1 }`.
+
 ## 3. Quản lý Ảnh (Cloudinary + MongoDB)
 - **MongoDB** KHÔNG lưu file ảnh trực tiếp dưới dạng Base64 hay Binary.
 - MongoDB chỉ lưu siêu dữ liệu (`publicId`, `url/secureUrl`) được trả về từ dịch vụ **Cloudinary**.

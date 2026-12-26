@@ -30,6 +30,7 @@ module.exports=async function newPage(options={}){
   if(u.origin!=='http://127.0.0.1:'+s.backendPort){
    obj.blocked.push({path:u.pathname,origin:u.origin,reason:'origin-or-frontend-path-denied'});return route.abort('blockedbyclient');
   }
+  if(require('../notify-mount.cjs').list.includes(req.method()+' '+u.pathname)){const r=await fetch(u.href,{method:req.method(),headers:{'Content-Type':'application/json',...(req.headers().authorization?{Authorization:req.headers().authorization}:{})},body:req.method()==='GET'?undefined:req.postDataBuffer(),redirect:'error'});return route.fulfill({status:r.status,contentType:'application/json',body:await r.text()});}
   if(['POST /api/auth/login','GET /api/auth/me','GET /api/admin/health'].includes(req.method()+' '+u.pathname)){
    const log={method:req.method(),path:u.pathname,pending:true};obj.logs.push(log);
    if(options.gate&&u.pathname==='/api/auth/login')await options.gate;

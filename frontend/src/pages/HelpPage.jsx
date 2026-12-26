@@ -1,5 +1,5 @@
 import { useLedgerRequestScope } from '../hooks/useLedgerRequestScope';
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { 
   BookOpen, 
@@ -22,7 +22,8 @@ import { foldText } from '../utils/searchText';
 import toast from 'react-hot-toast';
 
 export default function HelpPage() {
-  const { hash } = useLocation();
+  const { hash, key: visit } = useLocation();
+  const linkedId = /^#feedback-([a-f0-9]{24})$/.exec(hash)?.[1]; // from a notification
   useEffect(() => {
     if (hash === '#feedback') {
       document.getElementById('feedback')?.scrollIntoView({ block: 'start' });
@@ -64,7 +65,18 @@ export default function HelpPage() {
     });
   }, [scope]);
 
-  useEffect(() => { void fetchMyFeedbacks(); }, [fetchMyFeedbacks]);
+  // A notification can lead here while the page is already open, so each visit loads the latest replies.
+  useEffect(() => { void fetchMyFeedbacks(); }, [fetchMyFeedbacks, visit]);
+
+  const shownVisit = useRef(null);
+  useEffect(() => {
+    if (!linkedId || loadingFeedbacks || shownVisit.current === visit) return;
+    const row = document.getElementById(`feedback-${linkedId}`);
+    if (!row) return;
+    shownVisit.current = visit;
+    row.scrollIntoView({ block: 'center' });
+    row.focus({ preventScroll: true });
+  }, [linkedId, visit, loadingFeedbacks, feedbacks]);
 
   const handleFeedbackSubmit = async (e) => {
     e.preventDefault();
@@ -434,7 +446,7 @@ export default function HelpPage() {
             ) : historyError ? null : feedbacks.length > 0 ? (
               <div className="space-y-4 max-h-[500px] overflow-y-auto pr-2 custom-scrollbar">
                 {feedbacks.map(fb => (
-                  <div key={fb._id} className="p-4 rounded-2xl border border-slate-200 bg-slate-50 flex flex-col gap-2">
+                  <div key={fb._id} id={`feedback-${fb._id}`} tabIndex={-1} className={`p-4 rounded-2xl border bg-slate-50 flex flex-col gap-2 focus:outline-none ${fb._id === linkedId ? 'border-emerald-500 ring-2 ring-emerald-400/40' : 'border-slate-200'}`}>
                     <div className="flex justify-between items-start gap-2">
                       <h4 className="font-bold text-slate-800 text-sm line-clamp-1" title={fb.subject}>{fb.subject}</h4>
                       {getStatusBadge(fb.status)}

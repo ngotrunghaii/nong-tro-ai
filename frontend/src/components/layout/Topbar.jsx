@@ -1,8 +1,9 @@
 import { useState, useEffect, useRef } from 'react';
-import { LogOut, Bell, Search, X, User, KeyRound, Shield } from 'lucide-react';
+import { LogOut, Search, X, User, KeyRound, Shield } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { foldText } from '../../utils/searchText';
+import NotificationBell from './NotificationBell';
 
 const SEARCH_OPTIONS = [
   { keywords: ['tổng quan', 'dashboard', 'overview'], path: '/overview', label: 'Tổng quan' },
@@ -26,11 +27,9 @@ export default function Topbar() {
   const [searchTerm, setSearchTerm] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
   const [showDropdown, setShowDropdown] = useState(false);
-  const [showNotifications, setShowNotifications] = useState(false);
   const [showAccount, setShowAccount] = useState(false);
 
   const searchRef = useRef(null);
-  const notificationRef = useRef(null);
   const accountRef = useRef(null);
   const accountButtonRef = useRef(null);
 
@@ -51,9 +50,6 @@ export default function Topbar() {
       if (searchRef.current && !searchRef.current.contains(e.target)) {
         setShowDropdown(false);
       }
-      if (notificationRef.current && !notificationRef.current.contains(e.target)) {
-        setShowNotifications(false);
-      }
       if (accountRef.current && !accountRef.current.contains(e.target)) setShowAccount(false);
     };
     const handleShortcut = (e) => {
@@ -70,7 +66,6 @@ export default function Topbar() {
     const handleEsc = (e) => {
       if (e.key === 'Escape') {
         setShowDropdown(false);
-        setShowNotifications(false);
         if (showAccount) accountButtonRef.current?.focus();
         setShowAccount(false);
         searchRef.current?.querySelector('input')?.blur();
@@ -197,36 +192,7 @@ export default function Topbar() {
 
       {/* Right Controls: Notifications & User */}
       <div className="flex items-center gap-1 sm:gap-2">
-        {/* Notification Bell (Click/Touch toggle supported) */}
-        <div ref={notificationRef} className="relative">
-          <button
-            onClick={() => { setShowNotifications(prev => !prev); setShowAccount(false); }}
-            className={`flex items-center justify-center rounded-xl transition-all min-w-[44px] min-h-[44px] ${
-              showNotifications
-                ? 'bg-emerald-50 text-emerald-600 ring-2 ring-emerald-400/20'
-                : 'text-slate-500 hover:text-emerald-600 hover:bg-slate-100'
-            }`}
-            title="Thông báo"
-            aria-label="Xem thông báo"
-            aria-expanded={showNotifications}
-            aria-controls="notification-panel"
-          >
-            <Bell size={19} />
-          </button>
-
-          {/* Notification Menu */}
-          {showNotifications && (
-            <div id="notification-panel" className="fixed top-16 left-3 right-3 md:absolute md:top-full md:left-auto md:right-0 md:mt-2 md:w-80 bg-white border border-slate-200 rounded-2xl shadow-xl z-50 overflow-hidden">
-              <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
-                <span className="text-xs font-black uppercase tracking-wider text-slate-800">Thông báo</span>
-                <span className="text-[11px] font-semibold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">0 mới</span>
-              </div>
-              <div className="p-6 text-center text-slate-400 text-sm">
-                Hiện chưa có thông báo mới.
-              </div>
-            </div>
-          )}
-        </div>
+        <NotificationBell />
 
         {/* Divider */}
         <div className="w-px h-6 bg-slate-200 mx-0.5 sm:mx-1" />
@@ -235,7 +201,7 @@ export default function Topbar() {
         <div ref={accountRef} className="relative">
         <button
           ref={accountButtonRef}
-          onClick={() => { setShowAccount(prev => !prev); setShowNotifications(false); }}
+          onClick={() => setShowAccount(prev => !prev)}
           className="flex items-center gap-2 p-1 sm:px-2.5 sm:py-1.5 rounded-xl hover:bg-slate-100 transition-colors min-h-[44px] min-w-[44px]"
           title="Tài khoản"
           aria-label="Mở menu tài khoản"

@@ -43,7 +43,7 @@ class IntegrationNetworkManager {
       }
 
       // 2. Chuyển tiếp các API xác thực tới backend QA thật
-      if (['POST /api/auth/login', 'GET /api/auth/me'].includes(request.method() + ' ' + url.pathname)) {
+      if (['POST /api/auth/login', 'GET /api/auth/me', 'GET /api/notifications'].includes(request.method() + ' ' + url.pathname)) {
         const targetUrl = `http://127.0.0.1:${this.qaBackendPort}${url.pathname}${url.search}`;
         const headers = {
           ...request.headers(),

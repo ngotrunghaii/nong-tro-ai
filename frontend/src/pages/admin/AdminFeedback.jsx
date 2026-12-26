@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { 
   MessageSquare, 
   Search, 
@@ -11,6 +12,9 @@ import { useLedgerRequestScope } from '../../hooks/useLedgerRequestScope';
 
 export default function AdminFeedback() {
   const session = useLedgerRequestScope('admin-feedback');
+  const navigate = useNavigate();
+  const location = useLocation();
+  const linkedId = new URLSearchParams(location.search).get('id'); // from a notification
   const [feedbacks, setFeedbacks] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -19,7 +23,8 @@ export default function AdminFeedback() {
   const [category, setCategory] = useState('');
   const [page, setPage] = useState(1);
   const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0, totalPages: 1 });
-  const [selectedId, setSelectedId] = useState(null);
+  const [selectedId, setSelectedId] = useState(linkedId);
+  const [handledLink, setHandledLink] = useState(location.key);
   const [listError, setListError] = useState('');
   const [listSession, setListSession] = useState(session.key);
   const scope = useLedgerRequestScope([page, appliedSearch, status, category].join('|'));
@@ -28,6 +33,11 @@ export default function AdminFeedback() {
     setSearch(''); setAppliedSearch(''); setStatus(''); setCategory(''); setPage(1);
     setSelectedId(null); setListError('');
     setPagination({ page: 1, limit: 10, total: 0, totalPages: 1 });
+  }
+
+  if (handledLink !== location.key) {
+    setHandledLink(location.key);
+    if (linkedId) setSelectedId(linkedId);
   }
 
   const fetchFeedbacks = useCallback(() => {
@@ -44,7 +54,7 @@ export default function AdminFeedback() {
     });
   }, [scope, page, appliedSearch, status, category]);
 
-  useEffect(() => { void fetchFeedbacks(); }, [fetchFeedbacks]);
+  useEffect(() => { void fetchFeedbacks(); }, [fetchFeedbacks, linkedId]);
 
   const handleSearch = (e) => {
     e.preventDefault();
@@ -53,7 +63,10 @@ export default function AdminFeedback() {
     else { setAppliedSearch(search.trim()); setPage(1); }
   };
   const openModal = (fb) => setSelectedId(fb._id);
-  const closeModal = () => setSelectedId(null);
+  const closeModal = () => {
+    setSelectedId(null);
+    if (linkedId) navigate('/admin/feedback', { replace: true }); // Reloading must not open it again.
+  };
 
   const getStatusBadge = (s) => {
     switch (s) {
@@ -218,7 +231,7 @@ export default function AdminFeedback() {
 
       {selectedId && <FeedbackDetail key={session.key + '|' + selectedId} feedbackId={selectedId}
         onClose={closeModal} getCategoryLabel={getCategoryLabel}
-        onSaved={() => { setSelectedId(null); setLoading(true); void fetchFeedbacks(); }} />}
+        onSaved={() => { closeModal(); setLoading(true); void fetchFeedbacks(); }} />}
     </div>
   );
 }

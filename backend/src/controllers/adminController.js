@@ -419,9 +419,15 @@ export const updateFeedbackStatus = async (req, res, next) => {
       return errorResponse(res, 'Không tìm thấy phản hồi', [], 404);
     }
 
+    // Saving the same note again, or only the status, is not a new reply.
+    const isNewReply = !!adminNote?.trim() && adminNote.trim() !== (feedback.adminNote || '').trim();
     feedback.status = status;
     if (adminNote !== undefined) {
       feedback.adminNote = adminNote;
+    }
+    if (isNewReply && !feedback.user.equals(req.user._id)) {
+      feedback.repliedAt = new Date();
+      feedback.replySeenAt = null;
     }
     if (status === 'RESOLVED' || status === 'CLOSED') {
       feedback.resolvedAt = new Date();

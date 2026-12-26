@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Outlet } from 'react-router-dom';
 import AdminSidebar from '../components/admin/AdminSidebar';
+import NotificationBell from '../components/layout/NotificationBell';
 import { Menu, UserCircle } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 
@@ -40,9 +41,12 @@ export default function AdminLayout() {
             <h1 className="text-lg font-bold text-slate-800 hidden md:block">Nông Trợ AI - Quản trị hệ thống</h1>
           </div>
           
-          <div className="flex items-center gap-3 bg-slate-100 px-3 py-1.5 rounded-full border border-slate-200">
-            <UserCircle size={20} className="text-emerald-600" />
-            <span className="text-sm font-semibold text-slate-700 truncate max-w-[45vw]">{user?.fullName || 'Quản trị viên'}</span>
+          <div className="flex items-center gap-2 min-w-0">
+            <NotificationBell />
+            <div className="flex items-center gap-3 min-w-0 bg-slate-100 px-3 py-1.5 rounded-full border border-slate-200">
+              <UserCircle size={20} className="text-emerald-600 shrink-0" />
+              <span className="text-sm font-semibold text-slate-700 truncate max-w-[45vw]">{user?.fullName || 'Quản trị viên'}</span>
+            </div>
           </div>
         </header>
         
