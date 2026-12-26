@@ -32,7 +32,7 @@ const MENU_ITEMS = [
 
 export default function Sidebar({ isOpen, onClose }) {
   const location = useLocation();
-  const { isInstallable, promptInstall } = useInstallPrompt();
+  const { canPrompt, promptInstall } = useInstallPrompt();
 
   return (
     <aside 
@@ -95,7 +95,7 @@ export default function Sidebar({ isOpen, onClose }) {
       
       {/* Footer Area */}
       <div style={{ padding: '12px 14px', borderTop: '1px solid #f1f5f9' }}>
-        {isInstallable && (
+        {canPrompt && (
           <button
             onClick={promptInstall}
             className="w-full flex items-center justify-center gap-2 mb-3 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2 px-3 rounded-lg transition-colors text-sm shadow-sm"

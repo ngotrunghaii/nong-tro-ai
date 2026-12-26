@@ -20,6 +20,7 @@ import {
 import { feedbackService } from '../services/feedbackService';
 import { foldText } from '../utils/searchText';
 import toast from 'react-hot-toast';
+import InstallAppButton from '../components/pwa/InstallAppButton';
 
 export default function HelpPage() {
   const { hash } = useLocation();
@@ -238,6 +239,7 @@ export default function HelpPage() {
           <p className="text-slate-600 text-sm sm:text-base max-w-2xl leading-relaxed">
             Tra cứu hướng dẫn sử dụng nhanh chóng hoặc gửi phản hồi trực tiếp để được Quản trị viên hỗ trợ.
           </p>
+          <InstallAppButton className="mt-4 sm:max-w-xs" />
         </div>
       </div>
 
