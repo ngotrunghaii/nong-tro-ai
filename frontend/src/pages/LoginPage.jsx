@@ -166,6 +166,13 @@ export default function LoginPage() {
             Đăng ký ngay
           </Link>
         </div>
+
+        {/* A new tab keeps what has been typed in the form. */}
+        <p className="mt-2 text-center text-sm">
+          <Link to="/privacy-policy" target="_blank" className="inline-flex items-center min-h-[44px] text-slate-500 underline hover:text-emerald-600 transition-colors">
+            Chính sách quyền riêng tư
+          </Link>
+        </p>
       </div>
     </div>
   );

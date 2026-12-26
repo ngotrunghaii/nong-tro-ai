@@ -461,6 +461,12 @@ export default function HelpPage() {
 
         </div>
       </div>
+
+      <p className="text-center text-sm">
+        <Link to="/privacy-policy" className="inline-flex items-center min-h-[44px] text-slate-500 underline hover:text-emerald-600 transition-colors">
+          Chính sách quyền riêng tư
+        </Link>
+      </p>
     </div>
   );
 }
