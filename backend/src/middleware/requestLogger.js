@@ -4,7 +4,7 @@ import morgan from 'morgan';
 // Never decode or emit client URLs, query strings, params, headers or bodies.
 const mounts = [
   'health', 'auth', 'cultivation-areas', 'weather', 'ai-diagnosis',
-  'diagnoses', 'reports', 'dashboard', 'admin', 'feedback', 'chatbot',
+  'diagnoses', 'reports', 'dashboard', 'admin', 'feedback', 'chatbot', 'notifications',
 ].map(name => `/api/${name}`);
 const methods = new Set(['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS', 'CONNECT', 'TRACE']);
 

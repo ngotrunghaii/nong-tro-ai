@@ -150,6 +150,12 @@ class MockApiManager {
     }
 
     // Route: Dashboard admin đích (/admin)
+    if (endpoint === 'GET /api/notifications') {
+      return route.fulfill({
+        status: 200, contentType: 'application/json',
+        body: JSON.stringify({ success: true, data: { items: [], unread: 0 } }),
+      });
+    }
     if (endpoint === 'GET /api/admin/dashboard') {
       return route.fulfill({
         status: 200,

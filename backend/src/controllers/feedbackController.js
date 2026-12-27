@@ -11,6 +11,7 @@ export const createFeedback = async (req, res, next) => {
     const feedback = await Feedback.create({
       user: req.user._id, category, subject: subject.trim(), message: message.trim(),
       contactEmail: req.user.email,
+      seenByAdmins: [],
     });
     return successResponse(res, 'Phản hồi đã được gửi thành công', feedback, 201);
   } catch (error) { return next(error); }

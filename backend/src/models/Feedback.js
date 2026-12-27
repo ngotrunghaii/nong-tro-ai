@@ -37,12 +37,39 @@ const feedbackSchema = new mongoose.Schema(
     },
     resolvedAt: {
       type: Date
+    },
+    // Notification state lives on the feedback itself, so it is saved in the same write and cannot be duplicated.
+    // Admins who have read this feedback. Absent on feedback sent before notifications existed.
+    seenByAdmins: {
+      type: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
+      default: undefined,
+      select: false
+    },
+    // Latest admin reply, and when the sender read it (null: not yet).
+    repliedAt: {
+      type: Date,
+      select: false
+    },
+    replySeenAt: {
+      type: Date,
+      select: false
     }
   },
   {
-    timestamps: true
+    timestamps: true,
+    toJSON: {
+      transform: (doc, ret) => {
+        delete ret.seenByAdmins;
+        delete ret.repliedAt;
+        delete ret.replySeenAt;
+        return ret;
+      }
+    }
   }
 );
+
+feedbackSchema.index({ user: 1, repliedAt: -1 });
+feedbackSchema.index({ createdAt: -1 });
 
 const Feedback = mongoose.model('Feedback', feedbackSchema);
 

@@ -41,5 +41,6 @@ module.exports=async()=>{
  const create=s.User.create,hash=modelBcrypt.hash;
  s.User.create=function(...args){s.metrics.creates++;return create.apply(this,args);};
  modelBcrypt.hash=function(...args){s.metrics.hashes++;return hash.apply(this,args);};
+ await require('../notify-mount.cjs')();
 };
 

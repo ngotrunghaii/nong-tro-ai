@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Loader2, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { adminService } from '../../services/adminService';
+import { notificationService } from '../../services/notificationService';
 import useDialogFocus from '../../hooks/useDialogFocus';
 import { useLedgerRequestScope } from '../../hooks/useLedgerRequestScope';
 
@@ -24,6 +25,8 @@ export default function FeedbackDetail({ feedbackId, onClose, onSaved, getCatego
       if (!scope.current(request)) return;
       if (!res.success || !res.data || String(res.data._id) !== feedbackId) throw new Error('Invalid feedback detail');
       setFeedback(res.data); setAdminNote(res.data.adminNote || ''); setStatus(res.data.status); setError('');
+      // Not essential here: if it fails, the notification stays unread.
+      notificationService.markRead({ type: 'FEEDBACK_NEW', feedbackId }).catch(() => {});
     }).catch(err => {
       if (scope.current(request)) setError(err.response?.data?.message || 'Không tải được chi tiết phản hồi.');
     }).finally(() => {

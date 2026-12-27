@@ -52,6 +52,7 @@ module.exports=async function startBackend(){
   backendHost:'127.0.0.1',backendPort:s.backendPort,downloadDisabled:true,applicationImportedAfterChecks:true,
   originalAuthRouter:true,originalAdminRouter:true,productionErrorMiddleware:true,fullAppImported:false,
   controllerObservationWrapper:true};
+ await require('../notify-mount.cjs')();
 };
 
 

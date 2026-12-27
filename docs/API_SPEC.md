@@ -175,6 +175,12 @@ Hệ thống sử dụng cấu trúc JSON trả về thống nhất cho mọi AP
 - Validation lỗi trả 400, lỗi DB thật trả 500 với thông báo công khai chuẩn, không trả TypeError/Mongoose/stack. Dữ liệu user populate trong phản hồi admin chỉ gồm _id/fullName/email, thêm phone ở chi tiết; không xuất metadata Auth. Nội dung được hiển thị dạng text trong React, không chạy HTML/script.
 - UI khóa submit đồng bộ; tải lịch sử, danh sách, chi tiết và cập nhật đều guard theo mounted, sequence, phiên và tài nguyên. Đổi phiên xóa form/dữ liệu cũ và đặt lại khóa; response cũ không toast, xóa form hoặc đóng modal mới. API lỗi có retry; tìm kiếm/lọc danh sách admin về trang 1.
 - Chưa có idempotency cho phản hồi: timeout/mất response sau commit vẫn có thể đã tạo bản ghi. UI giữ input, báo chưa xác định và cho tải lại lịch sử trước khi quyết định gửi lại; không tự POST lại hoặc hứa chống trùng qua retry/reload. Không có email/thông báo ngoài hệ thống được bổ sung trong vòng này.
+- Thông báo trong ứng dụng (cần đăng nhập; mỗi tài khoản chỉ thấy và chỉ đánh dấu được thông báo của mình):
+  - `GET /api/notifications`: trả `{ items, unread }`. `items` gồm tối đa 20 thông báo mới nhất `{ type, feedbackId, subject, senderName?, at, read }`; `unread` đếm toàn bộ thông báo chưa đọc. `FEEDBACK_NEW`: có phản hồi mới, chỉ admin nhận. `FEEDBACK_REPLY`: admin đã trả lời, chỉ người gửi phản hồi đó nhận.
+  - `POST /api/notifications/read` với `{ type, feedbackId }`: đánh dấu một thông báo; gọi lặp lại vẫn trả 200. Dữ liệu sai trả 400; nông hộ dùng `FEEDBACK_NEW` trả 403 FORBIDDEN.
+  - `POST /api/notifications/read-all` với `{ before }` (thời điểm ISO của thông báo mới nhất đang hiển thị): thông báo đến sau thời điểm này vẫn chưa đọc.
+  - Admin lưu ghi chú khác nội dung cũ mới tạo thông báo trả lời. Chỉ đổi trạng thái hoặc lưu lại ghi chú cũ thì không.
+  - Giao diện tự hỏi lại mỗi 20 giây khi tab đang hiển thị và có mạng, và ngay khi quay lại tab hoặc có mạng lại. Không có thông báo đẩy khi ứng dụng đã đóng.
 
 ### 3.11. Quản trị hiện có
 
