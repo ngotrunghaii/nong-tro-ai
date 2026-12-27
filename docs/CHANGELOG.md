@@ -1,3 +1,17 @@
+## [Chưa phát hành] - Cài đặt PWA và thông báo phản hồi
+
+- Nút cài ứng dụng ở Đăng nhập, Đăng ký và Hướng dẫn; hướng dẫn riêng cho thiết bị không có hộp thoại cài.
+- Chuông thông báo dùng dữ liệu thật: admin biết có phản hồi mới, người gửi biết khi được trả lời.
+- Bản quay lui backend an toàn và cách dùng: `docs/DEPLOYMENT.md`, mục 10.2.
+
+### Lỗi đã biết, chưa sửa
+- `R-touch` (thấp, đã chấp nhận): nút trong bảng Người dùng và Khu canh tác của trang quản trị rộng 30×30 px.
+- `L33` (thấp, đã chấp nhận): không có cách đặt khu canh tác thành “Tạm dừng”, nên bộ lọc này luôn trống.
+- `CHAT-429` (thấp): khi Gemini hết hạn mức, chatbot báo “đang quá tải” (`AI_UNAVAILABLE`) thay vì báo hết hạn mức (429).
+
+### Nhiệm vụ riêng để sau
+- Giới hạn gửi phản hồi hiện là 5 lần/30 phút theo IP, nên nhiều người chung một mạng có thể bị chặn. Hướng xử lý: giới hạn chính theo tài khoản, kết hợp giới hạn IP phù hợp để chống spam.
+
 ## [2026-12-26] - Sửa lỗi sau nghiệm thu (nhiệm vụ 15.1–15.9)
 
 ### An toàn dữ liệu

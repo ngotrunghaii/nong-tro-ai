@@ -243,8 +243,56 @@ curl -s "http://127.0.0.1:$PORT/api/health"
 ```
 
 - Nếu frontend đã đổi, dùng **Instant Rollback** trên Vercel để lùi cả hai phía.
+- Sau bản phát hành thông báo (mục 10.2), **không** quay về thẳng `a0686bb`; dùng bản quay lui ở mục 10.2.
 - Không cần khôi phục database khi lùi mã. Chỉ khôi phục nếu dữ liệu hỏng, vì sẽ mất bản ghi mới.
 - Tài khoản tạo bằng Google mà chưa có mật khẩu không đăng nhập được trên bản cũ.
+
+## 10.2. Phát hành PWA và thông báo phản hồi
+
+Làm theo mục 10.1 với các khác biệt sau. Bản đang chạy trước khi phát hành là `a0686bb`.
+
+### Biến cho bản này
+
+```bash
+SVC=nongtro-backend
+PORT=5000
+BE=$(systemctl show "$SVC" -p WorkingDirectory --value); echo "$BE"
+SAFE=e65bbd3efae16492e37164650edbe8f40f324102
+cd "$BE"; git fetch origin
+NEW=$(git rev-parse origin/integration/pwa-notifications); echo "$NEW"
+git cat-file -t "$SAFE"
+```
+
+- `NEW` phải trùng commit đã duyệt trong báo cáo. Khác thì dừng lại.
+- Lệnh cuối phải in `commit`. Nếu báo lỗi thì nhánh `rollback/a0686bb-safe` chưa có trên GitHub: chưa có đường quay lui an toàn nên **chưa triển khai**.
+
+### Triển khai
+
+1. Làm Bước 2, 4, 6, 7 và 8 của mục 10.1. Không có biến môi trường mới, `package-lock.json` không đổi, không cần migration.
+2. Khi khởi động, backend tự tạo hai chỉ mục không unique trên `feedbacks`: `user_1_repliedAt_-1` và `createdAt_-1`. Xem trong Atlas: Collections → `feedbacks` → Indexes.
+3. Kiểm tra API mới. `401` là đúng, `404` là vẫn chạy mã cũ:
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' https://api.nongtroai.id.vn/api/notifications
+```
+
+4. Giao diện cũ chạy bình thường với backend mới, nên có thể kiểm tra backend trước rồi mới đưa vào `main`. Đẩy `main` sẽ phát hành giao diện trên Vercel.
+
+### Quay lui
+
+- **Chỉ giao diện lỗi:** dùng Instant Rollback trên Vercel, giữ nguyên backend mới. Không ảnh hưởng dữ liệu.
+- **Backend lỗi:** lùi giao diện trước nếu đã phát hành, rồi chạy bản quay lui:
+
+```bash
+cd "$BE"; sudo systemctl stop "$SVC"; sudo systemctl reset-failed "$SVC"
+git checkout --detach "$SAFE" && npm ci --omit=dev && sudo systemctl start "$SVC"
+curl -s "http://127.0.0.1:$PORT/api/health"
+```
+
+- `SAFE` là `a0686bb` cộng một thay đổi trong `backend/src/models/Feedback.js`. Bản `a0686bb` gốc trả kèm `seenByAdmins`, `repliedAt`, `replySeenAt` trong API phản hồi.
+- Không xóa ba trường trên, không xóa hai chỉ mục, không khôi phục database. Khi nâng cấp lại, trạng thái đã đọc giữ nguyên.
+- Phản hồi gửi hoặc trả lời trong lúc chạy bản quay lui vẫn được lưu, nhưng không tạo thông báo sau khi nâng cấp lại. Hãy xem trong trang Phản hồi người dùng.
+- Nâng cấp lại: đặt `NEW` rồi làm Bước 7 và 8.
 
 ## 11. Bàn giao logger và dependency từ HEAD 118d2993 (2026-10-21)
 
