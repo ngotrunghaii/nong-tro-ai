@@ -2,6 +2,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import './index.css'
+import './hooks/useInstallPrompt' // Listens for the browser's install event from the start.
 import App from './App.jsx'
 import ErrorBoundary from './components/common/ErrorBoundary.jsx'
 

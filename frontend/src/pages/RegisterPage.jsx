@@ -3,6 +3,7 @@ import { Leaf, UserPlus, CheckCircle, AlertCircle, Loader2 } from 'lucide-react'
 import { authService } from '../services/authService';
 import { Link, useNavigate } from 'react-router-dom';
 import GoogleSignIn from '../components/auth/GoogleSignIn';
+import InstallAppButton from '../components/pwa/InstallAppButton';
 
 export default function RegisterPage() {
   const navigate = useNavigate();
@@ -223,6 +224,8 @@ export default function RegisterPage() {
             Đăng nhập
           </Link>
         </p>
+
+        <InstallAppButton className="mt-4" />
 
         {/* A new tab keeps what has been typed in the form. */}
         <p className="mt-2 text-center text-sm">

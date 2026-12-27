@@ -18,7 +18,7 @@ const GROUPS = [
 ];
 
 export default function FunctionsPage() {
-  const { isInstallable, promptInstall } = useInstallPrompt();
+  const { canPrompt, promptInstall } = useInstallPrompt();
   return (
     <div className="mx-auto max-w-3xl space-y-5">
       <div>
@@ -39,7 +39,7 @@ export default function FunctionsPage() {
           </div>
         </section>
       ))}
-      {isInstallable && <button type="button" onClick={promptInstall} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-white p-3 text-sm font-semibold text-emerald-700"><Download size={18} />Cài đặt ứng dụng</button>}
+      {canPrompt && <button type="button" onClick={promptInstall} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-white p-3 text-sm font-semibold text-emerald-700"><Download size={18} />Cài đặt ứng dụng</button>}
     </div>
   );
 }

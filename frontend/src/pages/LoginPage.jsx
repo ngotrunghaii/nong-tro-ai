@@ -4,6 +4,7 @@ import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { authService } from '../services/authService';
 import { useAuth } from '../contexts/AuthContext';
 import GoogleSignIn from '../components/auth/GoogleSignIn';
+import InstallAppButton from '../components/pwa/InstallAppButton';
 
 export default function LoginPage() {
   const navigate = useNavigate();
@@ -166,6 +167,8 @@ export default function LoginPage() {
             Đăng ký ngay
           </Link>
         </div>
+
+        <InstallAppButton className="mt-4" />
 
         {/* A new tab keeps what has been typed in the form. */}
         <p className="mt-2 text-center text-sm">
