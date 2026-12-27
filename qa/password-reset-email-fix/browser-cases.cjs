@@ -12,6 +12,7 @@ async function page(options = {}) {
     const req = route.request(), url = new URL(req.url());
     if (url.origin === front() && (url.pathname === '/forgot-password' || url.pathname === '/reset-password' || url.pathname.startsWith('/reset-password/'))) return route.continue();
     const recovery = req.method() === 'POST' && (url.pathname === '/api/auth/forgot-password' || url.pathname.startsWith('/api/auth/reset-password/'));
+    if (url.origin === back() && require('../notify-mount.cjs').list.includes(req.method() + ' ' + url.pathname)) return route.fallback();
     if (url.origin === back() && !recovery && !['POST /api/auth/login', 'GET /api/auth/me', 'GET /api/dashboard/overview', 'GET /api/weather/overview'].includes(req.method() + ' ' + url.pathname)) {
       p.blocked.push({ path: s.cleanPath(url.pathname), method: req.method(), reason: 'recovery-scope-denied' });
       return route.abort('blockedbyclient');

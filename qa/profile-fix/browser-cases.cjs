@@ -30,6 +30,7 @@ async function createProfilePage(options = {}) {
     const isDashboardOverview = req.method() === 'GET' && url.pathname === '/api/dashboard/overview';
 
     // Block unexpected endpoints outside profile QA scope
+    if (url.origin === back() && require('../notify-mount.cjs').list.includes(req.method() + ' ' + url.pathname)) return route.fallback();
     if (url.origin === back() && !isProfilePatch && !isProfileGet && !isDashboardOverview && !['POST /api/auth/login', 'GET /api/weather/overview'].includes(req.method() + ' ' + url.pathname)) {
       p.blocked.push({ path: url.pathname, method: req.method(), reason: 'profile-scope-denied' });
       return route.abort('blockedbyclient');

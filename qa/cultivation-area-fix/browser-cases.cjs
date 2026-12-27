@@ -68,7 +68,8 @@ async function createCultivationPage(options = {}) {
     const isDashboard = req.method() === 'GET' && u.pathname === '/api/dashboard/overview';
     const isWeather = req.method() === 'GET' && u.pathname === '/api/weather/overview';
 
-    if (!isCultivationApi && !isAuthLogin && !isAuthMe && !isDashboard && !isWeather) {
+    const isNotification = require('../notify-mount.cjs').list.includes(req.method() + ' ' + u.pathname);
+    if (!isCultivationApi && !isAuthLogin && !isAuthMe && !isDashboard && !isWeather && !isNotification) {
       p.blocked.push({ path: u.pathname, method: req.method(), reason: 'cultivation-scope-denied' });
       return route.abort('blockedbyclient');
     }

@@ -155,4 +155,5 @@ module.exports = async () => {
     downloadDisabled: true,
     applicationImportedAfterChecks: true
   };
+  await require('../notify-mount.cjs')();
 };
