@@ -44,6 +44,12 @@ const feedbackSchema = new mongoose.Schema(
   }
 );
 
+// Rollback build: a newer version stores notification state on feedback. This version does not use it,
+// so leave it out of every read. It stays in the database untouched for the next upgrade.
+feedbackSchema.pre(/^find/, function omitNotificationState() {
+  this.select({ seenByAdmins: 0, repliedAt: 0, replySeenAt: 0 });
+});
+
 const Feedback = mongoose.model('Feedback', feedbackSchema);
 
 export default Feedback;
